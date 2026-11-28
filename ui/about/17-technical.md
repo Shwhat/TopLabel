@@ -6,7 +6,7 @@
 |---|---|
 | Server | Go, standard library only, one static binary with the interface, fonts and sign-in page built in |
 | Interface | HTML, CSS and JavaScript in the browser, no build step |
-| Label geometry | Built in the browser: SVG and font outlines are turned into polygons, combined, fitted and extruded into closed meshes |
+| Label and drawer geometry | Built in the browser: SVG and font outlines are turned into polygons, combined, fitted and extruded; drawer trays and housings use dimension-driven closed meshes |
 | 3D preview | three.js |
 | Exports | Written in the browser (3MF, STL, OBJ, AMF, SVG, DXF, PNG and zip) |
 | Data | JSON files in the data folder; uploads as files in `shared/uploads` |
@@ -55,6 +55,7 @@ The server contacts api.github.com and codeload.github.com (symbols), api.scryfa
 - Panels move between three docks; floating panels and saved workspaces are not offered.
 - Items move within the label; parts moved outside it are cut off.
 - The 3D preview needs WebGL; without it the 2D layout and exports still work.
+- Drawer-system splitting is limited to tray and housing solids with capped flat butt faces and adhesive assembly. Labels, handles, holders and connectors are not cut; physical fit and joint strength need print testing.
 
 ## Third-party components
 

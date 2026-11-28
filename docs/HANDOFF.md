@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.5.0, 2026-11-18. This document is kept identical in the claude.ai project (MTG Top oad Labels) and in `docs/HANDOFF.md`, and is updated with every build.
+Version 0.6.0, 2026-11-28. This document is kept identical in the claude.ai project (MTG Top oad Labels) and in `docs/HANDOFF.md`, and is updated with every build.
 
 ## Project
 
@@ -40,6 +40,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `ui/js/geom.js` | Clipper wrappers, SVG to outlines, symbol styles (detailed, silhouette, two-tone), mana shapes (pip, icon), text to outlines |
 | `ui/js/layout.js` | Text lines (short names), wrapping, content area (`contentArea`: label or divider top band), row heights and item widths, symbol item sources, symbol grids, `itemXform` (move, scale, turn), top edge steps (`edgeSteps`), divider outline and pattern holes, auto-fit, depth, front and back pockets: `buildLabel()` |
 | `ui/js/mesh.js` | Closed meshes: base solid with holes, pockets on both faces and a stepped top edge from shared rings, slab solids, vertex welding |
+| `ui/js/drawers.js` | Versioned drawer-system documents, dimension validation, tray and housing geometry, labels and handles, build-volume checks, drawer 3MF export |
 | `ui/js/views.js` | Build scheduling, 2D layout (SVG) with picking, dragging, scale and turn handles, arrow keys and the divider back, 3D preview (three.js), part toggles, view switching |
 | `ui/js/export.js` | Zip writer, binary STL, Bambu project with many objects and plates (`bambuProject`), standard 3MF, OBJ, AMF, SVG, DXF, PNG, `exportFile()`, `exportLabel()`, batch export with plate packing (`packPlates`, `batchTemplate` for the Build choice, `batchItem` for sets, lands and watermarks, `batchExport`) |
 | `ui/js/ribbon.js` | Icons, ribbon tabs and groups |
@@ -54,7 +55,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `ui/js/demo.js` | Demo labels (one per feature) |
 | `ui/js/app.js` | Startup (last in the manifest), docking panels (`PREFS.dock`, `PREFS.dockTab`), status bar |
 | `tests/run.mjs` | Builds the server, starts it with the fixture library and a fake GitHub and Scryfall, runs the Playwright suites |
-| `tests/suites/` | 00-static, 10-label, 15-divider, 17-design (0.4.0 features), 18-batch (Export many: Build, tabs), 20-sets, 30-export, 40-save, 50-library, 54-about, 60-ui, 91-server |
+| `tests/suites/` | 00-static, 10-label, 15-divider, 17-design (0.4.0 features), 18-batch (Export many: Build, tabs), 19-drawers, 20-sets, 30-export, 40-save, 50-library, 54-about, 60-ui, 91-server |
 | `tests/fixtures/library/current/` | A small real library (9 symbol folders, watermarks, code lists in `vectors/data`, 13 sets) |
 | `Dockerfile`, `docker-compose.yml`, `.env.example`, `.github/workflows/docker.yml` | Image (scratch, CA certificates, UID 65532), Dockhand-ready stack, CI publishing to GHCR |
 
@@ -76,7 +77,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Tests
 
-- `go test ./...` and `npm test` (72 browser tests) pass at 0.5.0.
+- `go test ./...` and `npm test` are the full validation commands. Drawer tests cover geometry, repeated layouts, handles, validation and explicit oversized-split failures.
 - The browser tests use one account (`tester`) and reset its data per test, because sign-ups are rate limited per address.
 - Exports are checked with Python: XML well formed, every mesh edge shared by exactly two triangles, filament slots, placement.
 
@@ -99,4 +100,6 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.5.0 is built, tested and pushed to `main`. Export many sets became Export many: a Build choice (the open label or divider, a saved label, or a divider shape) and Sets, Basic lands and Watermarks tabs whose picks export together. The test fixture code lists (`tests/fixtures/library/current/vectors/data/alias.yml` and `routes.yml`) were missing from the repository because `.gitignore` held `data/`; it now holds `/data/`, and the two files were recreated (CON to CONF, PNEO to NEO, TFDN to FDN). Earlier 0.4.0 defaults chosen without Devon's answer still stand: rotation is clockwise; uploads are shared with everyone on the server; packed plates use 5 mm from the edges and 4 mm between labels; the edge is on the top face only; short names drop "The" and a subtitle only when two or more words remain. Next: Devon to deploy, try Export many with a divider shape and with lands, and open the project in Bambu Studio.
+0.6.0 adds configurable card drawer systems. Interior measurements drive tray and housing dimensions; users can select modular or single housings, construction dimensions, handles, saved-label fronts, connectors, and printer volume. Warning mode reports oversized exported objects. Automatic splitting caps oversized tray and housing bodies and verifies each output object; matching flat split faces require adhesive. Labels, handles, holders and connectors are not cut. Drawer 3MFs preserve label filament slots and place named parts on printer plates. Normal label and divider documents still use their existing schema.
+
+The test runner requires Go on PATH to build the embedded server. Physical test prints and slicer validation are still required before describing any fit or clearance as proven.

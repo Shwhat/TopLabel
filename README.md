@@ -19,12 +19,14 @@ The full user guide is built into the program: Help, About TopLabel.
 - Sizes: toploader replacement (76 x 100 mm), card size, small card, square tile, mini tile, or any custom size; scale by percentage; square, rounded or chamfered top edge.
 - Depth profiles: standard (2 mm base, symbol and text 0.5 mm sunk and 1 mm above, 3 mm in all), low, bold, flush inlay, engraved; the symbol and text share one depth unless Same depth is turned off; save profiles by name.
 - Dividers: Card catalog divider shape (71.92 x 72 x 2.16 mm with a narrower tab), hexagon, circle, square, diamond, slot or solid patterns, symbol and text in the top band on one or both faces (flush by default), front or back in the 2D layout, saved divider shapes.
+- Drawer systems: size card trays from usable interior dimensions, configure modular or single housings, construction, handles, optional connectors and saved front labels; preview and export named pieces as a multi-plate 3MF.
 - Symbol styles: detailed (symbol without its border), silhouette, two-tone.
 - Text lines from the set name, short set name (automatic or saved per set), code, year, date, type, rarity, card count or custom text; 33 built-in free fonts with bold, italic and capitals.
 - Filament palette of up to 16 slots with saved color sets.
 - 2D layout with guides and dimensions, 3D preview, or both; light and dark theme and a dark work surface; panels dock left, right or bottom, as tabs.
 - Export: Bambu Studio and OrcaSlicer 3MF project (parts on their filament slots), standard 3MF, STL, STL per color, OBJ and AMF with colors, SVG top view, DXF outlines, PNG picture.
 - Export many at once: sets, basic lands and watermarks together, built from the open label, a saved label or a divider shape, as one Bambu project with labels packed onto plates or one plate per item, or a zip of files.
+- Drawer systems include all-axis build-volume checks. Oversized tray and housing bodies can be split into capped flat-face pieces for adhesive assembly; unsupported cuts through labels, handles, holders and connectors stop with an error. Physical joint strength requires print testing.
 - Accounts, saved labels and preferences on the server, undo and redo, keyboard shortcuts.
 
 Planned for later: floating panels and saved workspaces; several styles of one uploaded font; WOFF2 fonts.

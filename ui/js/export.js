@@ -84,7 +84,7 @@ const CT_XML = `<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://sch
 // object on its plate; one part per element, filament slots assigned. Plates are laid out as Bambu Studio does:
 // in a square grid, each plate one fifth of its size apart.
 async function bambuProject(objects, opt) {
-  const bed = BEDS.find(b => b.id === opt.bed) || BEDS[0];
+  const bed = opt.bedSize || BEDS.find(b => b.id === opt.bed) || BEDS[0];
   const nPlates = Math.max(1, ...objects.map(o => (o.plate || 0) + 1)), cols = Math.ceil(Math.sqrt(nPlates));
   const plateOrigin = i => [(i % cols) * bed.w * 1.2, -Math.floor(i / cols) * bed.h * 1.2];
   const name = xmlEsc(opt.name || 'TopLabel');
@@ -263,6 +263,10 @@ async function exportFile(l, model, meshes, fmt, thumb) {
 }
 // build the export file for the current label and download it
 async function exportLabel(fmt = PREFS.exportFmt) {
+  if (L.kind === 'drawers') {
+    if (fmt !== 'bambu') { flash('Drawer systems export as Bambu Studio 3MF only.'); return null; }
+    return exportDrawers();
+  }
   if (building || !MODEL) { await runBuild(); }
   if (!MESHES.length) { flash('Nothing to export'); return null; }
   const file = await exportFile(L, MODEL, MESHES, fmt, fmt === 'bambu' ? await snapshotPNG() : null);

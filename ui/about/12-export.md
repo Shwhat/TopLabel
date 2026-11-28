@@ -29,6 +29,12 @@ Sizes are in millimetres. The label lies flat with its base on the bed and its t
 
 The options are kept per user.
 
+## Drawer system 3MF
+
+For a drawer system, select **Export drawer 3MF**. The project includes named trays, housing panels, handles, connectors and label components. Removable labels and their holder pieces stay grouped in their designed relative positions; integrated labels are grouped with their drawer. The exporter places each object on printer plates using the configured width, depth and plate margin. Build height is used for printability checks, not plate placement.
+
+Warning-only mode still exports oversized parts but lists each object and its measured dimensions in Properties; it does not claim that they fit. Automatic splitting caps oversized tray and housing pieces with flat faces and checks every exported object against width, depth and height. Tray cuts run across width or depth only; if height is the limiting axis, splitting stops rather than blocking the usable cavity. Glue the matching faces. There is no designed gap for adhesive, and physical joint strength has not been tested. If a label, handle, holder or connector cannot fit without cutting a functional feature, export stops with an error.
+
 ## Export many
 
 Export many makes a copy of one design for every chosen set, basic land and watermark. A set gets its symbol and text; a land or watermark gets its symbol and its name as the text, and a land also its filament color, as when it is picked in the Sets panel. The size, layout, depth, colors and positions stay the same. The rarity stays when the set has it, otherwise the set's common symbol is used.

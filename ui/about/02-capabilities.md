@@ -45,6 +45,15 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Hexagon, circle, square, diamond and slot patterns with adjustable holes, spacing and border, or solid.
 - Content on the front only or on both faces, flush inlay by default, the back mirrored; the 2D layout shows either face.
 
+### Drawer systems
+
+- New drawer system builds a configurable set of card trays from independent interior width, depth and height measurements, with editable sleeved-card and toploader starting presets.
+- Set row and column counts and choose individual stackable modules or one housing with repeated openings. The panel reports drawer usable space and calculated outside dimensions.
+- Adjust wall and floor thickness, per-side drawer clearance, handle type and position, optional module connectors, and removable or integrated saved labels.
+- Saved labels can be kept at their original size or scaled to fit. Unsupported label fits and handle collisions are rejected with an actionable message.
+- Preview the assembly and export individually named drawer and housing pieces as a Bambu Studio or OrcaSlicer 3MF project with filament slots retained.
+- Set printer width, depth, height and plate margin. Warning mode identifies oversized parts on all three axes. Automatic split mode divides oversized tray and housing solids into closed pieces, verifies each piece fits, and gives flat-face adhesive assembly guidance. It refuses cuts through a tray's usable cavity and refuses to split labels, handles, holders and connectors.
+
 ### Views
 
 - 2D layout with dimensions and layout guides, 3D preview with orbit, pan and zoom, or both side by side.

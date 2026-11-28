@@ -1,16 +1,16 @@
 # Overview
 
-TopLabel is a self-hosted program that makes 3D-printable labels and dividers for Magic: The Gathering card storage, such as a full replacement for a toploader or a drawer divider. Choose a set and TopLabel builds the label: a flat base with the set symbol and the set name and code raised or inlaid in their own filament colors, ready to export to Bambu Studio, OrcaSlicer or any other slicer.
+TopLabel is a self-hosted program that makes 3D-printable labels, dividers and configurable card drawer systems. Choose a set and TopLabel builds the label: a flat base with the set symbol and the set name and code raised or inlaid in their own filament colors, ready to export to Bambu Studio, OrcaSlicer or any other slicer.
 
 | Area | What it holds |
 |---|---|
 | **Sets panel** | Every Magic set from Scryfall with its symbol, plus basic lands and watermarks |
 | **Work area** | The label as a 2D layout and as a 3D preview |
-| **Properties panel** | Size or divider shape, pattern, layout rows, symbol, text, depth and colors of the open label or divider |
+| **Properties panel** | Size or divider shape, drawer dimensions, layout rows, symbol, text, depth and colors |
 | **Saved labels panel** | The labels and dividers saved under your account |
 | **Library** | The set symbols from mtg-vectors, the set list and mana symbols from Scryfall, the built-in fonts, and SVG symbols and fonts uploaded to the server |
 
-The library feeds the Sets panel. Picking a set fills the open label with that set's symbol and text, the Properties panel adjusts it, the views show it, and Export turns it into a file for the printer.
+The library feeds the Sets panel. Picking a set fills the open label with that set's symbol and text, the Properties panel adjusts it, the views show it, and Export turns it into a file for the printer. New drawer system creates adjustable trays and matching housings from clear interior measurements.
 
 ## Principles
 

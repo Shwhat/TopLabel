@@ -255,6 +255,7 @@ function saveLabel(as) {
 }
 function openLabel(lab, id) { L = normalizeLabel(clone(lab)); labelId = id; dirty = false; undoStack = []; redoStack = []; V3.fitted = ''; render(); scheduleAutosave(); }
 function normalizeLabel(l) {
+  if (l.kind === 'drawers') return normalizeDrawerSystem(l);
   const d = l.kind === 'divider' ? newDivider() : newLabel();
   l.kind = d.kind;
   const hadSync = l.depth && typeof l.depth.sync === 'boolean';

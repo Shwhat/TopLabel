@@ -2,6 +2,14 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.6.0 (2026-11-28): Configurable card drawer systems
+
+- New drawer system builds trays from usable interior width, depth and height, with editable sleeved-card and toploader starting presets.
+- Configure rows, columns, modular or single housings, wall and floor thickness, per-side clearance, handles, front labels and optional module connectors.
+- Preview and export individually named printable pieces as a multi-plate Bambu Studio or OrcaSlicer 3MF, retaining saved-label filament assignments.
+- Build-volume warning mode measures parts on all three axes and reports oversized pieces. Automatic splitting creates closed flat-face tray and housing pieces, checks each piece against the build volume, and reports adhesive assembly guidance; it refuses cuts through tray cavities and refuses to cut labels, handles, holders and connectors.
+- Drawer systems are versioned and use the existing save, open, autosave, undo and redo behavior without changing label or divider documents.
+
 ## 0.5.0 (2026-11-18): Export many with dividers, lands and watermarks
 
 - Export many sets is now Export many (still Ctrl+Shift+E).
