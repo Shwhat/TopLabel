@@ -6,13 +6,17 @@ Select **New drawer system** in File to create printable card trays and a matchi
 
 ### Interior and outside dimensions
 
-Enter the usable interior width, depth and height in millimetres. The sleeved-card and toploader choices are editable starting points, not fit guarantees for every brand. Custom dimensions work for other stored items. The system derives the tray outside dimensions from the interior and its walls and floor, then derives each housing opening and the housing exterior from per-side clearance.
+Enter the usable interior width, depth and height in millimetres. The default Card catalog example starts at 69 x 220 x 65.38 mm inside, based on the straight walls and floor of the supplied example. The example's projecting front is approximately 86 x 109 mm, and the default drawer measures 231 mm from front to back excluding the pull. The floor is solid here; the example's perforations and divider grooves are not reproduced. The catalog, sleeved-card and toploader choices are editable starting points, not fit guarantees for every brand. Custom dimensions work for other stored items.
+
+The system derives the tray outside dimensions from the interior and its walls and floor, then derives each housing opening and the housing exterior from per-side clearance. Extra front width and height add a separate front plate; setting both to zero removes it. Front plate thickness applies when the plate is present.
 
 Rows and columns can create individual stackable modules or one housing with repeated openings and shared walls. Wall and floor thickness and drawer clearance are adjustable. Clearance is per side, so the total added opening width or height is twice the displayed value.
 
 ### Handles, labels and connectors
 
-Each tray can use a bar, knob, recessed grip frame or no handle. Handle size and horizontal and vertical placement are editable. Choose the project label from the Labels tab or a saved label for each drawer. The holder width and height set the insert space. **Scale to fit** scales the label uniformly into that space; **Keep original size** rejects it if it cannot fit. A label or holder that overlaps the handle is rejected. Blank removable holders have a top insertion path and lower retaining stop.
+Each tray can use a curved pull, bar, knob, recessed grip frame or no handle. The default curved pull is an independently generated open grip inspired by the example, not a copy of its mesh. Handle width, height, projection and horizontal and vertical placement are editable relative to the front. Choose the project label from the Labels tab or a saved label for each drawer. The holder width and height set the insert space. **Scale to fit** scales the label uniformly into that space; **Keep original size** rejects it if it cannot fit. A label or holder that overlaps the handle is rejected. Blank removable holders have a top insertion path and lower retaining stop.
+
+Previously saved drawer designs retain their dimensions, handle style and original flat front. These measurements are derived from the supplied model, not a physical fit test.
 
 External module connector features can be turned off. This setting affects the connector features in the generated modules. Connectors and clearances should be physically tested before relying on the fit.
 

@@ -3,11 +3,12 @@
 // keep their existing shape and migration path.
 const DRAWER_SCHEMA = 1;
 const DRAWER_PRESETS = [
+  ['catalog', 'Card catalog example (editable)', 69, 220, 65.38],
   ['sleeved', 'Standard sleeved card (editable)', 68, 93, 18],
   ['toploader', 'Toploader (editable)', 77, 102, 27],
   ['custom', 'Custom', 68, 93, 18],
 ];
-const DRAWER_HANDLES = [['bar', 'Bar'], ['knob', 'Knob'], ['recessed', 'Recessed grip'], ['none', 'No handle']];
+const DRAWER_HANDLES = [['loop', 'Curved pull'], ['bar', 'Bar'], ['knob', 'Knob'], ['recessed', 'Recessed grip'], ['none', 'No handle']];
 const DRAWER_LABEL_MODES = [['holder', 'Removable label holder'], ['integrated', 'Integrated label'], ['none', 'No label']];
 const DRAWER_FIT_MODES = [['fit', 'Scale to fit'], ['original', 'Keep original size']];
 const DRAWER_HOUSINGS = [['modular', 'Individual stackable modules'], ['single', 'Single housing']];
@@ -18,11 +19,12 @@ function drawerDefaults(source = null) {
   return {
     kind: 'drawers', schema: DRAWER_SCHEMA, name: 'Card drawer system',
     drawers: {
-      preset: 'sleeved', width: 68, depth: 93, height: 18,
+      preset: 'catalog', width: 69, depth: 220, height: 65.38,
       columns: 2, rows: 1, housing: 'modular',
-      wall: 2, floor: 2, clearance: 0.35, connectorClearance: 0.3,
-      handle: 'bar', handleWidth: 26, handleHeight: 6, handleDepth: 4,
-      handleX: 0, handleZ: -4,
+      wall: 3.5, floor: 2, clearance: 0.35, connectorClearance: 0.3,
+      frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4,
+      handle: 'loop', handleWidth: 63, handleHeight: 6, handleDepth: 15.9,
+      handleX: 0, handleZ: -51.5,
       labelMode: 'holder', labelFit: 'fit', labelWidth: 42, labelHeight: 8,
       labels: Array(2).fill(null).map((_, i) => i === 0 ? firstLabel : null),
       connectors: true, pullOut: 8,
@@ -36,9 +38,11 @@ function normalizeDrawerSystem(doc) {
   if (!doc || typeof doc !== 'object') throw new Error('The saved drawer system is not an object.');
   const version=Number(doc.schema||0);
   if(!Number.isInteger(version)||version<0||version>DRAWER_SCHEMA)throw new Error(`Drawer document schema ${doc.schema} is not supported.`);
-  const out = Object.assign(d, doc, { kind: 'drawers', schema: DRAWER_SCHEMA });
-  out.drawers = Object.assign(d.drawers, doc.drawers || {});
-  out.drawers.printer = Object.assign(d.drawers.printer, doc.drawers && doc.drawers.printer || {});
+  const out = Object.assign({}, d, doc, { kind: 'drawers', schema: DRAWER_SCHEMA });
+  out.drawers = Object.assign({}, d.drawers, doc.drawers || {});
+  out.drawers.printer = Object.assign({}, d.drawers.printer, doc.drawers && doc.drawers.printer || {});
+  if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontExtraWidth')) out.drawers.frontExtraWidth = 0;
+  if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontExtraHeight')) out.drawers.frontExtraHeight = 0;
   const count = Math.max(1, Math.min(36, Math.floor(Number(out.drawers.columns) * Number(out.drawers.rows)) || 1));
   out.drawers.labels = Array.from({ length: count }, (_, i) => {
     const item = out.drawers.labels && out.drawers.labels[i];
@@ -49,12 +53,13 @@ function normalizeDrawerSystem(doc) {
   return out;
 }
 function validateDrawerSystem(d) {
-  const positive = ['width', 'depth', 'height', 'wall', 'floor', 'clearance', 'handleWidth', 'handleHeight', 'handleDepth', 'labelWidth', 'labelHeight', 'pullOut'];
+  const positive = ['width', 'depth', 'height', 'wall', 'floor', 'clearance', 'frontThickness', 'handleWidth', 'handleHeight', 'handleDepth', 'labelWidth', 'labelHeight', 'pullOut'];
   for (const k of positive) {
     const v = Number(d[k]);
     if (!Number.isFinite(v) || v <= 0) throw new Error(`${k} must be a finite number greater than 0.`);
   }
   for(const k of ['handleX','handleZ'])if(!Number.isFinite(Number(d[k])))throw new Error(`${k} must be a finite number.`);
+  for (const k of ['frontExtraWidth', 'frontExtraHeight']) if (!Number.isFinite(Number(d[k])) || Number(d[k]) < 0 || Number(d[k]) > 300) throw new Error(`${k} must be between 0 and 300 mm.`);
   if (d.width < 5 || d.depth < 5 || d.height < 3) throw new Error('Interior width and depth must be at least 5 mm and interior height at least 3 mm.');
   if(d.width>500||d.depth>500||d.height>300)throw new Error('Interior dimensions are limited to 500 mm in width and depth and 300 mm in height.');
   if (d.wall > 10 || d.floor > 10 || d.clearance > 5) throw new Error('Wall, floor, or clearance is outside the supported range.');
@@ -98,7 +103,7 @@ function drawerProps() {
     <div class="note">Drawer outside: ${r2(dims.drawerW)} x ${r2(dims.drawerD)} x ${r2(dims.drawerH)} mm. Usable interior: ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm.</div></div>
   <div class="pgrp"><h4>Layout</h4>${field('Columns', 'columns', 'int')}${field('Rows', 'rows', 'int')}${select('Construction', 'housing', DRAWER_HOUSINGS)}
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div></div>
-  <div class="pgrp"><h4>Construction</h4>${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Drawer clearance per side (mm)', 'clearance')}
+  <div class="pgrp"><h4>Construction</h4>${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Extra front width (mm)', 'frontExtraWidth')}${field('Extra front height (mm)', 'frontExtraHeight')}${field('Front plate thickness (mm)', 'frontThickness')}${field('Drawer clearance per side (mm)', 'clearance')}
     <div class="note">Clearance is applied on each side of the drawer, not as a total. Dimensions recalculate together.</div></div>
   <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Vertical offset (mm)', 'handleZ')}</div>
   <div class="pgrp"><h4>Front labels</h4>${select('Attachment', 'labelMode', DRAWER_LABEL_MODES)}${select('Label sizing', 'labelFit', DRAWER_FIT_MODES)}
@@ -110,17 +115,19 @@ function drawerProps() {
     <div class="note">Parts are measured in the shown print orientation against all three build-volume axes.</div><div class="note" id="drawerassembly"></div><div class="note" id="drawerparts"></div></div>`;
 }
 function drawerDimensions(d) {
-  const w = d.width + 2 * d.wall, dep = d.depth + 2 * d.wall, h = d.height + d.floor;
+  const trayW = d.width + 2 * d.wall, trayD = d.depth + 2 * d.wall, trayH = d.height + d.floor;
+  const front = d.frontExtraWidth > 0 || d.frontExtraHeight > 0;
+  const w = trayW + d.frontExtraWidth, dep = trayD + (front ? d.frontThickness : 0), h = trayH + d.frontExtraHeight;
   const ow = w + 2 * d.clearance, od = dep + 2 * d.clearance, oh = h + 2 * d.clearance;
   if (d.housing === 'modular') {
     const moduleW=ow+2*d.wall,moduleH=oh+2*d.wall,moduleD=od+d.wall,gap=d.connectors?d.connectorClearance:0;
-    return { drawerW:w,drawerD:dep,drawerH:h,moduleW,moduleH,moduleD,
+    return { trayW,trayD,trayH,drawerW:w,drawerD:dep,drawerH:h,moduleW,moduleH,moduleD,
       housingW:d.columns*moduleW+(d.columns-1)*gap,
       housingD:moduleD+(d.connectors?1.2:0),
       housingH:d.rows*moduleH+(d.rows-1)*gap };
   }
   return {
-    drawerW: w, drawerD: dep, drawerH: h,
+    trayW, trayD, trayH, drawerW: w, drawerD: dep, drawerH: h,
     moduleW:ow+2*d.wall,moduleD:od+d.wall,moduleH:oh+2*d.wall,
     housingW: d.columns * ow + (d.columns + 1) * d.wall,
     housingD: od + d.wall,
@@ -193,6 +200,28 @@ function drawerCylinder(key, name, slot, cx, cy, cz, radius, length) {
   }
   return W.mesh();
 }
+function drawerCurvedPull(key, name, slot, cx, cy, cz, width, height, depth) {
+  const W = drawerWelder(key, name, slot), segments = 32, sides = 12;
+  const radius = Math.min(height / 2, width / 6, depth / 3), a = width / 2 - radius, b = depth - radius, rings = [];
+  for (let i = 0; i <= segments; i++) {
+    const theta = Math.PI * i / segments, dx = -a * Math.sin(theta), dy = -b * Math.cos(theta), length = Math.hypot(dx, dy);
+    const nx = -dy / length, ny = dx / length, ring = [];
+    for (let j = 0; j < sides; j++) {
+      const phi = 2 * Math.PI * j / sides;
+      ring.push([cx + a * Math.cos(theta) + radius * Math.cos(phi) * nx,
+        cy - b * Math.sin(theta) + radius * Math.cos(phi) * ny, cz + height / 2 * Math.sin(phi)]);
+    }
+    rings.push(ring);
+  }
+  W.face(rings[0], [0, 1, 0]); W.face(rings[segments], [0, 1, 0]);
+  for (let i = 0; i < segments; i++) for (let j = 0; j < sides; j++) {
+    const k = (j + 1) % sides, mid = (j + .5) * 2 * Math.PI / sides;
+    const theta = (i + .5) * Math.PI / segments, dx = -a * Math.sin(theta), dy = -b * Math.cos(theta), length = Math.hypot(dx, dy);
+    W.face([rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k]],
+      [-dy / length * Math.cos(mid), dx / length * Math.cos(mid), Math.sin(mid)]);
+  }
+  return W.mesh();
+}
 function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   if (role === 'part') {
     if (/connector/i.test(mesh.name)) role='connector';
@@ -214,8 +243,9 @@ async function buildDrawerSystem(doc, projectLabel = null) {
     assembly:d.housing==='single'?'Bond the separately printed housing panels at their matching edges. Slide the drawers into the openings after the housing adhesive has cured.':
       d.connectors?'Bond the housing panels into modules, then bond each rear bridge clip across its matching module seam. Slide the drawers into the openings after assembly.':
         'Bond the housing panels into modules and bond adjacent modules together. Slide the drawers into the openings after assembly.' } };
-  const trayW = dims.drawerW, trayD = dims.drawerD, trayH = dims.drawerH;
-  const openW = trayW + d.clearance * 2, openD = trayD + d.clearance * 2, openH = trayH + d.clearance * 2;
+  const trayW = dims.trayW, trayD = dims.trayD, trayH = dims.trayH;
+  const front = d.frontExtraWidth > 0 || d.frontExtraHeight > 0, frontThickness = front ? d.frontThickness : 0;
+  const openW = dims.drawerW + d.clearance * 2, openD = dims.drawerD + d.clearance * 2, openH = dims.drawerH + d.clearance * 2;
   const wall = d.wall, grid = d.columns * d.rows;
   if (d.housing === 'single') {
     const xMax=dims.housingW, yMax=dims.housingD, zMax=dims.housingH, cavityD=yMax-wall;
@@ -232,19 +262,25 @@ async function buildDrawerSystem(doc, projectLabel = null) {
   for (let i=0;i<grid;i++) {
     const row=Math.floor(i/d.columns), col=i%d.columns;
     const moduleGap=d.connectors?d.connectorClearance:0;
-    const ox=d.housing==='single' ? wall+col*(openW+wall)+d.clearance : col*(dims.moduleW+moduleGap)+d.wall+d.clearance;
+    const ox=(d.housing==='single' ? wall+col*(openW+wall)+d.clearance : col*(dims.moduleW+moduleGap)+d.wall+d.clearance)+d.frontExtraWidth/2;
     const oz=d.housing==='single' ? wall+row*(openH+wall)+d.clearance : row*(dims.moduleH+moduleGap)+d.wall+d.clearance;
-    const oy=d.clearance-d.pullOut;
+    const oy=d.clearance-d.pullOut+frontThickness;
     const suffix=`${row+1}-${col+1}`, key=`drawer-${i+1}`;
     const tray=drawerTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor);
     tray.assemblyKey=key;tray.assemblyName=`Drawer assembly ${suffix}`;
     for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy;tray.pos[k+2]+=oz;}
     drawerAddPart(model,tray);
-    const frontY=oy+0.05, centerX=ox+trayW/2, centerZ=oz+trayH/2;
+    const frontY=oy-frontThickness+0.05, centerX=ox+trayW/2, centerZ=oz+dims.drawerH/2;
+    if (front) {
+      const face=drawerBox(`front-${i+1}`,`Front plate ${suffix}`,1,ox-d.frontExtraWidth/2,oy-frontThickness,oz,ox+trayW+d.frontExtraWidth/2,oy+0.05,oz+dims.drawerH);
+      face.assemblyKey=key; face.assemblyName=`Drawer assembly ${suffix}`;
+      drawerAddPart(model,face,1,'front');
+    }
     if(d.handle!=='none'){
       const hx=centerX+d.handleX, hz=centerZ+d.handleZ, hw=d.handleWidth, hh=d.handleHeight, hd=d.handleDepth;
-      if(Math.abs(d.handleX)+hw/2>trayW/2 || Math.abs(d.handleZ)+hh/2>trayH/2) throw new Error(`Handle on drawer ${suffix} extends beyond its front.`);
-      if(d.handle==='knob') drawerAddPart(model,drawerCylinder(`handle-${i+1}`,`Knob ${suffix}`,1,hx,frontY,hz,Math.min(hw,hh)/2,hd));
+      if(Math.abs(d.handleX)+hw/2>dims.drawerW/2 || Math.abs(d.handleZ)+hh/2>dims.drawerH/2) throw new Error(`Handle on drawer ${suffix} extends beyond its front.`);
+      if(d.handle==='loop') drawerAddPart(model,drawerCurvedPull(`handle-${i+1}`,`Curved pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd));
+      else if(d.handle==='knob') drawerAddPart(model,drawerCylinder(`handle-${i+1}`,`Knob ${suffix}`,1,hx,frontY,hz,Math.min(hw,hh)/2,hd));
       else if(d.handle==='recessed'){
         const t=Math.max(1.2,hh*.2);
         drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,hz-hh/2,hx-hw/2+t,frontY,hz+hh/2));
@@ -276,14 +312,15 @@ async function buildDrawerSystem(doc, projectLabel = null) {
         meshes=partMeshes(labelModel);
         labelW=Number(labelDoc.size.w); labelH=Number(labelDoc.size.h);
       }
-      const frontW=trayW-2*d.wall-2, frontH=trayH-2*d.wall;
+      const frontW=dims.drawerW-2*d.wall-2, frontH=dims.drawerH-2*d.wall;
       const availW=d.labelMode==='holder'?d.labelWidth:frontW;
       const availH=d.labelMode==='holder'?d.labelHeight:frontH-(d.handle==='none'?0:d.handleHeight+2);
       if(availW>frontW || availH>frontH || availH<=0) throw new Error(`The label area on drawer ${suffix} exceeds the available front area. Reduce its size or adjust the handle.`);
       const fitScale=Math.min(availW/labelW,availH/labelH);
       if(fitScale<1&&d.labelFit==='original') throw new Error(`Label ${i+1} is ${r2(labelW)} x ${r2(labelH)} mm and does not fit the ${r2(availW)} x ${r2(availH)} mm front area.`);
       const scale=d.labelFit==='fit'?fitScale:1;
-      const labelCenterZ=oz+trayH-d.wall-availH/2;
+      const labelCenterZ=oz+dims.drawerH-d.wall-availH/2;
+      const holderDepth=d.handle==='loop'?Math.min(d.handleDepth,4):d.handleDepth;
       const areaW=d.labelMode==='holder'?availW:labelW*scale, areaH=d.labelMode==='holder'?availH:labelH*scale;
       const handleX0=centerX+d.handleX-d.handleWidth/2, handleX1=centerX+d.handleX+d.handleWidth/2;
       const handleZ0=centerZ+d.handleZ-d.handleHeight/2, handleZ1=centerZ+d.handleZ+d.handleHeight/2;
@@ -300,9 +337,9 @@ async function buildDrawerSystem(doc, projectLabel = null) {
           m.assemblyName=d.labelMode==='integrated'?`Drawer assembly ${suffix}`:`Removable label ${suffix}`;
           drawerAddPart(model,m,1,d.labelMode);
         }
-        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,d.handleDepth);
+        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,holderDepth);
       }else if(d.labelMode==='holder'){
-        addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,d.handleDepth);
+        addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,holderDepth);
       }
       if(saved&&d.labelFit==='fit'&&Math.abs(scale-1)>1e-6) model.warnings.push(`Label ${i+1} scaled to ${Math.round(scale*100)}% to fit.`);
     }

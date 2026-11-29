@@ -18,7 +18,7 @@ export const tests = {
   'drawer presets change the physical interior of every tray': async t => {
     await t.open();
     await t.page.click('[data-design-tab="drawers"]'); await t.built();
-    for (const [preset, expected] of [['sleeved',[68,93,18]],['toploader',[77,102,27]]]) {
+    for (const [preset, expected] of [['catalog',[69,220,65.38]],['sleeved',[68,93,18]],['toploader',[77,102,27]]]) {
       await t.page.selectOption('[data-drawer-preset]',preset); await t.built();
       const cavities = await t.eval(() => MODEL.meshes.filter(m=>m.role==='tray').map(m=>{
         const b=meshBounds([m]), p=m.pos, floor=b.z0+L.drawers.floor, floorPoints=[];
@@ -32,6 +32,46 @@ export const tests = {
     await t.page.selectOption('[data-drawer-preset]','custom'); await t.built();
     t.eq(await t.eval(()=>[L.drawers.width,L.drawers.depth,L.drawers.height]),[77,102,27],'custom preserves the current measurements');
   },
+  'example-sized drawer has a full front and an open curved pull': async t => {
+    await t.open(); await t.act('newDrawers');
+    const result = await t.eval(() => {
+      const tray = MODEL.meshes.find(m => m.role === 'tray'), front = MODEL.meshes.find(m => m.role === 'front'), handle = MODEL.meshes.find(m => m.name.startsWith('Curved pull handle'));
+      const b = meshBounds([tray]), f = meshBounds([front]), h = meshBounds([handle]);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(handle.pos, 3));
+      geometry.setIndex(new THREE.BufferAttribute(handle.idx, 1));
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+      const ray = new THREE.Raycaster(new THREE.Vector3((h.x0+h.x1)/2, f.y0-5, h.z1+1), new THREE.Vector3(0,0,-1));
+      const empty = ray.intersectObject(mesh).length === 0;
+      const edges = new Map(), ix = handle.idx;
+      for (let i=0;i<ix.length;i+=3) for (const [a,b] of [[ix[i],ix[i+1]],[ix[i+1],ix[i+2]],[ix[i+2],ix[i]]]) {
+        const key=a<b?`${a}:${b}`:`${b}:${a}`; edges.set(key,(edges.get(key)||0)+(a<b?1:-1));
+      }
+      const oriented = [...edges.values()].every(value=>value===0);
+      const holder = meshBounds(MODEL.meshes.filter(m=>m.name.startsWith('Label holder rail 1-1')));
+      geometry.dispose(); mesh.material.dispose();
+      return { interior: MODEL.info.interior, body: [b.x1-b.x0,b.y1-b.y0,b.z1-b.z0], front: [f.x1-f.x0,f.z1-f.z0], depth: b.y1-f.y0, handle: [h.x1-h.x0,f.y0-h.y0,h.z1-h.z0], holderDepth: holder.y1-holder.y0, empty, oriented };
+    });
+    t.eq(result.interior,[69,220,65.38]);
+    result.body.forEach((v,i)=>t.near(v,[76,227,67.38][i],0.01,'tray exterior'));
+    result.front.forEach((v,i)=>t.near(v,[86,109][i],0.01,'front exterior'));
+    t.near(result.depth,231,0.01,'drawer depth excluding pull');
+    result.handle.forEach((v,i)=>t.near(v,[63,15.9,6][i],0.15,'pull dimensions'));
+    t.ok(result.empty,'the curved pull has an open grip');
+    t.ok(result.oriented,'the pull has consistent mesh winding');
+    t.ok(result.holderDepth<2.3,'the pull projection does not enlarge the label holder');
+    t.ok(await t.eval(()=>$('#parttoggles').scrollHeight>$('#parttoggles').clientHeight),'the long part list scrolls instead of covering the preview');
+  },
+  'older saved drawers retain their original dimensions and handle': async t => {
+    await t.open();
+    const result=await t.eval(()=>{
+      const old=drawerDefaults(); Object.assign(old.drawers,{preset:'sleeved',width:68,depth:93,height:18,wall:2,floor:2,handle:'bar',handleWidth:26,handleHeight:6,handleDepth:4,handleZ:-4});
+      delete old.drawers.frontExtraWidth; delete old.drawers.frontExtraHeight; delete old.drawers.frontThickness;
+      const restored=normalizeDrawerSystem(old), dims=drawerDimensions(restored.drawers);
+      return [restored.drawers.handle,dims.drawerW,dims.drawerD,dims.drawerH];
+    });
+    t.eq(result,['bar',72,97,20]);
+  },
   'project tabs save and restore their independent designs': async t => {
     await t.open();
     await t.prop('size.w',80);
@@ -39,7 +79,7 @@ export const tests = {
     await t.prop('drawers.width',75);
     await t.page.click('[data-design-tab="divider"]'); await t.built();
     await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
-    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[74.3,17.3]);
+    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[74.3,64.68]);
     await t.page.click('[data-design-tab="label"]'); await t.built();
     t.eq(await t.eval(()=>L.size.w),80,'switching tabs preserves the label');
     await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
@@ -54,7 +94,7 @@ export const tests = {
     await t.page.click('[data-design-tab="drawers"]'); await t.built();
     t.eq(await t.eval(()=>[L.drawers.width,L.drawers.labels[0].labelId]),[75,'__project']);
     await t.page.click('[data-design-tab="divider"]'); await t.built();
-    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[74.3,17.3]);
+    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[74.3,64.68]);
     await t.page.waitForTimeout(2200); await t.open();
     t.eq(await t.eval(()=>[L.kind,L.size.w,PROJECT.tabs.drawers.doc.drawers.width]),['divider',74.3,75],'autosave restores all tabs');
   },
@@ -111,7 +151,7 @@ export const tests = {
         return p.length > 0 && [...edges.values()].every(n => n === 2);
       }),
     }));
-    t.eq([r.kind,r.schema,r.trays,r.interior],[ 'drawers',1,2,[68,93,18] ]);
+    t.eq([r.kind,r.schema,r.trays,r.interior],[ 'drawers',1,2,[69,220,65.38] ]);
     t.ok(r.outside[0] > r.interior[0] && r.closed, 'all component meshes are closed');
   },
   'single housing has repeated openings and omits modular connectors when selected': async t => {
@@ -135,7 +175,7 @@ export const tests = {
   'handle choices rebuild matching features': async t => {
     await t.open();
     await t.act('newDrawers');
-    for (const [style,label] of [['bar','Bar handle'],['knob','Knob'],['recessed','Recessed grip frame'],['none','']]) {
+    for (const [style,label] of [['loop','Curved pull handle'],['bar','Bar handle'],['knob','Knob'],['recessed','Recessed grip frame'],['none','']]) {
       await t.prop('drawers.handle',style);
       const count = await t.eval(s => MODEL.meshes.filter(m => s && m.name.includes(s)).length,label);
       t.eq(count,style==='none'?0:style==='recessed'?6:2,`${style} handle count`);
@@ -147,7 +187,7 @@ export const tests = {
     const changed = await t.eval(() => {
       const before=L.drawers.width;
       const c=clone(L.drawers);c.width=0;
-      try { validateDrawerSystem(c); return false; } catch (e) { return before===68&&/width/.test(e.message); }
+      try { validateDrawerSystem(c); return false; } catch (e) { return before===69&&/width/.test(e.message); }
     });
     t.ok(changed,'non-positive interior width is rejected');
     await t.prop('drawers.printer.height',5);
@@ -158,7 +198,7 @@ export const tests = {
     await t.act('newDrawers');
     await t.prop('drawers.width',70);
     await t.act('undo');
-    t.eq(await t.eval(()=>L.drawers.width),68,'undo restores interior width');
+    t.eq(await t.eval(()=>L.drawers.width),69,'undo restores interior width');
     await t.act('redo');
     t.eq(await t.eval(()=>L.drawers.width),70,'redo reapplies interior width');
     await t.act('saveAs');
@@ -192,6 +232,8 @@ export const tests = {
   'automatic split mode creates closed, in-volume tray and housing pieces': async t => {
     await t.open();
     await t.act('newDrawers');
+    await t.eval(() => { Object.assign(L.drawers, { width:68, depth:93, height:18, wall:2, frontExtraWidth:0, frontExtraHeight:0, handle:'bar', handleWidth:26, handleHeight:6, handleDepth:4, handleZ:-4 }); scheduleBuild(); });
+    await t.built();
     await t.prop('drawers.printer.width',70);
     await t.prop('drawers.printer.mode','split');
     const r=await t.eval(()=>({
@@ -218,6 +260,7 @@ export const tests = {
     const entries=readZip(file.bytes),model=entries.get('3D/3dmodel.model')?.toString()||'',settings=entries.get('Metadata/model_settings.config')?.toString()||'';
     t.ok(model.includes('<item objectid=')&&settings.includes('<plate>'),'3MF contains plate instances and settings');
     t.ok(settings.includes('Drawer assembly 1-1')&&settings.includes('Module left wall 1-1'),'3MF names drawer and housing assemblies');
+    t.ok(settings.includes('Front plate 1-1')&&settings.includes('Curved pull handle 1-1'),'3MF includes the front and pull');
     t.ok(settings.includes('Removable label 1-1')&&settings.includes('key="extruder" value="1"'),'3MF preserves removable labels and filament slots');
     t.ok(settings.includes('transform="1 0 0 0 1 0 0 0 1'),'3MF includes placement transforms');
   },

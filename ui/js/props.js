@@ -97,7 +97,15 @@ propsEl.addEventListener('change', e => {
     const candidate = clone(L.drawers);
     if (t.hasAttribute('data-drawer-preset')) {
       const preset = DRAWER_PRESETS.find(x => x[0] === t.value);
-      if (preset) { candidate.preset = preset[0]; if (preset[0] !== 'custom') [candidate.width,candidate.depth,candidate.height] = preset.slice(2); }
+      if (preset) {
+        candidate.preset = preset[0];
+        if (preset[0] !== 'custom') {
+          [candidate.width,candidate.depth,candidate.height] = preset.slice(2);
+          const dims = drawerDimensions(candidate);
+          if (candidate.handleWidth <= dims.drawerW) candidate.handleX = clamp(candidate.handleX, -(dims.drawerW-candidate.handleWidth)/2, (dims.drawerW-candidate.handleWidth)/2);
+          if (candidate.handleHeight <= dims.drawerH) candidate.handleZ = clamp(candidate.handleZ, -(dims.drawerH-candidate.handleHeight)/2, (dims.drawerH-candidate.handleHeight)/2);
+        }
+      }
     } else if (t.hasAttribute('data-drawer-label')) {
       const saved = SAVED.labels.find(x => x.id === t.value);
       const index = Number(t.dataset.drawerLabel);
