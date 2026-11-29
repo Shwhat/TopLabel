@@ -52,6 +52,7 @@ const RI2 = {
 };
 Object.assign(RI, RI2);
 const RLABEL = {
+  newDrawers: 'New drawer system', exportDrawers: 'Export drawer 3MF',
   newLabel: 'New label', newDivider: 'New divider', openDlg: 'Open', save: 'Save', saveAs: 'Save as', undo: 'Undo', redo: 'Redo',
   exportBambu: 'Bambu 3MF', exportStl: 'STL', exportDlg: 'Export...', sizeDlg: 'Size...', arrangementDlg: 'Layout...',
   saveArrangement: 'Save layout', setDefaultArr: 'Make default', depthDlg: 'Depth...', saveDepth: 'Save depth', saveDivider: 'Save divider shape', paletteDlg: 'Filament colors',
@@ -62,7 +63,7 @@ const RLABEL = {
 };
 const RICON = { openDlg: 'open', addRowSymbol: 'toggleSymbol', addRowText: 'addLine', saveDivider: 'newDivider', exportBambu: 'export3mf', exportStl: 'exportStl', sizeDlg: 'size', arrangementDlg: 'arrangement', saveArrangement: 'saveArr', setDefaultArr: 'defaultArr', depthDlg: 'depth', saveDepth: 'saveDepth', paletteDlg: 'palette', toggleTwoTone: 'twoTone', refreshLibrary: 'refresh', libraryInfo: 'libInfo', fontsDlg: 'fonts', showWatermarks: 'watermarks', showSets: 'libInfo', toggleGuides: 'guides', toggleTheme: 'theme', toggleSurface: 'surface', togglePanels: 'panels' };
 const DEFAULT_RIBBON = [
-  { id: 'home', name: 'Home', groups: [{ name: 'Label', items: ['newLabel', 'newDivider', 'save', 'saveAs', 'openDlg'] }, { name: 'Edit', items: ['undo', 'redo'] }, { name: 'Export', items: ['exportBambu', 'exportStl', 'exportDlg', 'batchDlg'] }, { name: 'View', items: ['view2d', 'view3d', 'viewBoth'] }] },
+  { id: 'home', name: 'Home', groups: [{ name: 'Label', items: ['newLabel', 'newDivider', 'newDrawers', 'save', 'saveAs', 'openDlg'] }, { name: 'Edit', items: ['undo', 'redo'] }, { name: 'Export', items: ['exportBambu', 'exportStl', 'exportDlg', 'batchDlg', 'exportDrawers'] }, { name: 'View', items: ['view2d', 'view3d', 'viewBoth'] }] },
   { id: 'label', name: 'Label', groups: [{ name: 'Size', items: ['sizeDlg'] }, { name: 'Layout', items: ['arrangementDlg', 'saveArrangement', 'setDefaultArr'] }, { name: 'Depth', items: ['depthDlg', 'saveDepth'] }, { name: 'Divider', items: ['saveDivider'] }, { name: 'Colors', items: ['paletteDlg', 'toggleTwoTone'] }] },
   { id: 'insert', name: 'Insert', groups: [{ name: 'Rows', items: ['addRowSymbol', 'addRowText', 'addRowCode', 'addRowMana', 'addRowGrid'] }, { name: 'Symbols', items: ['showSets', 'showWatermarks'] }] },
   { id: 'library', name: 'Library', groups: [{ name: 'Library', items: ['refreshLibrary', 'libraryInfo', 'fontsDlg'] }, { name: 'Uploads', items: ['uploadSvg', 'uploadFont', 'manageUploads'] }] },
@@ -73,7 +74,7 @@ const DEFAULT_RIBBON = [
 const RON = {
   view2d: () => PREFS.view === '2d', view3d: () => PREFS.view === '3d', viewBoth: () => PREFS.view === 'both', toggleGuides: () => !!PREFS.guides,
   toggleTheme: () => document.documentElement.dataset.theme === 'dark', toggleSurface: () => PREFS.surface === 'dark',
-  toggleTwoTone: () => L && L.symbol.style === 'twotone',
+  toggleTwoTone: () => L && L.symbol && L.symbol.style === 'twotone',
   side2dFront: () => PREFS.side2d !== 'back', side2dBack: () => PREFS.side2d === 'back',
   showSets: () => PREFS.setsView !== 'wm', showWatermarks: () => PREFS.setsView === 'wm',
 };

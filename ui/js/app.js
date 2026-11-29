@@ -62,7 +62,12 @@ $('#st-warn').addEventListener('click', () => { showPanel('right'); const w = $(
 
 function renderStatus() {
   if (!L) return;
-  $('#st-size').textContent = `${r2(num(L.size.w))} x ${r2(num(L.size.h))} mm, ${MODEL ? r2(MODEL.height) : r2(num(L.size.t))} mm tall`;
+  if (L.kind === 'drawers') {
+    const d=L.drawers, dims=drawerDimensions(d);
+    $('#st-size').textContent=`Interior ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm; outside ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm`;
+  } else {
+    $('#st-size').textContent = `${r2(num(L.size.w))} x ${r2(num(L.size.h))} mm, ${MODEL ? r2(MODEL.height) : r2(num(L.size.t))} mm tall`;
+  }
   const st = MESHES.length ? meshStats(MESHES) : null;
   $('#st-parts').textContent = building ? 'Building...' : st ? `${MESHES.length} parts, ${st.tris.toLocaleString()} triangles` : '';
   const n = (MODEL ? MODEL.warnings.length : 0) + (BUILD_ERR ? 1 : 0);
@@ -70,7 +75,8 @@ function renderStatus() {
   $('#st-lib').textContent = LIB.ready ? `Library ${libDate()}, ${LIB.sets.length} sets` : 'Library not downloaded';
   const t = (MODEL && MODEL.info) || {};
   $('#whname').textContent = labelTitle(L);
-  $('#whsub').textContent = [L.set ? `${L.set.code}, ${L.set.date || ''}` : '', L.arr.name, t.text ? `text ${t.text.size} mm` : '', t.symbol ? `symbol ${t.symbol.w} x ${t.symbol.h} mm` : '', t.mana ? `${t.mana} mana` : ''].filter(Boolean).join('  |  ');
+  $('#whsub').textContent = L.kind === 'drawers' ? 'Configurable card storage' :
+    [L.set ? `${L.set.code}, ${L.set.date || ''}` : '', L.arr.name, t.text ? `text ${t.text.size} mm` : '', t.symbol ? `symbol ${t.symbol.w} x ${t.symbol.h} mm` : '', t.mana ? `${t.mana} mana` : ''].filter(Boolean).join('  |  ');
   renderWarnings();
 }
 
@@ -80,14 +86,19 @@ async function start() {
   applyTheme(); applyPanels();
   await host.library();
   const as = PREFS.autosave;
-  if (as && as.label) { L = normalizeLabel(as.label); labelId = SAVED.labels.some(x => x.id === as.id) ? as.id : ''; dirty = !!as.dirty || !labelId; }
-  else {
+  let restoreError = '';
+  if (as && as.label) {
+    try { L = normalizeLabel(as.label); labelId = SAVED.labels.some(x => x.id === as.id) ? as.id : ''; dirty = !!as.dirty || !labelId; }
+    catch (e) { console.error(e); restoreError = 'Could not restore the saved design: ' + e.message; }
+  }
+  if (!L) {
     L = newLabel();
     const first = LIB.sets.find(s => s.src === 'vectors' && MAIN_TYPES.has(s.type) && s.date <= new Date().toISOString().slice(0, 10));
     if (first) applySet(L, first);
     dirty = false;
   }
   render(); applyView(); renderSets(true);
+  if (restoreError) flash(restoreError);
   if (/^#about(\/|$)/.test(location.hash)) openAbout(location.hash.slice(7));
   // a new server downloads the library by itself; show it arriving
   if (!LIB.ready && host.has) pollFirstLibrary();

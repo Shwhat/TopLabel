@@ -1,5 +1,31 @@
 # Dividers
 
+## Drawer systems
+
+Select **New drawer system** on the Home tab or in File to create printable card trays and a matching housing. These are separate from drawer dividers.
+
+### Interior and outside dimensions
+
+Enter the usable interior width, depth and height in millimetres. The sleeved-card and toploader choices are editable starting points, not fit guarantees for every brand. Custom dimensions work for other stored items. The system derives the tray outside dimensions from the interior and its walls and floor, then derives each housing opening and the housing exterior from per-side clearance.
+
+Rows and columns can create individual stackable modules or one housing with repeated openings and shared walls. Wall and floor thickness and drawer clearance are adjustable. Clearance is per side, so the total added opening width or height is twice the displayed value.
+
+### Handles, labels and connectors
+
+Each tray can use a bar, knob, recessed grip frame or no handle. Handle size and horizontal and vertical placement are editable. A saved label can be selected for each drawer and attached as a removable insert or integrated label. **Scale to fit** shrinks an oversized label uniformly; **Keep original size** rejects it if it cannot fit. A label that overlaps the handle is rejected. Blank removable holders have a top insertion path and lower retaining stop.
+
+External module connector features can be turned off. This setting affects the connector features in the generated modules. Connectors and clearances should be physically tested before relying on the fit.
+
+### Preview and printing
+
+The 3D view shows the assembled housing and pulled-out trays. **Export drawer 3MF** writes named pieces to printer plates and preserves label filament slots. Enter printer build width, depth and height plus a plate margin. **Warn only** lists oversized parts and their measured dimensions.
+
+**Automatically split oversized parts** divides oversized tray and housing solids with capped, flat butt faces and verifies the resulting pieces against all build-volume axes. Tray cuts run across width or depth only; a tray that exceeds build height is rejected rather than cutting through its usable cavity. Glue matching faces with suitable adhesive; no clearance is designed into a glued face, and physical strength has not been tested. Labels, handles, holders and connectors are not cut; if one of those parts does not fit, the export stops with an error. The part list names split pieces and the Properties panel shows the assembly note.
+
+Drawer systems are versioned saved documents and use the same save, autosave, undo and redo controls as labels and dividers. Opening a drawer system does not change the normal label and divider workflows.
+
+## Divider plates
+
 A divider is a plate that stands in a card drawer between groups of cards. Its solid top band carries the set symbol and text, so it can be read while sorting; the rest is patterned with holes or solid. Dividers use the same sets, symbols, text, fonts, colors and exports as labels.
 
 ## Making a divider

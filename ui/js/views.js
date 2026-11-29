@@ -7,15 +7,17 @@ async function runBuild() {
   const seq = ++BUILD_SEQ; building++;
   renderStatus();
   try {
-    const model = await buildLabel(clone(L));
+    const doc = clone(L);
+    const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc) : await buildLabel(doc);
     if (seq !== BUILD_SEQ) return;
-    MODEL = model; MESHES = partMeshes(model); BUILD_ERR = '';
+    MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers) : partMeshes(model); BUILD_ERR = '';
   } catch (e) {
     if (seq !== BUILD_SEQ) return;
-    console.error(e); BUILD_ERR = 'The label could not be built: ' + e.message;
+    console.error(e); MODEL = null; MESHES = []; BUILD_ERR = 'The design could not be built: ' + e.message;
   } finally { building--; }
   if (seq === BUILD_SEQ) pendingBuild = false;
   draw2D(); draw3D(); renderStatus(); renderPartToggles();
+  if (L.kind === 'drawers') renderWarnings();
 }
 const LAYERS_OFF = new Set();
 const surfaceDark = () => PREFS.surface === 'dark';
@@ -30,7 +32,17 @@ function itemTransform(gi, over) {
   return `translate(${o.x} ${-o.y}) rotate(${o.rot} ${cx} ${cy}) translate(${cx} ${cy}) scale(${s}) translate(${-cx} ${-cy})`;
 }
 function draw2D() {
-  const svg = $('#view2d'); if (!svg || !MODEL) return;
+  const svg = $('#view2d'); if (!svg) return;
+  if (!MODEL) { svg.innerHTML = ''; return; }
+  if (MODEL.kind === 'drawers') {
+    const b = meshBounds(MESHES), pad = 15;
+    svg.setAttribute('viewBox',`${b.x0-pad} ${-b.z1-pad} ${b.x1-b.x0+pad*2} ${b.z1-b.z0+pad*2}`);
+    svg.innerHTML = MESHES.filter(m => !LAYERS_OFF.has(m.key)).map(m => {
+      const b = meshBounds([m]);
+      return `<rect x="${b.x0}" y="${-b.z1}" width="${b.x1-b.x0}" height="${Math.max(.5,b.z1-b.z0)}" fill="${slotColor(m.slot)}" fill-opacity=".3" stroke="${slotColor(m.slot)}" stroke-width=".5"><title>${esc(m.name)}</title></rect>`;
+    }).join('');
+    $('#sidetabs').classList.add('hidden'); return;
+  }
   const w = num(L.size.w, 76), h = num(L.size.h, 100), pad = Math.max(w, h) * 0.1, back = backView();
   svg.setAttribute('viewBox', `${-w / 2 - pad} ${-h / 2 - pad} ${w + pad * 2} ${h + pad * 2}`);
   const g = [];
@@ -128,16 +140,19 @@ function draw3D() {
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(slotColor(m.slot)), roughness: 0.62, metalness: 0.05 });
     const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; V3.group.add(mesh);
   }
-  const key = `${L.size.w}x${L.size.h}`;
+  const key = L.kind === 'drawers' ? JSON.stringify(L.drawers) : `${L.size.w}x${L.size.h}`;
   if (V3.fitted !== key) { fit3D(); V3.fitted = key; }
   paint3D();
 }
 function fit3D() {
-  if (!V3.camera) return;
-  const w = num(L.size.w, 76), h = num(L.size.h, 100), r = Math.hypot(w, h) / 2 + 2;
+  if (!V3.camera || (L.kind==='drawers'&&!MESHES.length)) return;
+  const bounds = L.kind === 'drawers' && MESHES.length ? meshBounds(MESHES) : null;
+  const w = bounds ? bounds.x1-bounds.x0 : num(L.size.w,76), h = bounds ? bounds.y1-bounds.y0 : num(L.size.h,100);
+  const r = Math.hypot(w,h,bounds ? bounds.z1-bounds.z0 : 0)/2+2;
   const vf = V3.camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * V3.camera.aspect);
   const d = r / Math.sin(Math.min(vf, hf)) * 1.05, dir = new THREE.Vector3(0.12, -0.58, 0.8).normalize();
-  V3.moved = false; V3.camera.position.copy(dir.multiplyScalar(d)); V3.controls.target.set(0, 0, 0); V3.camera.lookAt(0, 0, 0); V3.controls.update(); paint3D();
+  const center = bounds ? new THREE.Vector3((bounds.x0+bounds.x1)/2,(bounds.y0+bounds.y1)/2,(bounds.z0+bounds.z1)/2) : new THREE.Vector3();
+  V3.moved = false; V3.camera.position.copy(dir.multiplyScalar(d).add(center)); V3.controls.target.copy(center); V3.camera.lookAt(center); V3.controls.update(); paint3D();
 }
 // a PNG of the 3D view, for previews in exports
 function snapshotPNG(size = 512) {

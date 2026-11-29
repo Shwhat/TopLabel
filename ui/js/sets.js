@@ -24,10 +24,12 @@ function filteredSets() {
 function renderSets(force) {
   const el = $('#setspanel'); if (!el) return;
   const view = PREFS.setsView === 'wm' ? 'wm' : 'sets';
-  const key = JSON.stringify([view, PREFS.setFilter, PREFS.setSort, LIB.sets.length, LIB.ready, (LIB.meta || {}).updated]);
+  const isDrawer = L && L.kind === 'drawers';
+  const key = JSON.stringify([view, isDrawer, PREFS.setFilter, PREFS.setSort, LIB.sets.length, LIB.ready, (LIB.meta || {}).updated]);
   if (!force && key === setsKey) { markActiveSet(); return; }
   setsKey = key;
   const head = `<div class="sbar"><div class="seg"><button data-act="showSets" class="${view === 'sets' ? 'on' : ''}">Sets</button><button data-act="showWatermarks" class="${view === 'wm' ? 'on' : ''}">Lands and watermarks</button></div></div>`;
+  if (isDrawer) { el.innerHTML = head + '<div class="empty">Select saved labels from the Front labels controls in Properties.</div>'; return; }
   if (!LIB.ready) {
     el.innerHTML = head + `<div class="empty">The symbol library is not downloaded yet.<div class="btnrow"><button class="btn primary" data-act="refreshLibrary">Refresh library</button></div><div class="note">TopLabel downloads the set symbols from mtg-vectors on GitHub and the set list from Scryfall. On a new server this starts by itself.</div></div>`;
     return;
@@ -51,7 +53,7 @@ function renderSets(force) {
 function markActiveSet() {
   const code = L && L.set ? L.set.code : '';
   $$('#setspanel .srow').forEach(r => r.classList.toggle('active', r.dataset.set === code));
-  const wm = L && L.symbol.src === 'wm' ? L.symbol.wm : '';
+  const wm = L && L.symbol && L.symbol.src === 'wm' ? L.symbol.wm : '';
   $$('#setspanel [data-wm],#setspanel [data-land]').forEach(r => r.classList.toggle('active', (r.dataset.wm || r.dataset.land) === wm));
 }
 function renderWatermarks(el, head) {
@@ -63,6 +65,7 @@ function renderWatermarks(el, head) {
   markActiveSet();
 }
 function pickSet(code) {
+  if (L.kind === 'drawers') { flash('Select saved labels from the Front labels controls in Properties.'); return; }
   const s = SETS_BY_CODE.get(code); if (!s) return;
   commit(() => applySet(L, s));
   flash(`${fixDashes(s.name)} (${s.code})`);

@@ -6,7 +6,7 @@ const stepFor = path => /^arr\.symPct$/.test(path) ? 1 : path === 'text.spacing'
 function pIn(label, path, type = 'num', extra = '') {
   const v = getP(L, path);
   if (type === 'bool') return `<div class="prow"><label>${label}</label><input type="checkbox" data-p="${path}" data-t="bool" ${v ? 'checked' : ''} ${extra}></div>`;
-  return `<div class="prow"><label>${label}</label><input ${type === 'num' ? `type="number" step="${stepFor(path)}"` : ''} data-p="${path}" data-t="${type}" value="${esc(v)}" ${extra}></div>`;
+  return `<div class="prow"><label>${label}</label><input ${type === 'num' || type === 'int' ? `type="number" step="${type === 'int' ? 1 : stepFor(path)}"` : ''} data-p="${path}" data-t="${type}" value="${esc(v)}" ${extra}></div>`;
 }
 function pSel(label, path, opts, type = 'str', after = '') {
   const v = String(getP(L, path));
@@ -19,6 +19,13 @@ function fontOpts() {
 }
 function renderProps() {
   const el = $('#props'); if (!el || !L) return;
+  if (L.kind === 'drawers') {
+    const ae=document.activeElement,focus=ae&&el.contains(ae)?{p:ae.dataset.p,s:ae.selectionStart,e:ae.selectionEnd}:null;
+    el.innerHTML=drawerProps();renderWarnings();
+    const f=focus&&focus.p?el.querySelector(`[data-p="${focus.p}"]`):null;
+    if(f){f.focus();try{if(focus.s!=null)f.setSelectionRange(focus.s,focus.e);}catch(e){}}
+    return;
+  }
   const ae = document.activeElement, focus = ae && el.contains(ae) ? { p: ae.dataset.p, ln: ae.dataset.ln, lf: ae.dataset.lf, s: ae.selectionStart, e: ae.selectionEnd } : null;
   const st = L.set, sy = L.symbol, tx = L.text, isDiv = L.kind === 'divider', dp = L.depth;
   const subtitle = st ? `${st.code}, ${st.date || ''}, ${typeName(st.type)}` : sy.src === 'wm' && sy.wm ? `Watermark: ${sy.wm}` : 'Pick a set in the Sets panel';
@@ -72,6 +79,9 @@ function renderWarnings() {
   const w = $('#propwarn'); if (!w) return;
   const list = (MODEL ? MODEL.warnings : []).concat(BUILD_ERR ? [BUILD_ERR] : []);
   w.innerHTML = list.map(m => `<div class="warnbox">${esc(m)}</div>`).join('');
+  const assembly=$('#drawerassembly'), parts=$('#drawerparts');
+  if(assembly)assembly.textContent=MODEL&&MODEL.info&&MODEL.info.assembly?MODEL.info.assembly:'';
+  if(parts)parts.textContent=MODEL&&MODEL.kind==='drawers'?`Printable parts: ${drawerPartList(MODEL)}`:'';
 }
 function matchDepth() {
   const m = DEPTH_PROFILES.concat(SAVED.presets.depths || []).find(q => (L.kind === 'divider' || q.t === L.size.t) && JSON.stringify(q.symbol) === JSON.stringify(L.depth.symbol) && JSON.stringify(q.text) === JSON.stringify(L.depth.text));
@@ -82,6 +92,34 @@ const EDGE_OPTS = [['none', 'Square'], ['round', 'Rounded'], ['chamfer', 'Chamfe
 const propsEl = $('#props');
 propsEl.addEventListener('change', e => {
   const t = e.target, p = t.dataset.p;
+  if (L.kind === 'drawers') {
+    const candidate = clone(L.drawers);
+    if (t.hasAttribute('data-drawer-preset')) {
+      const preset = DRAWER_PRESETS.find(x => x[0] === t.value);
+      if (preset) { candidate.preset = preset[0]; [candidate.width,candidate.depth,candidate.height] = preset.slice(2); }
+    } else if (t.hasAttribute('data-drawer-label')) {
+      const saved = SAVED.labels.find(x => x.id === t.value);
+      const index = Number(t.dataset.drawerLabel);
+      candidate.labels[index] = saved ? { label: clone(saved.label), labelId: saved.id, labelName: saved.name } : null;
+      if (t.value === '__current' && L.drawers.labels[index]) candidate.labels[index] = clone(L.drawers.labels[index]);
+    } else if (p) {
+      const type = t.dataset.t;
+      const value = type === 'bool' ? t.checked : type === 'num' || type === 'int' ? Number(t.value) : t.value;
+      if ((type === 'num' || type === 'int') && (!t.value.trim() || !Number.isFinite(value) || (type === 'int' && !Number.isInteger(value)))) {
+        flash(type === 'int' ? 'Enter a whole number.' : 'Enter a finite number.'); renderProps(); return;
+      }
+      setP(candidate,p.replace(/^drawers\./,''),value);
+      if(['drawers.width','drawers.depth','drawers.height'].includes(p))candidate.preset='custom';
+    }
+    try { validateDrawerSystem(candidate); }
+    catch (err) { flash(err.message); renderProps(); return; }
+    commit(() => {
+      L.drawers = candidate;
+      L.drawers.labels.length = L.drawers.columns * L.drawers.rows;
+      L.drawers.labels = Array.from({ length: L.drawers.columns * L.drawers.rows }, (_, i) => L.drawers.labels[i] || null);
+    });
+    return;
+  }
   if (rowsChange(t)) return;
   if (p) {
     let v = t.dataset.t === 'bool' ? t.checked : t.value;

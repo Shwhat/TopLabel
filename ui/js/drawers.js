@@ -1,0 +1,449 @@
+'use strict';
+// Drawer-system documents are versioned independently from labels so old label files
+// keep their existing shape and migration path.
+const DRAWER_SCHEMA = 1;
+const DRAWER_PRESETS = [
+  ['sleeved', 'Standard sleeved card (editable)', 68, 93, 18],
+  ['toploader', 'Toploader (editable)', 77, 102, 27],
+  ['custom', 'Custom', 68, 93, 18],
+];
+const DRAWER_HANDLES = [['bar', 'Bar'], ['knob', 'Knob'], ['recessed', 'Recessed grip'], ['none', 'No handle']];
+const DRAWER_LABEL_MODES = [['holder', 'Removable label holder'], ['integrated', 'Integrated label'], ['none', 'No label']];
+const DRAWER_FIT_MODES = [['fit', 'Scale to fit'], ['original', 'Keep original size']];
+const DRAWER_HOUSINGS = [['modular', 'Individual stackable modules'], ['single', 'Single housing']];
+const DRAWER_PRINT_MODES = [['warn', 'Warn only'], ['split', 'Automatically split oversized parts']];
+
+function drawerDefaults(source = null) {
+  const firstLabel = source && source.kind !== 'drawers' ? { label: clone(source), labelId: '', labelName: 'Current open label' } : null;
+  return {
+    kind: 'drawers', schema: DRAWER_SCHEMA, name: 'Card drawer system',
+    drawers: {
+      preset: 'sleeved', width: 68, depth: 93, height: 18,
+      columns: 2, rows: 1, housing: 'modular',
+      wall: 2, floor: 2, clearance: 0.35, connectorClearance: 0.3,
+      handle: 'bar', handleWidth: 26, handleHeight: 6, handleDepth: 4,
+      handleX: 0, handleZ: -4,
+      labelMode: 'holder', labelFit: 'fit', labelWidth: 42, labelHeight: 8,
+      labels: Array(2).fill(null).map((_, i) => i === 0 ? firstLabel : null),
+      connectors: true, pullOut: 8,
+      printer: { width: 350, depth: 320, height: 340, margin: 5, mode: 'warn' },
+    },
+  };
+}
+function newDrawerSystem(source = null) { return drawerDefaults(source); }
+function normalizeDrawerSystem(doc) {
+  const d = drawerDefaults();
+  if (!doc || typeof doc !== 'object') throw new Error('The saved drawer system is not an object.');
+  const version=Number(doc.schema||0);
+  if(!Number.isInteger(version)||version<0||version>DRAWER_SCHEMA)throw new Error(`Drawer document schema ${doc.schema} is not supported.`);
+  const out = Object.assign(d, doc, { kind: 'drawers', schema: DRAWER_SCHEMA });
+  out.drawers = Object.assign(d.drawers, doc.drawers || {});
+  out.drawers.printer = Object.assign(d.drawers.printer, doc.drawers && doc.drawers.printer || {});
+  const count = Math.max(1, Math.min(36, Math.floor(Number(out.drawers.columns) * Number(out.drawers.rows)) || 1));
+  out.drawers.labels = Array.from({ length: count }, (_, i) => {
+    const item = out.drawers.labels && out.drawers.labels[i];
+    if (!item || typeof item !== 'object') return null;
+    return item.label && typeof item.label === 'object' ? item : { label: item, labelId: '', labelName: 'Saved label' };
+  });
+  return out;
+}
+function validateDrawerSystem(d) {
+  const positive = ['width', 'depth', 'height', 'wall', 'floor', 'clearance', 'handleWidth', 'handleHeight', 'handleDepth', 'labelWidth', 'labelHeight', 'pullOut'];
+  for (const k of positive) {
+    const v = Number(d[k]);
+    if (!Number.isFinite(v) || v <= 0) throw new Error(`${k} must be a finite number greater than 0.`);
+  }
+  for(const k of ['handleX','handleZ'])if(!Number.isFinite(Number(d[k])))throw new Error(`${k} must be a finite number.`);
+  if (d.width < 5 || d.depth < 5 || d.height < 3) throw new Error('Interior width and depth must be at least 5 mm and interior height at least 3 mm.');
+  if(d.width>500||d.depth>500||d.height>300)throw new Error('Interior dimensions are limited to 500 mm in width and depth and 300 mm in height.');
+  if (d.wall > 10 || d.floor > 10 || d.clearance > 5) throw new Error('Wall, floor, or clearance is outside the supported range.');
+  if (!Number.isInteger(Number(d.columns)) || d.columns < 1 || d.columns > 6 ||
+      !Number.isInteger(Number(d.rows)) || d.rows < 1 || d.rows > 6) {
+    throw new Error('Rows and columns must be whole numbers from 1 to 6.');
+  }
+  if (!['modular', 'single'].includes(d.housing) || !DRAWER_HANDLES.some(x => x[0] === d.handle) ||
+      !DRAWER_LABEL_MODES.some(x => x[0] === d.labelMode) || !DRAWER_FIT_MODES.some(x => x[0] === d.labelFit)) {
+    throw new Error('Choose a supported housing, handle, label, and label-fit option.');
+  }
+  if (!Number.isFinite(Number(d.connectorClearance)) || d.connectorClearance < 0 || d.connectorClearance > 2) {
+    throw new Error('Connector clearance must be from 0 to 2 mm.');
+  }
+  const p = d.printer || {};
+  for (const k of ['width', 'depth', 'height']) if (!Number.isFinite(Number(p[k])) || Number(p[k]) <= 0) {
+    throw new Error(`Printer build ${k} must be a finite number greater than 0.`);
+  }
+  if (!Number.isFinite(Number(p.margin)) || p.margin < 0 || p.margin * 2 >= Math.min(p.width, p.depth)) {
+    throw new Error('Printer margin must be non-negative and leave a usable build area.');
+  }
+  if (!['warn', 'split'].includes(p.mode)) throw new Error('Choose warning-only or automatic splitting mode.');
+}
+function drawerProps() {
+  const d = L.drawers, saved = SAVED.labels.slice().sort((a, b) => natCmp(a.name, b.name));
+  const opts = xs => xs.map(([v, n]) => [v, n]);
+  const field = (label, path, type = 'num') => pIn(label, 'drawers.' + path, type);
+  const select = (label, path, values) => pSel(label, 'drawers.' + path, opts(values));
+  const preset = `<div class="prow"><label>Starting preset</label><select data-drawer-preset>${DRAWER_PRESETS.map(x => `<option value="${x[0]}" ${d.preset === x[0] ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`;
+  const labelSelects = Array.from({ length: d.columns * d.rows }, (_, i) => {
+    const current = d.labels[i], opts = [['', 'None']];
+    if (current && current.label && !current.labelId) opts.push(['__current', current.labelName || 'Current open label']);
+    opts.push(...saved.map(x => [x.id, x.name]));
+    const selected = current ? current.labelId || '__current' : '';
+    return `<div class="prow"><label>Label ${i + 1}</label><select data-drawer-label="${i}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${selected === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
+  }).join('');
+  const dims = drawerDimensions(d);
+  return `<div class="ident">${esc(L.name || 'Card drawer system')}</div><div class="sub">Interior measurements are the minimum clear space inside each drawer.</div><div id="propwarn"></div>
+  <div class="pgrp"><h4>Interior size</h4>${preset}${field('Width (mm)', 'width')}${field('Depth (mm)', 'depth')}${field('Height (mm)', 'height')}
+    <div class="note">Editable starting points only. Measure your cards, sleeves, or deck box.</div>
+    <div class="note">Drawer outside: ${r2(dims.drawerW)} x ${r2(dims.drawerD)} x ${r2(dims.drawerH)} mm. Usable interior: ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm.</div></div>
+  <div class="pgrp"><h4>Layout</h4>${field('Columns', 'columns', 'int')}${field('Rows', 'rows', 'int')}${select('Construction', 'housing', DRAWER_HOUSINGS)}
+    <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div></div>
+  <div class="pgrp"><h4>Construction</h4>${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Drawer clearance per side (mm)', 'clearance')}
+    <div class="note">Clearance is applied on each side of the drawer, not as a total. Dimensions recalculate together.</div></div>
+  <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Vertical offset (mm)', 'handleZ')}</div>
+  <div class="pgrp"><h4>Front labels</h4>${select('Attachment', 'labelMode', DRAWER_LABEL_MODES)}${select('Oversized label', 'labelFit', DRAWER_FIT_MODES)}
+    ${field('Blank holder width (mm)', 'labelWidth')}${field('Blank holder height (mm)', 'labelHeight')}${labelSelects}
+    <div class="note">Saved labels keep their filament colors. An oversized original-size label is rejected rather than clipped.</div></div>
+  <div class="pgrp"><h4>Connectors</h4>${field('External module connectors', 'connectors', 'bool')}${field('Connector clearance (mm)', 'connectorClearance', 'num')}
+    <div class="note">Rear bridge clips join adjacent modules. Connector clearance sets the gap between modules. No connectors are used in a single housing.</div></div>
+  <div class="pgrp"><h4>Printer and splitting</h4>${field('Build width (mm)', 'printer.width')}${field('Build depth (mm)', 'printer.depth')}${field('Build height (mm)', 'printer.height')}${field('Plate margin (mm)', 'printer.margin')}${select('Oversized parts', 'printer.mode', DRAWER_PRINT_MODES)}
+    <div class="note">Parts are measured in the shown print orientation against all three build-volume axes.</div><div class="note" id="drawerassembly"></div><div class="note" id="drawerparts"></div></div>`;
+}
+function drawerDimensions(d) {
+  const w = d.width + 2 * d.wall, dep = d.depth + 2 * d.wall, h = d.height + d.floor;
+  const ow = w + 2 * d.clearance, od = dep + 2 * d.clearance, oh = h + 2 * d.clearance;
+  if (d.housing === 'modular') {
+    const moduleW=ow+2*d.wall,moduleH=oh+2*d.wall,moduleD=od+d.wall,gap=d.connectors?d.connectorClearance:0;
+    return { drawerW:w,drawerD:dep,drawerH:h,moduleW,moduleH,moduleD,
+      housingW:d.columns*moduleW+(d.columns-1)*gap,
+      housingD:moduleD+(d.connectors?1.2:0),
+      housingH:d.rows*moduleH+(d.rows-1)*gap };
+  }
+  return {
+    drawerW: w, drawerD: dep, drawerH: h,
+    moduleW:ow+2*d.wall,moduleD:od+d.wall,moduleH:oh+2*d.wall,
+    housingW: d.columns * ow + (d.columns + 1) * d.wall,
+    housingD: od + d.wall,
+    housingH: d.rows * oh + (d.rows + 1) * d.wall,
+  };
+}
+function drawerWelder(key, name, slot) {
+  const map = new Map(), pos = [], idx = [];
+  const vertex = (x, y, z) => {
+    const k = `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
+    if (!map.has(k)) { map.set(k, pos.length / 3); pos.push(x, y, z); }
+    return map.get(k);
+  };
+  const triangle = (a, b, c) => { if (a !== b && b !== c && a !== c) idx.push(a, b, c); };
+  const face = (points, normal) => {
+    const a = points[0], b = points[1], c = points[2];
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const forward = cross[0] * normal[0] + cross[1] * normal[1] + cross[2] * normal[2] > 0;
+    const ids = points.map(p => vertex(...p));
+    for (let i = 1; i < ids.length - 1; i++) forward ? triangle(ids[0], ids[i], ids[i + 1]) : triangle(ids[0], ids[i + 1], ids[i]);
+  };
+  const addBox = (x0, y0, z0, x1, y1, z1) => {
+    const p = (x, y, z) => [x, y, z];
+    face([p(x0,y0,z0),p(x0,y1,z0),p(x1,y1,z0),p(x1,y0,z0)],[0,0,-1]);
+    face([p(x0,y0,z1),p(x1,y0,z1),p(x1,y1,z1),p(x0,y1,z1)],[0,0,1]);
+    face([p(x0,y0,z0),p(x1,y0,z0),p(x1,y0,z1),p(x0,y0,z1)],[0,-1,0]);
+    face([p(x1,y0,z0),p(x1,y1,z0),p(x1,y1,z1),p(x1,y0,z1)],[1,0,0]);
+    face([p(x1,y1,z0),p(x0,y1,z0),p(x0,y1,z1),p(x1,y1,z1)],[0,1,0]);
+    face([p(x0,y1,z0),p(x0,y0,z0),p(x0,y0,z1),p(x0,y1,z1)],[-1,0,0]);
+  };
+  const mesh = () => ({ key, name, slot, pos: new Float32Array(pos), idx: new Uint32Array(idx) });
+  return { face, addBox, mesh };
+}
+function drawerBox(key, name, slot, x0, y0, z0, x1, y1, z1) {
+  const W = drawerWelder(key, name, slot); W.addBox(x0, y0, z0, x1, y1, z1); return W.mesh();
+}
+function drawerTray(key, name, slot, w, dep, h, wall, floor) {
+  const W=drawerWelder(key,name,slot),p=(x,y,z)=>[x,y,z],xs=[0,wall,w-wall,w],ys=[0,wall,dep-wall,dep],z0=0,z1=h;
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    const x0=xs[i],x1=xs[i+1],y0=ys[j],y1=ys[j+1];
+    W.face([p(x0,y0,z0),p(x0,y1,z0),p(x1,y1,z0),p(x1,y0,z0)],[0,0,-1]);
+    if(i===0||i===2||j===0||j===2)W.face([p(x0,y0,z1),p(x1,y0,z1),p(x1,y1,z1),p(x0,y1,z1)],[0,0,1]);
+  }
+  for(let j=0;j<3;j++){
+    const y0=ys[j],y1=ys[j+1];
+    W.face([p(xs[0],y0,z0),p(xs[0],y1,z0),p(xs[0],y1,z1),p(xs[0],y0,z1)],[-1,0,0]);
+    W.face([p(xs[3],y0,z0),p(xs[3],y1,z0),p(xs[3],y1,z1),p(xs[3],y0,z1)],[1,0,0]);
+  }
+  for(let i=0;i<3;i++){
+    const x0=xs[i],x1=xs[i+1];
+    W.face([p(x0,ys[0],z0),p(x1,ys[0],z0),p(x1,ys[0],z1),p(x0,ys[0],z1)],[0,-1,0]);
+    W.face([p(x0,ys[3],z0),p(x1,ys[3],z0),p(x1,ys[3],z1),p(x0,ys[3],z1)],[0,1,0]);
+  }
+  const ix0=xs[1],ix1=xs[2],iy0=ys[1],iy1=ys[2],iz=floor;
+  W.face([p(ix0,iy0,z1),p(ix0,iy1,z1),p(ix0,iy1,iz),p(ix0,iy0,iz)],[1,0,0]);
+  W.face([p(ix1,iy0,z1),p(ix1,iy1,z1),p(ix1,iy1,iz),p(ix1,iy0,iz)],[-1,0,0]);
+  W.face([p(ix0,iy0,z1),p(ix1,iy0,z1),p(ix1,iy0,iz),p(ix0,iy0,iz)],[0,1,0]);
+  W.face([p(ix0,iy1,z1),p(ix1,iy1,z1),p(ix1,iy1,iz),p(ix0,iy1,iz)],[0,-1,0]);
+  W.face([p(ix0,iy0,iz),p(ix1,iy0,iz),p(ix1,iy1,iz),p(ix0,iy1,iz)],[0,0,1]);
+  return W.mesh();
+}
+function drawerCylinder(key, name, slot, cx, cy, cz, radius, length) {
+  const W = drawerWelder(key, name, slot), n = 24, front = [], back = [];
+  for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n; front.push([cx + Math.cos(a)*radius, cy-length, cz + Math.sin(a)*radius]); back.push([cx + Math.cos(a)*radius, cy, cz + Math.sin(a)*radius]); }
+  W.face(front.slice().reverse(), [0,-1,0]); W.face(back, [0,1,0]);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    W.face([front[i],front[j],back[j],back[i]],[Math.cos((i+.5)*Math.PI*2/n),0,Math.sin((i+.5)*Math.PI*2/n)]);
+  }
+  return W.mesh();
+}
+function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
+  if (role === 'part') {
+    if (/connector/i.test(mesh.name)) role='connector';
+    else if (/^Drawer /.test(mesh.name)) role='tray';
+    else if (/^Module /.test(mesh.name)||/^Housing /.test(mesh.name)) role='housing';
+    else if (/handle|knob/i.test(mesh.name)) role='handle';
+    else if (/holder/i.test(mesh.name)) role='holder';
+  }
+  mesh.role=role;
+  const index=(mesh.key.match(/^(?:drawer|handle|holder)-(\d+)/)||[])[1];
+  if(index&&['tray','handle'].includes(role)){mesh.assemblyKey=`drawer-${index}`;mesh.assemblyName=mesh.name.replace(/^Drawer /,'Drawer assembly ');}
+  if(index&&role==='holder'){mesh.assemblyKey=`label-${index}`;mesh.assemblyName=`Removable label ${index}`;}
+  model.parts.push({ key: mesh.key, name: mesh.name, slot: mesh.slot, quantity, role });
+  model.meshes.push(mesh);
+}
+async function buildDrawerSystem(doc) {
+  const d = doc.drawers; validateDrawerSystem(d);
+  const dims = drawerDimensions(d), model = { kind: 'drawers', parts: [], meshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.housingH],
+    assembly:d.housing==='single'?'Bond the separately printed housing panels at their matching edges. Slide the drawers into the openings after the housing adhesive has cured.':
+      d.connectors?'Bond the housing panels into modules, then bond each rear bridge clip across its matching module seam. Slide the drawers into the openings after assembly.':
+        'Bond the housing panels into modules and bond adjacent modules together. Slide the drawers into the openings after assembly.' } };
+  const trayW = dims.drawerW, trayD = dims.drawerD, trayH = dims.drawerH;
+  const openW = trayW + d.clearance * 2, openD = trayD + d.clearance * 2, openH = trayH + d.clearance * 2;
+  const wall = d.wall, grid = d.columns * d.rows;
+  if (d.housing === 'single') {
+    const xMax=dims.housingW, yMax=dims.housingD, zMax=dims.housingH, cavityD=yMax-wall;
+    const key='housing';
+    const panels = [
+      ['Housing left wall',0,0,0,wall,yMax,zMax], ['Housing right wall',xMax-wall,0,0,xMax,yMax,zMax],
+      ['Housing bottom',wall,0,0,xMax-wall,cavityD,wall], ['Housing top',wall,0,zMax-wall,xMax-wall,cavityD,zMax],
+      ['Housing back',0,cavityD,0,xMax,yMax,zMax],
+    ];
+    for (let c=1;c<d.columns;c++) { const x=wall+c*openW+(c-1)*wall; panels.push(['Housing column divider',x,0,wall,x+wall,cavityD,zMax-wall]); }
+    for (let r=1;r<d.rows;r++) { const z=wall+r*openH+(r-1)*wall; panels.push(['Housing row divider',wall,0,z,xMax-wall,cavityD,z+wall]); }
+    for (const [nm,x0,y0,z0,x1,y1,z1] of panels) drawerAddPart(model,drawerBox(key,nm,1,x0,y0,z0,x1,y1,z1));
+  }
+  for (let i=0;i<grid;i++) {
+    const row=Math.floor(i/d.columns), col=i%d.columns;
+    const moduleGap=d.connectors?d.connectorClearance:0;
+    const ox=d.housing==='single' ? wall+col*(openW+wall)+d.clearance : col*(dims.moduleW+moduleGap)+d.wall+d.clearance;
+    const oz=d.housing==='single' ? wall+row*(openH+wall)+d.clearance : row*(dims.moduleH+moduleGap)+d.wall+d.clearance;
+    const oy=d.clearance-d.pullOut;
+    const suffix=`${row+1}-${col+1}`, key=`drawer-${i+1}`;
+    const tray=drawerTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor);
+    tray.assemblyKey=key;tray.assemblyName=`Drawer assembly ${suffix}`;
+    for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy;tray.pos[k+2]+=oz;}
+    drawerAddPart(model,tray);
+    const frontY=oy+0.05, centerX=ox+trayW/2, centerZ=oz+trayH/2;
+    if(d.handle!=='none'){
+      const hx=centerX+d.handleX, hz=centerZ+d.handleZ, hw=d.handleWidth, hh=d.handleHeight, hd=d.handleDepth;
+      if(Math.abs(d.handleX)+hw/2>trayW/2 || Math.abs(d.handleZ)+hh/2>trayH/2) throw new Error(`Handle on drawer ${suffix} extends beyond its front.`);
+      if(d.handle==='knob') drawerAddPart(model,drawerCylinder(`handle-${i+1}`,`Knob ${suffix}`,1,hx,frontY,hz,Math.min(hw,hh)/2,hd));
+      else if(d.handle==='recessed'){
+        const t=Math.max(1.2,hh*.2);
+        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,hz-hh/2,hx-hw/2+t,frontY,hz+hh/2));
+        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx+hw/2-t,frontY-hd,hz-hh/2,hx+hw/2,frontY,hz+hh/2));
+        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,hz-hh/2,hx+hw/2,frontY,hz-hh/2+t));
+      } else {
+        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Bar handle ${suffix}`,1,hx-hw/2,frontY-hd,hz-hh/2,hx+hw/2,frontY,hz+hh/2));
+      }
+    }
+    if(d.housing==='modular'){
+      const mw=dims.moduleW,mh=dims.moduleH,md=dims.moduleD, x=col*(mw+moduleGap),z=row*(mh+moduleGap);
+      const panels=[['Module left wall',x,0,z,x+wall,md,z+mh],['Module right wall',x+mw-wall,0,z,x+mw,md,z+mh],
+        ['Module bottom',x+wall,0,z,x+mw-wall,md-wall,z+wall],['Module top',x+wall,0,z+mh-wall,x+mw-wall,md-wall,z+mh],
+        ['Module back',x,md-wall,z,x+mw,md,z+mh]];
+      for(const [nm,x0,y0,z0,x1,y1,z1] of panels) drawerAddPart(model,drawerBox(`module-${i+1}`,`${nm} ${suffix}`,1,x0,y0,z0,x1,y1,z1));
+      if(d.connectors){
+        const cc=d.connectorClearance, clipT=1.2, clipH=6;
+        if(col>0) for(const zc of [z+mh*.3,z+mh*.7]) drawerAddPart(model,drawerBox(`connector-${i+1}`,`Module back-bridge connector ${suffix}`,1,x-wall-cc/2-1,md,zc-clipH/2,x+wall+cc/2+1,md+clipT,zc+clipH/2));
+        if(row>0) for(const xc of [x+mw*.3,x+mw*.7]) drawerAddPart(model,drawerBox(`connector-${i+1}`,`Module back-bridge connector ${suffix}`,1,xc-clipH/2,md,z-wall-cc/2-1,xc+clipH/2,md+clipT,z+wall+cc/2+1));
+      }
+    }
+    const saved=d.labels[i]&&d.labels[i].label;
+    if(d.labelMode!=='none'){
+      let labelW=d.labelWidth,labelH=d.labelHeight, meshes=[];
+      if(saved){
+        const labelDoc=normalizeLabel(clone(saved)), labelModel=await buildLabel(labelDoc);
+        meshes=partMeshes(labelModel);
+        labelW=Number(labelDoc.size.w); labelH=Number(labelDoc.size.h);
+      }
+      const availW=trayW-2*d.wall-2, availH=Math.max(2,trayH-2*d.wall-(d.handle==='none'?0:d.handleHeight+2));
+      const fitScale=Math.min(1,availW/labelW,availH/labelH);
+      if(fitScale<1&&d.labelFit==='original') throw new Error(`Label ${i+1} is ${r2(labelW)} x ${r2(labelH)} mm and does not fit the ${r2(availW)} x ${r2(availH)} mm front area.`);
+      const scale=d.labelFit==='fit'?fitScale:1;
+      const labelCenterZ=oz+trayH-d.wall-labelH*scale/2;
+      if(saved&&meshes.length){
+        const minHandleX=centerX+d.handleX-d.handleWidth/2, maxHandleX=centerX+d.handleX+d.handleWidth/2;
+        const labelX0=centerX-labelW*scale/2, labelX1=centerX+labelW*scale/2;
+        const labelZ0=labelCenterZ-labelH*scale/2, labelZ1=labelCenterZ+labelH*scale/2;
+        const handleZ0=centerZ+d.handleZ-d.handleHeight/2, handleZ1=centerZ+d.handleZ+d.handleHeight/2;
+        if(d.handle!=='none'&&labelX0<maxHandleX&&labelX1>minHandleX&&labelZ0<handleZ1&&labelZ1>handleZ0) throw new Error(`The label and handle overlap on drawer ${suffix}. Move or resize one of them.`);
+        for(const m of meshes){
+          const pos=m.pos;
+          for(let k=0;k<pos.length;k+=3){const x=pos[k],y=pos[k+1],z=pos[k+2];pos[k]=centerX+x*scale;pos[k+1]=frontY-z*scale;pos[k+2]=labelCenterZ+y*scale;}
+          m.key=`label-${i+1}-${m.key}`;m.name=`${m.name} ${suffix}`;
+          m.assemblyKey=d.labelMode==='integrated'?`drawer-${i+1}`:`label-${i+1}`;
+          m.assemblyName=d.labelMode==='integrated'?`Drawer assembly ${suffix}`:`Removable label ${suffix}`;
+          drawerAddPart(model,m,1,d.labelMode);
+        }
+        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-labelW*scale/2,labelCenterZ-labelH*scale/2,labelW*scale,labelH*scale,frontY,d.handleDepth);
+      }else if(d.labelMode==='holder'){
+        const w=Math.min(d.labelWidth,availW),h=Math.min(d.labelHeight,availH), x0=centerX-w/2,z0=oz+trayH-d.wall-h, lip=1.2;
+        addDrawerLabelHolder(model,i+1,suffix,x0,z0,w,h,frontY,d.handleDepth);
+      }
+      if(saved&&d.labelMode==='holder'&&d.labelFit==='fit'&&scale<1) model.warnings.push(`Label ${i+1} scaled to ${Math.round(scale*100)}% to fit.`);
+    }
+  }
+  validateDrawerPrintability(model,d);
+  return model;
+}
+function addDrawerLabelHolder(model,index,suffix,x0,z0,w,h,frontY,depth) {
+  const lip=Math.min(1.2,w/4,h/4), key=`holder-${index}`;
+  drawerAddPart(model,drawerBox(key,`Label holder back ${suffix}`,1,x0,frontY,z0,x0+w,frontY+.6,z0+h));
+  for(const side of ['left','right']){
+    const x=side==='left'?x0:x0+w-lip;
+    drawerAddPart(model,drawerBox(key,`Label holder rail ${suffix}`,1,x,frontY-depth/2,z0,x+lip,frontY+.2,z0+h));
+  }
+  drawerAddPart(model,drawerBox(key,`Label holder lower stop ${suffix}`,1,x0,frontY-depth/2,z0,x0+w,frontY+.2,z0+lip));
+}
+function validateDrawerPrintability(model,d) {
+  const p=d.printer, maxX=p.width-2*p.margin,maxY=p.depth-2*p.margin,maxZ=p.height;
+  const limits=[maxX,maxY,maxZ];
+  const fits=ms=>{const b=meshBounds(ms);return b.x1-b.x0<=maxX+1e-5&&b.y1-b.y0<=maxY+1e-5&&b.z1-b.z0<=maxZ+1e-5;};
+  const groups=()=>{
+    const map=new Map();
+    model.meshes.forEach((m,i)=>{const k=m.assemblyKey||`piece-${i}`;if(!map.has(k))map.set(k,{name:m.assemblyName||m.name,meshes:[]});map.get(k).meshes.push(m);});
+    return [...map.values()];
+  };
+  const oversized=groups().filter(g=>!fits(g.meshes));
+  if(oversized.length&&p.mode==='split'){
+    let splitPieces=0;
+    for(const g of oversized){
+      const bounds=meshBounds(g.meshes),sizes=[bounds.x1-bounds.x0,bounds.y1-bounds.y0,bounds.z1-bounds.z0];
+      const axis=sizes.map((v,i)=>v/limits[i]).reduce((best,v,i)=>v>sizes[best]/limits[best]?i:best,0);
+      const candidates=g.meshes.filter(m=>['tray','housing','part'].includes(m.role)).sort((a,b)=>{
+        const A=meshBounds([a]),B=meshBounds([b]);return (B[['x1','y1','z1'][axis]]-B[['x0','y0','z0'][axis]])-(A[['x1','y1','z1'][axis]]-A[['x0','y0','z0'][axis]]);
+      });
+      if(!candidates.length)throw new Error(`${g.name} exceeds the selected build volume and cannot be split without cutting a functional feature. Use a larger build volume or warning-only mode.`);
+      const target=candidates[0], pieces=splitDrawerMesh(target,limits,oversized.length&&fits([target])?axis:null);
+      model.meshes=model.meshes.flatMap(m=>m===target?pieces:[m]);
+      splitPieces+=pieces.length;
+    }
+    model.parts=model.meshes.map(m=>({key:m.key,name:m.name,slot:m.slot,quantity:1,role:m.role}));
+    model.info.assembly+=' Bond each pair of matching flat split faces with suitable adhesive. Split faces have zero designed gap; test the joint with the chosen material.';
+    model.warnings.push(`Automatic splitting created ${splitPieces} pieces. Glue matching flat faces; physical strength has not been tested.`);
+  }
+  const stillOversized=groups().filter(g=>!fits(g.meshes)).map(g=>{const b=meshBounds(g.meshes);return`${g.name} (${[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0].map(r2).join(' x ')} mm)`;});
+  if(stillOversized.length&&p.mode==='split') throw new Error(`Split pieces still exceed the selected build volume: ${stillOversized.join('; ')}.`);
+  if(stillOversized.length) model.warnings.push(`Oversized for the selected printer (including ${p.margin} mm plate margins): ${stillOversized.join('; ')}.`);
+  model.info.oversized=stillOversized;
+}
+function splitDrawerMesh(mesh,limits,forceAxis=null) {
+  const pending=[{mesh,depth:0,forceAxis}], out=[];
+  while(pending.length){
+    const item=pending.pop(), b=meshBounds([item.mesh]), sizes=[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0];
+    if(item.forceAxis==null&&sizes.every((v,i)=>v<=limits[i]+1e-5)){out.push(item.mesh);continue;}
+    if(item.depth>=8)throw new Error(`${mesh.name} needs more than eight cuts to fit; no safe split was generated.`);
+    const axis=item.forceAxis==null?sizes.map((v,i)=>v/limits[i]).reduce((best,v,i)=>v>sizes[best]/limits[best]?i:best,0):item.forceAxis;
+    if(mesh.role==='tray'&&axis===2)throw new Error(`${mesh.name} would need a cut through its usable tray opening to fit. Use a taller build volume or warning-only mode.`);
+    const cut=[(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2][axis];
+    const halves=splitDrawerMeshAt(item.mesh,axis,cut);
+    if(!halves||halves.length!==2)throw new Error(`${mesh.name} could not be split into closed pieces.`);
+    pending.push({mesh:halves[0],depth:item.depth+1,forceAxis:null},{mesh:halves[1],depth:item.depth+1,forceAxis:null});
+  }
+  return out.map((m,i)=>Object.assign(m,{key:`${mesh.key}-split-${i+1}`,name:`${mesh.name} (split ${i+1} of ${out.length})`,role:mesh.role}));
+}
+function splitDrawerMeshAt(mesh,axis,cut) {
+  const segments=[], source=mesh.pos,indices=mesh.idx;
+  const low=drawerWelder(mesh.key+'-a',mesh.name,mesh.slot),high=drawerWelder(mesh.key+'-b',mesh.name,mesh.slot);
+  const get=i=>[source[i*3],source[i*3+1],source[i*3+2]];
+  const key=p=>p.map(v=>Math.round(v*1e5)).join(',');
+  const intersection=(a,b)=>{const t=(cut-a[axis])/(b[axis]-a[axis]),p=a.map((v,i)=>v+(b[i]-v)*t);p[axis]=cut;return p;};
+  for(let i=0;i<indices.length;i+=3){
+    const tri=[get(indices[i]),get(indices[i+1]),get(indices[i+2])],cross=[];
+    for(let k=0;k<3;k++){
+      const a=tri[k],b=tri[(k+1)%3];
+      if((a[axis]<cut&&b[axis]>cut)||(a[axis]>cut&&b[axis]<cut)){
+        const p=intersection(a,b);if(!cross.some(q=>key(q)===key(p)))cross.push(p);
+      }
+    }
+    if(cross.length===2)segments.push(cross);
+    const u=tri[1].map((v,j)=>v-tri[0][j]),v=tri[2].map((q,j)=>q-tri[0][j]);
+    const normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+    for(const side of [-1,1]){
+      const inside=p=>side<0?p[axis]<=cut+1e-7:p[axis]>=cut-1e-7;
+      const poly=[];let prev=tri[tri.length-1],prevIn=inside(prev);
+      for(const cur of tri){const curIn=inside(cur);if(curIn!==prevIn)poly.push(intersection(prev,cur));if(curIn)poly.push(cur);prev=cur;prevIn=curIn;}
+      const clean=poly.filter((p,j)=>j===0||key(p)!==key(poly[j-1]));
+      if(clean.length>2){const target=side<0?low:high;target.face(clean,normal);}
+    }
+  }
+  if(!segments.length)return null;
+  const adjacency=new Map(),coords=new Map(),add=(a,b)=>{
+    const ka=key(a),kb=key(b);if(ka===kb)return;
+    coords.set(ka,a);coords.set(kb,b);
+    if(!adjacency.has(ka))adjacency.set(ka,new Set());if(!adjacency.has(kb))adjacency.set(kb,new Set());
+    adjacency.get(ka).add(kb);adjacency.get(kb).add(ka);
+  };
+  for(const [a,b] of segments)add(a,b);
+  if([...adjacency.values()].some(n=>n.size!==2))return null;
+  const loops=[],used=new Set();
+  for(const start of adjacency.keys())for(const first of adjacency.get(start)){
+    const edge=[start,first].sort().join('|');if(used.has(edge))continue;
+    const loop=[start];let previous=start,current=first;used.add(edge);
+    for(let guard=0;guard<adjacency.size+2;guard++){
+      if(current===start)break;
+      loop.push(current);
+      const next=[...adjacency.get(current)].find(k=>k!==previous);if(!next)return null;
+      used.add([current,next].sort().join('|'));previous=current;current=next;
+    }
+    if(current!==start||loop.length<3)return null;
+    loops.push(loop.map(k=>coords.get(k)));
+  }
+  if(!loops.length)return null;
+  // The cut plane closes each piece. Tray cross-sections are concave but have no enclosed holes.
+  for(const loop of loops){
+    const uv=loop.map(p=>new THREE.Vector2(p[(axis+1)%3],p[(axis+2)%3]));
+    const tris=THREE.ShapeUtils.triangulateShape(uv,[]);
+    for(const tri of tris){
+      const face=tri.map(i=>loop[i]);
+      const n=[0,0,0];n[axis]=1;low.face(face,n);n[axis]=-1;high.face(face,n);
+    }
+  }
+  const a=low.mesh(),b=high.mesh();
+  if(!drawerMeshIsClosed(a)||!drawerMeshIsClosed(b))return null;
+  return[a,b];
+}
+function drawerMeshIsClosed(mesh) {
+  const edges=new Map(),ix=mesh.idx;
+  for(let i=0;i<ix.length;i+=3)for(const [a,b] of [[ix[i],ix[i+1]],[ix[i+1],ix[i+2]],[ix[i+2],ix[i]]]){
+    const k=a<b?`${a}:${b}`:`${b}:${a}`;edges.set(k,(edges.get(k)||0)+1);
+  }
+  return edges.size>0&&[...edges.values()].every(n=>n===2);
+}
+function drawerPreviewMeshes(model) { return model.meshes; }
+function drawerPartList(model) {
+  const grouped=new Map();
+  for(const p of model.parts){const k=`${p.name}|${p.slot}`;grouped.set(k,(grouped.get(k)||0)+p.quantity);}
+  return [...grouped.entries()].map(([k,q])=>{const [name,slot]=k.split('|');return `${name} x${q} (slot ${slot})`;}).join('; ');
+}
+async function exportDrawers() {
+  if(building||!MODEL||MODEL.kind!=='drawers') await runBuild();
+  if(!MODEL||!MODEL.meshes.length){flash(BUILD_ERR||'Nothing to export');return null;}
+  if(BUILD_ERR){flash(BUILD_ERR);return null;}
+  const groups=new Map();
+  MODEL.meshes.forEach((m,i)=>{const key=m.assemblyKey||`piece-${i}`;if(!groups.has(key))groups.set(key,{name:m.assemblyName||m.name,meshes:[]});groups.get(key).meshes.push(m);});
+  const objects=[...groups.values()];
+  const bed={w:L.drawers.printer.width,h:L.drawers.printer.depth};
+  const placements=packPlates(objects.map(o=>{const b=meshBounds(o.meshes);return{w:b.x1-b.x0,h:b.y1-b.y0};}),bed,2,L.drawers.printer.margin);
+  objects.forEach((o,i)=>Object.assign(o,placements[i]));
+  const thumb=await snapshotPNG();
+  const file={name:safeFile(L.name||'Card drawer system')+'.3mf',blob:await bambuProject(objects,{bedSize:bed,name:L.name||'Card drawer system',colors:PREFS.colors3mf!==false,thumb})};
+  download(file.name,file.blob);flash('Exported '+file.name);return file;
+}
