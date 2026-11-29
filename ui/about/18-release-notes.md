@@ -2,6 +2,11 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.13.0 (2026-11-29): Drawer geometry controls
+
+- Size the front's top and side housing overlap from its thickness; adjust rounded or chamfered tray edges and top-opening divider grooves.
+- Choose square and angled pulls, with low handles trimmed to the tray bottom. Size the project label and divider to the holder and drawer from the Drawers tab.
+
 ## 0.12.0 (2026-11-28): Custom drawer details and label views
 
 - Adjust curved-pull shape and grip width, and customize the retaining lip's width and thickness. Previous designs retain their original settings.

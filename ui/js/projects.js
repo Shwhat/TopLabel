@@ -114,24 +114,41 @@ function fitDesignToDrawer(kind) {
   const d = projectDesign('drawers').drawers;
   try { validateDrawerSystem(d); } catch (e) { flash(e.message); return; }
   if (kind === 'label') {
+    if(d.labelMode!=='holder') { flash('Choose a removable label holder in the Drawers tab first.'); return; }
+    const front=d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0;
+    const w=Math.floor((d.labelWidth-0.201)*100)/100;
+    const h=Math.floor((d.labelHeight-0.101)*100)/100;
+    const slotDepth=front?d.frontThickness-0.5-d.holderLipThickness-0.2:2.5;
+    const depth=L.size.t+Math.max(0,L.depth.symbol.raise,L.depth.text.raise);
+    const zs=Math.min(1,(slotDepth-0.01)/depth);
+    if(w<5||h<5||zs<=0||L.size.t*zs<0.2) { flash('The holder is too small or shallow for this label. Increase its size or front thickness.'); return; }
     commit(() => {
-      const scale = Math.min(d.labelWidth / L.size.w, d.labelHeight / L.size.h);
-      L.size.w = d.labelWidth; L.size.h = d.labelHeight; L.size.preset = 'custom';
+      const scale = Math.min(w / L.size.w, h / L.size.h);
+      L.size.w = w; L.size.h = h; L.size.preset = 'custom';
       L.size.r = r2(L.size.r * scale); L.arr.margin = r2(L.arr.margin * scale);
       L.arr.gap = r2(L.arr.gap * scale); L.text.size = r2(L.text.size * scale);
       L.text.min = r2(L.text.min * scale);
+      if(zs<1) {
+        const down=v=>Math.floor(v*zs*10000)/10000;
+        L.size.t=down(L.size.t); L.size.edgeR=down(L.size.edgeR);
+        for(const part of ['symbol','text']) { L.depth[part].raise=down(L.depth[part].raise); L.depth[part].sink=down(L.depth[part].sink); }
+        matchDepth();
+      }
     });
     flash('Label sized to the configured drawer holder.');
   } else {
-    const w = d.width - 2 * d.clearance, h = d.height - 2 * d.clearance;
-    if (w < 5 || h < 5 || L.size.t > d.depth - 2 * d.clearance) {
+    const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = d.height - 2 * d.clearance;
+    const thickness=d.slotCount?Math.min(L.size.t,d.slotWidth-2*d.clearance):L.size.t;
+    if (w < 5 || h < 5 || thickness<0.2 || thickness > d.depth - 2 * d.clearance || (d.slotCount && d.slotHeight-d.clearance<1.01)) {
       flash('The drawer interior is too small for this divider and clearance.'); return;
     }
     commit(() => {
       const sx = w / L.size.w, sy = h / L.size.h;
       L.size.w = Math.floor((w + 1e-8) * 100) / 100; L.size.h = Math.floor((h + 1e-8) * 100) / 100; L.size.preset = 'custom'; L.div.shape = 'custom';
+      L.size.t = Math.floor((thickness + 1e-8) * 100) / 100;
       L.size.r = r2(L.size.r * Math.min(sx, sy)); L.div.band = r2(L.div.band * sy);
-      L.div.tabH = r2(L.div.tabH * sy); L.div.tabInset = r2(L.div.tabInset * sx);
+      L.div.tabH = d.slotCount ? Math.max(0,Math.ceil((d.height-d.slotHeight-d.clearance)*100)/100) : r2(L.div.tabH * sy);
+      L.div.tabInset = d.slotCount ? d.slotDepth : r2(L.div.tabInset * sx);
     });
     flash('Divider sized to the drawer interior with clearance on each side.');
   }

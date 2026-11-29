@@ -8,7 +8,7 @@ const DRAWER_PRESETS = [
   ['toploader', 'Toploader (editable)', 77, 102, 27],
   ['custom', 'Custom', 68, 93, 18],
 ];
-const DRAWER_HANDLES = [['loop', 'Curved pull'], ['bar', 'Bar'], ['knob', 'Knob'], ['recessed', 'Recessed grip'], ['none', 'No handle']];
+const DRAWER_HANDLES = [['loop', 'Curved pull'], ['square', 'Square pull'], ['angled', 'Angled pull'], ['bar', 'Bar'], ['knob', 'Knob'], ['recessed', 'Recessed grip'], ['none', 'No handle']];
 const DRAWER_LABEL_MODES = [['holder', 'Removable label holder'], ['integrated', 'Integrated label'], ['none', 'No label']];
 const DRAWER_FIT_MODES = [['fit', 'Scale to fit'], ['original', 'Keep original size']];
 const DRAWER_HOUSINGS = [['modular', 'Individual stackable modules'], ['single', 'Single housing']];
@@ -22,8 +22,10 @@ function drawerDefaults(source = null) {
       preset: 'catalog', width: 69, depth: 220, height: 65.38,
       columns: 2, rows: 1, housing: 'single',
       wall: 3.5, floor: 2, clearance: 0.35, connectorClearance: 0.3,
-      frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4,
+      frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4, frontOverlap: true,
       perforation: { floor: 'hex', sides: 'solid', w: 8.28, h: 6.35, cx: 9.1, cy: 8.06, stagger: true, border: 2 },
+      outsideCorner: 'round', outsideRadius: 1, insideCorner: 'round', insideRadius: 1,
+      slotCount: 0, slotStart: 20, slotSpacing: 20, slotWidth: 2.6, slotDepth: 1.5, slotHeight: 16,
       handle: 'loop', handleWidth: 63, handleHeight: 6, handleDepth: 15.9,
       handleX: 0, handleZ: -51.5, handleCurve: 0, handleGrip: 0,
       labelMode: 'holder', labelFit: 'fit', labelWidth: 65, labelHeight: 99,
@@ -46,6 +48,9 @@ function normalizeDrawerSystem(doc) {
   out.drawers.perforation = Object.assign({}, d.drawers.perforation, doc.drawers && doc.drawers.perforation || { floor: 'solid', sides: 'solid' });
   if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontExtraWidth')) out.drawers.frontExtraWidth = 0;
   if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontExtraHeight')) out.drawers.frontExtraHeight = 0;
+  if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontOverlap')) out.drawers.frontOverlap = false;
+  if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'outsideRadius')) out.drawers.outsideRadius = 0;
+  if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'insideRadius')) out.drawers.insideRadius = 0;
   const count = Math.max(1, Math.min(36, Math.floor(Number(out.drawers.columns) * Number(out.drawers.rows)) || 1));
   out.drawers.labels = Array.from({ length: count }, (_, i) => {
     const item = out.drawers.labels && out.drawers.labels[i];
@@ -65,6 +70,7 @@ function validateDrawerSystem(d) {
   if (!Number.isFinite(Number(d.handleCurve)) || d.handleCurve < 0 || d.handleCurve > 0.5) throw new Error('Handle curve must be between 0 and 0.5.');
   if (!Number.isFinite(Number(d.handleGrip)) || d.handleGrip < 0 || (d.handleGrip > 0 && d.handleGrip < 0.5)) throw new Error('Grip width must be 0 (automatic) or at least 0.5 mm.');
   if (d.handle==='loop' && d.handleGrip > 0 && d.handleGrip > Math.min(d.handleWidth/3,d.handleDepth*2/3)) throw new Error('Grip width is too large for the handle width or projection.');
+  if (['square','angled'].includes(d.handle) && d.handleGrip > 0 && d.handleGrip > Math.min(d.handleWidth/4,d.handleDepth/2)) throw new Error('Grip width is too large for this pull. Reduce grip width or increase handle width and projection.');
   if (d.handle==='loop' && (d.handleCurve > 0 || d.handleGrip > 0)) {
     const r=d.handleGrip ? d.handleGrip/2 : Math.min(d.handleHeight/2,d.handleWidth/6,d.handleDepth/3);
     const a=d.handleWidth/2-r, b=d.handleDepth-r, curve=Number(d.handleCurve);
@@ -79,10 +85,25 @@ function validateDrawerSystem(d) {
   if (d.labelMode==='holder' && d.holderLipWidth > Math.min(d.labelWidth,d.labelHeight)/4) throw new Error('Holder lip width must not exceed one quarter of the holder width or height.');
   if (!Number.isFinite(Number(d.holderLipThickness)) || d.holderLipThickness < 0.2 || d.holderLipThickness > 5) throw new Error('Holder lip thickness must be between 0.2 and 5 mm.');
   for (const k of ['frontExtraWidth', 'frontExtraHeight']) if (!Number.isFinite(Number(d[k])) || Number(d[k]) < 0 || Number(d[k]) > 300) throw new Error(`${k} must be between 0 and 300 mm.`);
+  if (typeof d.frontOverlap !== 'boolean') throw new Error('Choose a valid front overlap setting.');
+  if (d.frontOverlap && d.frontExtraHeight < d.frontThickness+d.clearance) throw new Error('Increase extra front height to leave room for the top overlap and drawer clearance.');
+  for (const k of ['outsideCorner','insideCorner']) if (!['round','chamfer'].includes(d[k])) throw new Error('Choose a rounded or chamfered corner style.');
+  for (const k of ['outsideRadius','insideRadius']) if (!Number.isFinite(Number(d[k])) || d[k]<0 || d[k]>d.wall) throw new Error('Corner sizes must be between 0 and the wall thickness.');
+  if ((d.outsideRadius>0 || d.insideRadius>0) && Number(d.outsideRadius)+Number(d.insideRadius)>d.wall-0.4) throw new Error('Inside and outside edge sizes must leave at least 0.4 mm of wall at the rim.');
+  if (d.insideRadius*2>=Math.min(d.width,d.depth) || Math.max(d.insideRadius,d.outsideRadius)>=d.height) throw new Error('Drawer edge sizes are too large for the interior dimensions.');
+  if (!Number.isInteger(Number(d.slotCount)) || d.slotCount<0 || d.slotCount>20) throw new Error('Divider slot count must be a whole number from 0 to 20.');
+  for (const k of ['slotStart','slotSpacing','slotWidth','slotDepth','slotHeight']) if (!Number.isFinite(Number(d[k])) || d[k]<=0) throw new Error(`${k} must be a finite number greater than 0.`);
+  if (d.slotCount) {
+    if (d.slotWidth<0.5 || d.slotDepth>d.wall-0.4 || d.slotHeight>d.height-0.5) throw new Error('Divider slots need at least 0.5 mm width and must leave 0.4 mm of wall and 0.5 mm above the floor.');
+    if (d.slotDepth<=d.insideRadius || d.slotHeight<=Math.max(d.insideRadius,d.outsideRadius)) throw new Error('Divider slots must be deeper than the inside edge and taller than both edge sizes.');
+    if (d.slotCount>1 && d.slotSpacing<d.slotWidth+0.5) throw new Error('Increase divider slot spacing to leave material between slots.');
+    if (d.slotStart-d.slotWidth/2<=d.insideRadius+0.001 || d.slotStart+(d.slotCount-1)*d.slotSpacing+d.slotWidth/2>=d.depth-d.insideRadius-0.001) throw new Error('Divider slots must fit between the inside corners of the drawer.');
+  }
   const pattern = d.perforation;
   if (!pattern || !Object.prototype.hasOwnProperty.call(PATTERNS,pattern.floor) || !Object.prototype.hasOwnProperty.call(PATTERNS,pattern.sides)) throw new Error('Choose a supported drawer perforation pattern.');
   for (const k of ['w', 'h', 'cx', 'cy', 'border']) if (!Number.isFinite(Number(pattern[k])) || Number(pattern[k]) < (k === 'border' ? 1 : 2)) throw new Error(`Perforation ${k} must be at least ${k === 'border' ? 1 : 2} mm.`);
   if (pattern.floor !== 'solid' || pattern.sides !== 'solid') {
+    if (Math.max(d.insideRadius,d.outsideRadius)>pattern.border) throw new Error('Increase the perforation border or reduce the drawer edge sizes.');
     const cells = (Math.ceil(d.depth / pattern.cx) + 4) * (Math.ceil(Math.max(d.width, d.height) / pattern.cy) + 4);
     if (cells > 2500) throw new Error('The drawer perforation pattern has too many holes. Increase spacing.');
   }
@@ -131,15 +152,21 @@ function drawerProps() {
     <div class="note">Drawer outside: ${r2(dims.drawerW)} x ${r2(dims.drawerD)} x ${r2(dims.drawerH)} mm. Usable interior: ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm.</div></div>
   <div class="pgrp"><h4>Layout</h4>${field('Columns', 'columns', 'int')}${field('Rows', 'rows', 'int')}${select('Construction', 'housing', DRAWER_HOUSINGS)}
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div></div>
-  <div class="pgrp"><h4>Construction</h4>${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Extra front width (mm)', 'frontExtraWidth')}${field('Extra front height (mm)', 'frontExtraHeight')}${field('Front plate thickness (mm)', 'frontThickness')}${field('Drawer clearance per side (mm)', 'clearance')}
-    <div class="note">Clearance is applied on each side of the drawer, not as a total. Dimensions recalculate together.</div></div>
+  <div class="pgrp"><h4>Construction</h4>${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Overlap housing on three sides', 'frontOverlap', 'bool')}${d.frontOverlap?'':field('Extra front width (mm)', 'frontExtraWidth')}${field('Extra front height (mm)', 'frontExtraHeight')}${field('Front plate thickness (mm)', 'frontThickness')}${field('Drawer clearance per side (mm)', 'clearance')}
+    <div class="note">With overlap on, front thickness sets the overlap at the top and each side. Clearance is applied on each side of the tray.</div></div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
     ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>
+  <div class="pgrp"><h4>Drawer corners</h4>${select('Outside', 'outsideCorner', [['round','Rounded'],['chamfer','Chamfered']])}${field('Outside size (mm)', 'outsideRadius')}${select('Inside', 'insideCorner', [['round','Rounded'],['chamfer','Chamfered']])}${field('Inside size (mm)', 'insideRadius')}
+    <div class="note">Styles and sizes apply to vertical tray corners and the top rim; 0 leaves a square edge.</div></div>
+  <div class="pgrp"><h4>Divider slots</h4>${field('Quantity', 'slotCount', 'int')}${field('First position (mm)', 'slotStart')}${field('Spacing (mm)', 'slotSpacing')}${field('Width (mm)', 'slotWidth')}${field('Depth into wall (mm)', 'slotDepth')}${field('Height (mm)', 'slotHeight')}
+    <div class="note">Matching grooves open at the top of both side walls. Position is measured from the inside front wall.</div></div>
   <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Vertical offset (mm)', 'handleZ')}
-    ${d.handle==='loop'?`${field('Curve shape (0-0.5)', 'handleCurve')}${field('Grip width (mm, 0 = auto)', 'handleGrip')}`:''}</div>
+    ${d.handle==='loop'?field('Curve shape (0-0.5)', 'handleCurve'):''}${['loop','square','angled'].includes(d.handle)?field('Grip width (mm, 0 = auto)', 'handleGrip'):''}
+    <div class="note">A handle extending below the drawer is trimmed flat at its bottom.</div></div>
   <div class="pgrp"><h4>Front labels</h4>${select('Attachment', 'labelMode', DRAWER_LABEL_MODES)}${select('Label sizing', 'labelFit', DRAWER_FIT_MODES)}
     ${field('Holder width (mm)', 'labelWidth')}${field('Holder height (mm)', 'labelHeight')}${d.labelMode==='holder'?`${field('Lip width (mm, 0 = auto)', 'holderLipWidth')}${field('Lip thickness (mm)', 'holderLipThickness')}`:''}${labelSelects}
+    <div class="btnrow"><button class="btn small" data-act="fitProjectLabel">Size project label to holder</button><button class="btn small" data-act="fitProjectDivider">Size project divider to drawer</button></div>
     <div class="note">Choose a label for each drawer and use View to inspect it in its slot. The project label follows the Labels tab. Inserts scale uniformly to fit the holder's width, height and depth; original-size labels that do not fit are rejected.</div></div>
   <div class="pgrp"><h4>Connectors</h4>${field('External module connectors', 'connectors', 'bool')}${field('Connector clearance (mm)', 'connectorClearance', 'num')}
     <div class="note">Rear bridge clips join adjacent modules. Connector clearance sets the gap between modules. No connectors are used in a single housing.</div></div>
@@ -148,22 +175,26 @@ function drawerProps() {
 }
 function drawerDimensions(d) {
   const trayW = d.width + 2 * d.wall, trayD = d.depth + 2 * d.wall, trayH = d.height + d.floor;
-  const front = d.frontExtraWidth > 0 || d.frontExtraHeight > 0;
-  const w = trayW + d.frontExtraWidth, dep = trayD + (front ? d.frontThickness : 0), h = trayH + d.frontExtraHeight;
-  const ow = w + 2 * d.clearance, od = dep + 2 * d.clearance, oh = h + 2 * d.clearance;
+  const front = d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0;
+  const frontExtension = d.frontOverlap ? 2*(d.frontThickness+d.clearance) : d.frontExtraWidth;
+  const w = trayW + frontExtension, dep = trayD + (front ? d.frontThickness : 0), h = trayH + d.frontExtraHeight;
+  const ow = d.frontOverlap ? trayW+2*d.clearance : w+2*d.clearance;
+  const oh = d.frontOverlap ? h+d.clearance-d.frontThickness : h+2*d.clearance;
+  const od = dep + 2 * d.clearance;
+  const housingWall = d.frontOverlap ? Math.max(d.wall,2*d.frontThickness+d.clearance) : d.wall;
   if (d.housing === 'modular') {
-    const moduleW=ow+2*d.wall,moduleH=oh+2*d.wall,moduleD=od+d.wall,gap=d.connectors?d.connectorClearance:0;
-    return { trayW,trayD,trayH,drawerW:w,drawerD:dep,drawerH:h,moduleW,moduleH,moduleD,
+    const moduleW=ow+2*housingWall,moduleH=oh+2*housingWall,moduleD=od+housingWall,gap=d.connectors?d.connectorClearance:0;
+    return { trayW,trayD,trayH,drawerW:w,drawerD:dep,drawerH:h,frontExtension,openW:ow,openH:oh,housingWall,moduleW,moduleH,moduleD,
       housingW:d.columns*moduleW+(d.columns-1)*gap,
       housingD:moduleD+(d.connectors?1.2:0),
       housingH:d.rows*moduleH+(d.rows-1)*gap };
   }
   return {
-    trayW, trayD, trayH, drawerW: w, drawerD: dep, drawerH: h,
-    moduleW:ow+2*d.wall,moduleD:od+d.wall,moduleH:oh+2*d.wall,
-    housingW: d.columns * ow + (d.columns + 1) * d.wall,
-    housingD: od + d.wall,
-    housingH: d.rows * oh + (d.rows + 1) * d.wall,
+    trayW, trayD, trayH, drawerW: w, drawerD: dep, drawerH: h, frontExtension, openW:ow, openH:oh, housingWall,
+    moduleW:ow+2*housingWall,moduleD:od+housingWall,moduleH:oh+2*housingWall,
+    housingW: d.columns * ow + (d.columns + 1) * housingWall,
+    housingD: od + housingWall,
+    housingH: d.rows * oh + (d.rows + 1) * housingWall,
   };
 }
 function drawerWelder(key, name, slot) {
@@ -251,6 +282,80 @@ function drawerTray(key, name, slot, w, dep, h, wall, floor, pattern) {
   for (const x of [0,w-wall]) drawerHoleWalls(W,sideHoles,(y,z,t)=>p(x+t*wall,y,z),(y,z)=>[0,y,z]);
   return Object.assign(W.mesh(),{perforations:{floor:floorHoles.length,sides:sideHoles.length}});
 }
+function drawerCornerRing(x0,y0,x1,y1,r,style) {
+  if (!r) return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+  const n=style==='round'?8:1, out=[];
+  for (const [cx,cy,start] of [[x1-r,y0+r,-Math.PI/2],[x1-r,y1-r,0],[x0+r,y1-r,Math.PI/2],[x0+r,y0+r,Math.PI]]) {
+    for(let i=0;i<=n;i++){const a=start+i*Math.PI/(2*n);out.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);}
+  }
+  return out;
+}
+function drawerDetailedTray(key,name,slot,w,dep,h,wall,floor,pattern,d) {
+  const W=drawerWelder(key,name,slot), p=(x,y,z)=>[x,y,z];
+  const outer=drawerCornerRing(0,0,w,dep,d.outsideRadius,d.outsideCorner);
+  const inner=drawerCornerRing(wall,wall,w-wall,dep-wall,d.insideRadius,d.insideCorner);
+  const slots=Array.from({length:d.slotCount},(_,i)=>wall+d.slotStart+i*d.slotSpacing);
+  const bottom=h-d.slotHeight, half=d.slotWidth/2, rim=Math.max(d.insideRadius,d.outsideRadius), rimBase=h-rim;
+  const floorHoles=drawerPatternHoles(pattern,pattern.floor,w-2*wall,dep-2*wall,w/2,dep/2);
+  const allSideHoles=drawerPatternHoles(pattern,pattern.sides,dep-2*wall,h-floor,dep/2,(h+floor)/2);
+  const sideHoles=allSideHoles.filter(r=>!slots.some(y=>Math.max(...r.map(q=>q[1]))>=bottom-0.001 && Math.max(...r.map(q=>q[0]))>=y-half-0.001 && Math.min(...r.map(q=>q[0]))<=y+half+0.001));
+  const notched=(ring,inset)=>{
+    const out=[];
+    for(let i=0;i<ring.length;i++) {
+      const a=ring[i], b=ring[(i+1)%ring.length]; out.push(a);
+      if (Math.abs(a[0]-b[0])>1e-6 || (Math.abs(a[0]-(wall-inset))>1e-6 && Math.abs(a[0]-(w-wall+inset))>1e-6)) continue;
+      const dir=Math.sign(b[1]-a[1]), back=a[0]<w/2?wall-d.slotDepth:w-wall+d.slotDepth;
+      for(const y of slots.slice().sort((x,y)=>dir*(x-y))) {
+        const near=y-dir*half, far=y+dir*half;
+        out.push([a[0],near],[back,near],[back,far],[a[0],far]);
+      }
+    }
+    return out;
+  };
+  drawerFaceWithHoles(W,outer,floorHoles,(x,y)=>p(x,y,0),[0,0,-1]);
+  drawerFaceWithHoles(W,inner,floorHoles,(x,y)=>p(x,y,floor),[0,0,1]);
+  const walls=(ring,inside)=>{
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i], b=ring[(i+1)%ring.length], dx=b[0]-a[0],dy=b[1]-a[1];
+      const normal=inside?[-dy,dx,0]:[dy,-dx,0];
+      const side=Math.abs(dx)<1e-6 && (Math.abs(a[0]-(inside?wall:0))<1e-6 || Math.abs(a[0]-(inside?w-wall:w))<1e-6);
+      if(side){
+        const lo=Math.min(a[1],b[1]),hi=Math.max(a[1],b[1]), z0=inside?floor:0;
+        const outline=[[lo,z0],[hi,z0],[hi,rimBase]];
+        if(inside) for(const y of slots.slice().sort((x,y)=>y-x)) outline.push([y+half,rimBase],[y+half,bottom],[y-half,bottom],[y-half,rimBase]);
+        outline.push([lo,rimBase]);
+        drawerFaceWithHoles(W,outline,sideHoles,(y,z)=>p(a[0],y,z),normal);
+      }else W.face([p(...a,inside?floor:0),p(...b,inside?floor:0),p(...b,rimBase),p(...a,rimBase)],normal);
+    }
+  };
+  walls(outer,false); walls(inner,true);
+  drawerHoleWalls(W,floorHoles,(x,y,t)=>p(x,y,t*floor),(x,y)=>[x,y,0]);
+  for (const x of [0,w-wall]) drawerHoleWalls(W,sideHoles,(y,z,t)=>p(x+t*wall,y,z),(y,z)=>[0,y,z]);
+  for(const y of slots) for(const [x,back,normal] of [[wall,wall-d.slotDepth,1],[w-wall,w-wall+d.slotDepth,-1]]) {
+    W.face([p(back,y-half,bottom),p(back,y+half,bottom),p(back,y+half,rimBase),p(back,y-half,rimBase)],[normal,0,0]);
+    W.face([p(x,y-half,bottom),p(back,y-half,bottom),p(back,y-half,rimBase),p(x,y-half,rimBase)],[0,1,0]);
+    W.face([p(x,y+half,bottom),p(back,y+half,bottom),p(back,y+half,rimBase),p(x,y+half,rimBase)],[0,-1,0]);
+    W.face([p(x,y-half,bottom),p(back,y-half,bottom),p(back,y+half,bottom),p(x,y+half,bottom)],[0,0,1]);
+  }
+  const inset=(r,style,z)=>{
+    if(!r || z<=h-r)return 0;
+    const f=(z-(h-r))/r;
+    return style==='chamfer'?r*f:r*(1-Math.sqrt(Math.max(0,1-f*f)));
+  };
+  let prevOuter=outer,prevInner=notched(inner,0),prevZ=rimBase;
+  if(rim) for(let k=1;k<=8;k++) {
+    const z=rimBase+rim*k/8, ro=inset(d.outsideRadius,d.outsideCorner,z), ri=inset(d.insideRadius,d.insideCorner,z);
+    const nextOuter=drawerCornerRing(ro,ro,w-ro,dep-ro,d.outsideRadius,d.outsideCorner);
+    const nextInner=notched(drawerCornerRing(wall-ri,wall-ri,w-wall+ri,dep-wall+ri,d.insideRadius,d.insideCorner),ri);
+    for(const [oldRing,newRing,inside] of [[prevOuter,nextOuter,false],[prevInner,nextInner,true]]) for(let i=0;i<oldRing.length;i++){
+      const j=(i+1)%oldRing.length,a=oldRing[i],b=oldRing[j],dx=b[0]-a[0],dy=b[1]-a[1];
+      W.face([p(...a,prevZ),p(...b,prevZ),p(...newRing[j],z),p(...newRing[i],z)],inside?[-dy,dx,0]:[dy,-dx,0]);
+    }
+    prevOuter=nextOuter;prevInner=nextInner;prevZ=z;
+  }
+  drawerFaceWithHoles(W,prevOuter,[prevInner],(x,y)=>p(x,y,h),[0,0,1]);
+  return Object.assign(W.mesh(),{perforations:{floor:floorHoles.length,sides:sideHoles.length},skippedSideHoles:allSideHoles.length-sideHoles.length});
+}
 function drawerHousing(key, name, x, z, width, depth, height, wall, columns, rows) {
   const W=drawerWelder(key,name,1), p=(a,b,c)=>[x+a,b,z+c], holes=[], xs=[0],zs=[0];
   const openingW=(width-(columns+1)*wall)/columns, openingH=(height-(rows+1)*wall)/rows, back=depth-wall;
@@ -280,36 +385,63 @@ function drawerHousing(key, name, x, z, width, depth, height, wall, columns, row
   }
   return W.mesh();
 }
-function drawerCylinder(key, name, slot, cx, cy, cz, radius, length) {
+function drawerHandleProfile(radius,height,cz,zmin,sides) {
+  const points=Array.from({length:sides},(_,i)=>{const a=2*Math.PI*i/sides;return [radius*Math.cos(a),cz+height/2*Math.sin(a)];});
+  const result=[];
+  let prev=points[points.length-1],prevIn=prev[1]>=zmin;
+  for(const cur of points){
+    const curIn=cur[1]>=zmin;
+    if(curIn!==prevIn){const t=(zmin-prev[1])/(cur[1]-prev[1]);result.push([prev[0]+t*(cur[0]-prev[0]),zmin]);}
+    if(curIn)result.push(cur);
+    prev=cur;prevIn=curIn;
+  }
+  const clean=result.filter((p,i)=>!i||Math.hypot(p[0]-result[i-1][0],p[1]-result[i-1][1])>1e-6);
+  if(clean.length>1&&Math.hypot(clean[0][0]-clean[clean.length-1][0],clean[0][1]-clean[clean.length-1][1])<1e-6)clean.pop();
+  if(clean.length<3)throw new Error('Move the handle up so at least 0.2 mm remains above the drawer bottom.');
+  return clean;
+}
+function drawerCylinder(key, name, slot, cx, cy, cz, radius, length, zmin) {
   const W = drawerWelder(key, name, slot), n = 24, front = [], back = [];
-  for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n; front.push([cx + Math.cos(a)*radius, cy-length, cz + Math.sin(a)*radius]); back.push([cx + Math.cos(a)*radius, cy, cz + Math.sin(a)*radius]); }
+  const profile=drawerHandleProfile(radius,radius*2,cz,zmin,n);
+  for (const [x,z] of profile) { front.push([cx+x,cy-length,z]); back.push([cx+x,cy,z]); }
   W.face(front.slice().reverse(), [0,-1,0]); W.face(back, [0,1,0]);
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    W.face([front[i],front[j],back[j],back[i]],[Math.cos((i+.5)*Math.PI*2/n),0,Math.sin((i+.5)*Math.PI*2/n)]);
+  for (let i = 0; i < profile.length; i++) {
+    const j = (i + 1) % profile.length, a=profile[i],b=profile[j];
+    W.face([front[i],front[j],back[j],back[i]],[b[1]-a[1],0,a[0]-b[0]]);
   }
   return W.mesh();
 }
-function drawerCurvedPull(key, name, slot, cx, cy, cz, width, height, depth, curve, grip) {
-  const W = drawerWelder(key, name, slot), segments = 32, sides = 12;
+function drawerCurvedPull(key, name, slot, cx, cy, cz, width, height, depth, curve, grip, zmin) {
+  const W = drawerWelder(key, name, slot), segments = 32;
   const radius = grip ? grip/2 : Math.min(height / 2, width / 6, depth / 3), a = width / 2 - radius, b = depth - radius, rings = [];
+  const profile=drawerHandleProfile(radius,height,cz,zmin,12);
   const tangent = theta => { const sin=Math.sin(theta), s2=sin*sin; return [-a*sin,-b*Math.cos(theta)*(1+curve*(3*s2-5*s2*s2))]; };
   for (let i = 0; i <= segments; i++) {
     const theta = Math.PI * i / segments, sin=Math.sin(theta), [dx,dy]=tangent(theta), length = Math.hypot(dx, dy);
     const nx = -dy / length, ny = dx / length, ring = [];
-    for (let j = 0; j < sides; j++) {
-      const phi = 2 * Math.PI * j / sides;
-      ring.push([cx + a * Math.cos(theta) + radius * Math.cos(phi) * nx,
-        cy - b * (sin+curve*sin*sin*sin*(1-sin*sin)) + radius * Math.cos(phi) * ny, cz + height / 2 * Math.sin(phi)]);
-    }
+    for (const [u,z] of profile) ring.push([cx + a * Math.cos(theta) + u * nx,
+      cy - b * (sin+curve*sin*sin*sin*(1-sin*sin)) + u * ny, z]);
     rings.push(ring);
   }
   W.face(rings[0], [0, 1, 0]); W.face(rings[segments], [0, 1, 0]);
-  for (let i = 0; i < segments; i++) for (let j = 0; j < sides; j++) {
-    const k = (j + 1) % sides, mid = (j + .5) * 2 * Math.PI / sides;
+  for (let i = 0; i < segments; i++) for (let j = 0; j < profile.length; j++) {
+    const k = (j + 1) % profile.length, u=profile[k][0]-profile[j][0], z=profile[k][1]-profile[j][1];
     const theta = (i + .5) * Math.PI / segments, [dx,dy]=tangent(theta), length = Math.hypot(dx, dy);
     W.face([rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k]],
-      [-dy / length * Math.cos(mid), dx / length * Math.cos(mid), Math.sin(mid)]);
+      [-dy / length * z, dx / length * z, -u]);
+  }
+  return W.mesh();
+}
+function drawerAngularPull(key,name,slot,cx,cy,cz,width,height,depth,grip,angled,zmin) {
+  const W=drawerWelder(key,name,slot), t=grip||Math.min(height,width/5,depth/3);
+  const left=cx-width/2, right=cx+width/2, y=cy-depth, inset=angled?width*0.2:0;
+  const ring=[[right,cy],[right-inset,y],[left+inset,y],[left,cy],[left+t,cy],[left+inset+t,y+t],[right-inset-t,y+t],[right-t,cy]];
+  const z0=Math.max(zmin,cz-height/2),z1=cz+height/2;
+  drawerFaceWithHoles(W,ring,[],(x,y)=>[x,y,z0],[0,0,-1]);
+  drawerFaceWithHoles(W,ring,[],(x,y)=>[x,y,z1],[0,0,1]);
+  for(let i=0;i<ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dy=b[1]-a[1];
+    W.face([[...a,z0],[...b,z0],[...b,z1],[...a,z1]],[-dy,dx,0]);
   }
   return W.mesh();
 }
@@ -335,47 +467,58 @@ async function buildDrawerSystem(doc, projectLabel = null) {
       d.connectors?'Print each module with its closed back on the build plate, then bond each rear bridge clip across its matching module seam.':
         'Print each module with its closed back on the build plate, then bond adjacent modules together.' } };
   const trayW = dims.trayW, trayD = dims.trayD, trayH = dims.trayH;
-  const front = d.frontExtraWidth > 0 || d.frontExtraHeight > 0, frontThickness = front ? d.frontThickness : 0;
-  const openW = dims.drawerW + d.clearance * 2, openD = dims.drawerD + d.clearance * 2, openH = dims.drawerH + d.clearance * 2;
-  const wall = d.wall, grid = d.columns * d.rows;
+  const front = d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0, frontThickness = front ? d.frontThickness : 0;
+  const openW = dims.openW, openH = dims.openH;
+  const wall = dims.housingWall, grid = d.columns * d.rows;
   if (d.housing === 'single') {
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows),1,'housing');
   }
   for (let i=0;i<grid;i++) {
     const row=Math.floor(i/d.columns), col=i%d.columns;
     const moduleGap=d.connectors?d.connectorClearance:0;
-    const ox=(d.housing==='single' ? wall+col*(openW+wall)+d.clearance : col*(dims.moduleW+moduleGap)+d.wall+d.clearance)+d.frontExtraWidth/2;
-    const oz=d.housing==='single' ? wall+row*(openH+wall)+d.clearance : row*(dims.moduleH+moduleGap)+d.wall+d.clearance;
-    const oy=d.clearance-d.pullOut+frontThickness;
+    const ox=(d.housing==='single' ? wall+col*(openW+wall)+d.clearance : col*(dims.moduleW+moduleGap)+wall+d.clearance)+(d.frontOverlap?0:d.frontExtraWidth/2);
+    const oz=d.housing==='single' ? wall+row*(openH+wall)+d.clearance : row*(dims.moduleH+moduleGap)+wall+d.clearance;
+    const oy=d.frontOverlap ? -d.pullOut : d.clearance-d.pullOut+frontThickness;
     const suffix=`${row+1}-${col+1}`, key=`drawer-${i+1}`;
-    const tray=drawerTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
+    const tray=d.slotCount||d.insideRadius||d.outsideRadius
+      ? drawerDetailedTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
+      : drawerTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
     if(i===0) for(const surface of ['floor','sides']) if(d.perforation[surface]!=='solid'&&!tray.perforations[surface]) model.warnings.push(`No ${surface} perforations fit inside the selected border. Reduce the hole size or border.`);
+    if(i===0 && tray.skippedSideHoles) model.warnings.push(`${tray.skippedSideHoles} side perforations were omitted where they meet divider slots.`);
     tray.assemblyKey=key;tray.assemblyName=`Drawer assembly ${suffix}`;
     for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy;tray.pos[k+2]+=oz;}
     drawerAddPart(model,tray);
     const frontY=oy-frontThickness+0.05, centerX=ox+trayW/2, centerZ=oz+dims.drawerH/2;
-    const frontX0=ox-d.frontExtraWidth/2, frontX1=ox+trayW+d.frontExtraWidth/2, frontZ1=oz+dims.drawerH;
+    const frontX0=ox-dims.frontExtension/2, frontX1=ox+trayW+dims.frontExtension/2, frontZ1=oz+dims.drawerH;
     const insetHolder=front&&d.labelMode==='holder', holderBack=insetHolder?0.5:0;
     const holderLip=Number(d.holderLipThickness), holderGap=0.1;
     const slotDepth=insetHolder?frontThickness-holderBack-holderLip-2*holderGap:2.5;
     if(insetHolder&&slotDepth<0.5) throw new Error('Increase front plate thickness to leave room for the label holder.');
     if (front) {
-      const face=drawerBox(`front-${i+1}`,`Front plate ${suffix}`,1,frontX0,insetHolder?oy-holderBack:oy-frontThickness,oz,frontX1,oy+Math.min(0.5,d.wall/2),frontZ1);
+      const face=drawerBox(`front-${i+1}`,`Front plate ${suffix}`,1,frontX0,insetHolder?oy-holderBack:oy-frontThickness,oz,frontX1,d.frontOverlap?oy:oy+Math.min(0.5,d.wall/2),frontZ1);
       face.assemblyKey=key; face.assemblyName=`Drawer assembly ${suffix}`;
       drawerAddPart(model,face,1,'front');
+      if(d.frontOverlap) {
+        const join=drawerBox(`front-${i+1}`,`Front attachment ${suffix}`,1,ox,oy-(insetHolder?holderBack+0.05:0.1),oz,ox+trayW,oy+0.1,oz+trayH);
+        join.assemblyKey=key; join.assemblyName=`Drawer assembly ${suffix}`;
+        drawerAddPart(model,join,1,'front');
+      }
     }
     if(d.handle!=='none'){
       const hx=centerX+d.handleX, hz=centerZ+d.handleZ, hw=d.handleWidth, hh=d.handleHeight, hd=d.handleDepth;
-      if(Math.abs(d.handleX)+hw/2>dims.drawerW/2 || Math.abs(d.handleZ)+hh/2>dims.drawerH/2) throw new Error(`Handle on drawer ${suffix} extends beyond its front.`);
-      if(d.handle==='loop') drawerAddPart(model,drawerCurvedPull(`handle-${i+1}`,`Curved pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleCurve,d.handleGrip));
-      else if(d.handle==='knob') drawerAddPart(model,drawerCylinder(`handle-${i+1}`,`Knob ${suffix}`,1,hx,frontY,hz,Math.min(hw,hh)/2,hd));
+      const top=hz+(d.handle==='knob'?Math.min(hw,hh):hh)/2;
+      if(Math.abs(d.handleX)+hw/2>dims.drawerW/2 || top>frontZ1 || top<oz+0.2) throw new Error(`Handle on drawer ${suffix} must fit across the front and leave at least 0.2 mm above the drawer bottom.`);
+      if(d.handle==='loop') drawerAddPart(model,drawerCurvedPull(`handle-${i+1}`,`Curved pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleCurve,d.handleGrip,oz));
+      else if(d.handle==='square'||d.handle==='angled') drawerAddPart(model,drawerAngularPull(`handle-${i+1}`,`${d.handle==='square'?'Square':'Angled'} pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleGrip,d.handle==='angled',oz));
+      else if(d.handle==='knob') drawerAddPart(model,drawerCylinder(`handle-${i+1}`,`Knob ${suffix}`,1,hx,frontY,hz,Math.min(hw,hh)/2,hd,oz));
       else if(d.handle==='recessed'){
         const t=Math.max(1.2,hh*.2);
-        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,hz-hh/2,hx-hw/2+t,frontY,hz+hh/2));
-        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx+hw/2-t,frontY-hd,hz-hh/2,hx+hw/2,frontY,hz+hh/2));
-        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,hz-hh/2,hx+hw/2,frontY,hz-hh/2+t));
+        const z0=Math.max(oz,hz-hh/2),z1=hz+hh/2;
+        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,z0,hx-hw/2+t,frontY,z1));
+        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx+hw/2-t,frontY-hd,z0,hx+hw/2,frontY,z1));
+        if(hz-hh/2+t>z0) drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,z0,hx+hw/2,frontY,Math.min(z1,hz-hh/2+t)));
       } else {
-        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Bar handle ${suffix}`,1,hx-hw/2,frontY-hd,hz-hh/2,hx+hw/2,frontY,hz+hh/2));
+        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Bar handle ${suffix}`,1,hx-hw/2,frontY-hd,Math.max(oz,hz-hh/2),hx+hw/2,frontY,hz+hh/2));
       }
     }
     if(d.housing==='modular'){
@@ -405,7 +548,7 @@ async function buildDrawerSystem(doc, projectLabel = null) {
       const labelBounds=meshes.length?meshBounds(meshes):null;
       const labelDepth=labelBounds?labelBounds.z1-labelBounds.z0:0;
       const fitScale=Math.min((availW-(d.labelMode==='holder'?2*holderGap:0))/labelW,(availH-(d.labelMode==='holder'?holderGap:0))/labelH,d.labelMode==='holder'&&labelDepth>0?slotDepth/labelDepth:Infinity);
-      if(fitScale<1&&d.labelFit==='original') throw new Error(`Label ${i+1} is ${r2(labelW)} x ${r2(labelH)} x ${r2(labelDepth)} mm and does not fit the ${r2(availW)} x ${r2(availH)} mm front area${d.labelMode==='holder'?` with ${r2(slotDepth)} mm insert depth`:''}.`);
+      if(saved&&fitScale<1&&d.labelFit==='original') throw new Error(`Label ${i+1} is ${r2(labelW)} x ${r2(labelH)} x ${r2(labelDepth)} mm and does not fit the ${r2(availW)} x ${r2(availH)} mm front area${d.labelMode==='holder'?` with ${r2(slotDepth)} mm insert depth`:''}.`);
       const scale=d.labelFit==='fit'?fitScale:1;
       const labelCenterZ=oz+dims.drawerH-(d.labelMode==='holder'?0:d.wall)-availH/2;
       const labelBackY=insetHolder?oy-holderBack-holderGap:frontY-holderGap;
@@ -476,6 +619,7 @@ function validateDrawerPrintability(model,d) {
       const target=candidates[0], housing=target.role==='housing';
       const axis=housing?[0,2,1][printAxis]:printAxis, targetLimits=housing?[maxX,maxZ,maxY]:limits;
       if (target.role==='tray' && (d.perforation.floor!=='solid'||d.perforation.sides!=='solid')) throw new Error(`${target.name} is perforated and cannot be safely split. Use a larger build volume or solid patterns.`);
+      if (target.role==='tray' && d.slotCount) throw new Error(`${target.name} has divider slots that cannot be safely split. Use a larger build volume or remove the slots.`);
       if (target.role==='tray' && g.meshes.length>1) throw new Error(`${target.name} has attached features that cannot be safely split. Use a larger build volume or remove those features.`);
       const pieces=splitDrawerMesh(target,targetLimits,oversized.length&&fits([target])?axis:null);
       model.meshes=model.meshes.flatMap(m=>m===target?pieces:[m]);

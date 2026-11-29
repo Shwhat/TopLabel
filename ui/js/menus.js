@@ -47,6 +47,8 @@ const ACTIONS = {
   saveDivider: () => { if (L.kind !== 'divider') { flash('Open a divider first'); return; } saveDividerDlg(); },
   saveProject: () => saveProject(),
   fitDrawer: () => { if (L.kind === 'drawers') { flash('Open the Labels or Dividers tab first.'); return; } fitDesignToDrawer(L.kind); },
+  fitProjectLabel: () => { if (L.kind==='drawers' && L.drawers.labelMode!=='holder') { flash('Choose a removable label holder first.'); return; } switchDesign('label'); fitDesignToDrawer('label'); },
+  fitProjectDivider: () => { switchDesign('divider'); fitDesignToDrawer('divider'); },
   openDlg: () => openDlg(), save: () => saveLabel(false), saveAs: () => saveLabel(true), renameLabel: () => renameLabel(), deleteLabel: () => deleteLabelDlg(),
   undo, redo,
   exportDlg: () => exportDlg(), exportBambu: () => exportLabel('bambu'), exportStl: () => exportLabel('stl'),
@@ -75,7 +77,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a && ACTIONS[a.dataset.act] && !a.disabled) {
     e.preventDefault(); closeMenus();
-    if (L.kind === 'drawers' && !/^(newDrawers|exportDrawers|newLabel|newDivider|openDlg|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|toggleGuides|toggleTheme|toggleSurface|togglePanels|panel|resetDock|workspace|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
+    if (L.kind === 'drawers' && !/^(newDrawers|exportDrawers|newLabel|newDivider|openDlg|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|fitProjectLabel|fitProjectDivider|toggleGuides|toggleTheme|toggleSurface|togglePanels|panel|resetDock|workspace|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
       flash('Open a label or divider to use this command. Drawer export uses Export drawer 3MF.'); return;
     }
     ACTIONS[a.dataset.act]();
