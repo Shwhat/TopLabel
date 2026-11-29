@@ -1,5 +1,7 @@
 Feature Requests
 
+Open
+
 Done
 
 - DONE: Display the bottom-right drawer half pulled out, with the others closed, in the preview.
@@ -9,3 +11,12 @@ Done
 - DONE: Organize Properties into collapsible groups and move model visibility controls there.
 - DONE: Add per-part preview opacity, red magnet cavities, and separate magnet and cavity visibility controls.
 - DONE: Make available optimized set-symbol variants selectable per symbol item from https://github.com/Investigamer/mtg-vectors.
+- DONE: Replace the extra drawer front wall with the front face while retaining the usable interior depth.
+- DONE: Fit the entire drawer face inside the housing's recessed opening.
+- DONE: Fuse the drawer tray, face and holder into one solid for export; retain a separately colorable handle and separate labels and dividers.
+- DONE: Give magnet-bearing drawer and housing rear walls independent thickness controls that grow to enclose the selected magnets.
+- DONE: Automatically fit the project divider to the slots when project auto-fit is enabled.
+- DONE: Remove the integrated label option while retaining the removable holder and no-label options.
+- DONE: Derive drawer depth from housing depth or, when selected, the closed assembly depth including the handle and rear connectors.
+- DONE: Correct the toploader and sleeved-card sizes, apply the toploader-sized minimum and adjustable clearance, support both orientations and default the wall height to 75% with manual override.
+- DONE: Link the label slot's front and back thicknesses by default, allow unlinking, and adjust the slot gap independently.

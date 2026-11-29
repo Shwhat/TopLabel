@@ -51,13 +51,13 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 - Recess drawer faces flush inside adjustable housing frames; preview cards, magnet cavities and one half-open drawer.
 - Collapse Properties groups and adjust preview visibility and opacity per part.
-- New drawer system builds configurable card trays from independent interior width, depth and height measurements, with editable catalog, sleeved-card and toploader starting presets. The default catalog front and curved pull are sized from the supplied drawer example.
+- Size new drawers from the selected object and orientation, with a toploader-sized minimum, adjustable side clearance and automatic or manual interior wall height. Drive drawer depth from the outside housing or overall closed assembly including the handle.
 - Set row and column counts and choose individual stackable modules or one housing with repeated openings. The panel reports drawer usable space and calculated outside dimensions.
 - Adjust wall and floor thickness, divider-style floor and side perforations, per-side drawer clearance, handle type and position, curved-pull shape and grip width, holder lip width and thickness, and optional module connectors.
 - Configure the front's three-sided housing overlap, rounded or chamfered tray corners and top rim, and positioned divider grooves. Choose square or angled pulls, and trim low handles flush with the tray bottom.
-- Drawer fronts and top-loading label holders print with their trays; removable label inserts remain separate.
+- Drawer fronts and top-loading label holders fuse with their trays into one body for export; handles remain separately colorable and label inserts remain separate. Link or independently adjust holder front and back thickness and change the slot gap.
 - Align fronts to housing edges with an adjustable per-edge gap. Set divider groove positions individually or evenly, preview a project divider per drawer, and automatically resize the project designs with adjustable label clearances.
-- Optional rear magnet pockets are enclosed by adjustable filament skin, with preview-only magnets and reported pause heights. Slicer and physical print verification are necessary.
+- Optional rear magnet pockets use independently adjustable drawer and housing rear walls and enclosed filament skin, with preview-only magnets and reported pause heights. Slicer and physical print verification are necessary.
 - Choose a project or saved label for each drawer and view it straight on in its slot. Resize the project label and divider for the holder and grooves from the Drawers tab. Unsupported label fits and handle collisions are rejected with an actionable message.
 - Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.
 - Set printer width, depth, height and plate margin. Warning mode identifies oversized parts on all three axes. Automatic split mode divides oversized tray and housing solids into closed pieces, verifies each piece fits, and gives flat-face adhesive assembly guidance. It refuses cuts through a tray's usable cavity and refuses to split labels, handles, holders and connectors.

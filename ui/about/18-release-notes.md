@@ -2,6 +2,14 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.16.0 (2026-11-29): Drawer sizing and solid exports
+
+- Size drawers from oriented toploader or sleeved-card dimensions, with a toploader-sized minimum, adjustable clearance and automatic or manual wall height.
+- Drive drawer depth from the outside housing or the closed assembly including the handle and rear connectors.
+- Replace the redundant front wall, fuse the tray, face and holder into one export solid, and keep the handle separately colorable.
+- Adjust drawer and housing magnet walls independently, link or unlink holder thicknesses, and fit dividers to their slots when automatic sizing is enabled.
+- Verify printed fit, magnet pauses and part strength in the slicer and with test prints.
+
 ## 0.15.0 (2026-11-29): Recessed fronts and workspace previews
 
 - Add framed housing recesses for flush drawer faces, preserving earlier projects.
