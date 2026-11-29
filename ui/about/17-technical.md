@@ -52,7 +52,7 @@ The server contacts api.github.com and codeload.github.com (symbols), api.scryfa
 - Text uses the characters of the chosen font; the built-in fonts cover Latin characters.
 - The top edge is rounded or chamfered on the top face only; the face on the bed stays square.
 - The SVG and DXF exports show the front of the label; the PNG of a batch export is not offered.
-- Panels move between three docks; floating panels and saved workspaces are not offered.
+- Panels move between three docks or float individually. Named workspaces are stored in per-user preferences.
 - Items move within the label; parts moved outside it are cut off.
 - The 3D preview needs WebGL; without it the 2D layout and exports still work.
 - Drawer-system splitting is limited to tray and housing solids with capped flat butt faces and adhesive assembly. Labels, handles, holders and connectors are not cut; physical fit and joint strength need print testing.

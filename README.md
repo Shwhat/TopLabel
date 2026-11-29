@@ -24,13 +24,13 @@ The full user guide is built into the program: Help, About TopLabel.
 - Symbol styles: detailed (symbol without its border), silhouette, two-tone.
 - Text lines from the set name, short set name (automatic or saved per set), code, year, date, type, rarity, card count or custom text; 33 built-in free fonts with bold, italic and capitals.
 - Filament palette of up to 16 slots with saved color sets.
-- 2D layout with guides and dimensions, 3D preview, or both; light and dark theme and a dark work surface; panels dock left, right or bottom, as tabs.
+- 2D layout with guides and dimensions, 3D preview, or both; light and dark theme and a dark work surface; panels dock as tabs or float, with named workspaces.
 - Export: Bambu Studio and OrcaSlicer 3MF project (parts on their filament slots), standard 3MF, STL, STL per color, OBJ and AMF with colors, SVG top view, DXF outlines, PNG picture.
 - Export many at once: sets, basic lands and watermarks together, built from the open label, a saved label or a divider shape, as one Bambu project with labels packed onto plates or one plate per item, or a zip of files.
 - Drawer systems include all-axis build-volume checks. Oversized tray and housing bodies can be split into capped flat-face pieces for adhesive assembly; unsupported cuts through labels, handles, holders and connectors stop with an error. Physical joint strength requires print testing.
 - Accounts, saved labels and preferences on the server, undo and redo, keyboard shortcuts.
 
-Planned for later: floating panels and saved workspaces; several styles of one uploaded font; WOFF2 fonts.
+Planned for later: several styles of one uploaded font; WOFF2 fonts.
 
 ## Keyboard shortcuts
 

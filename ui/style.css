@@ -18,23 +18,8 @@ input,textarea{user-select:text}
 #docname{margin-left:auto;display:flex;align-items:center;padding-right:10px;color:#b9c3d1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu.account{border-left:1px solid #46526a;gap:6px}
 
-/* ribbon */
-#toolbar{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+/* project view tabs */
 #design-tabs{align-self:flex-start;margin:5px 8px;flex:none}
-.rtabs{display:flex;gap:2px;padding:3px 8px 0;background:#e4e8ee;border-bottom:1px solid var(--line)}
-.rtab{padding:5px 14px;cursor:pointer;border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;color:#38424f}
-.rtab:hover{background:#f0f3f7}
-.rtab.active{background:var(--panel);border-color:var(--line);margin-bottom:-1px;font-weight:600;color:var(--text)}
-.rpanel{display:flex;align-items:stretch;padding:4px 6px 2px;min-height:72px;overflow-x:auto}
-.rgroup{display:flex;flex-direction:column;border-right:1px solid var(--line2);padding:0 6px}
-.ritems{display:flex;gap:1px;flex:1;align-items:flex-start}
-.rgname{font-size:10.5px;color:var(--muted);text-align:center;padding:2px 0 1px;white-space:nowrap}
-.rb{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px;max-width:64px;padding:3px 4px;border:1px solid transparent;border-radius:4px;background:none;cursor:pointer;font-size:10.5px;line-height:1.1;color:#2b3442}
-.rb span{text-align:center;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:60px}
-.rb svg{width:22px;height:22px;flex:none}
-.rb:hover{background:#e6eaf0;border-color:var(--line2)}
-.rb.on{background:var(--accent-soft);border-color:#9dbbe9;color:#0f3f86}
-.rb:disabled{opacity:.4;cursor:default}
 
 /* buttons and inputs */
 .btn{padding:4px 9px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);cursor:pointer;white-space:nowrap}
@@ -57,7 +42,7 @@ input,textarea{user-select:text}
 .sw{display:inline-block;width:12px;height:12px;border:1px solid rgba(0,0,0,.35);border-radius:2px;vertical-align:-2px;flex:none}
 
 /* main area and docks */
-#main{flex:1;display:flex;min-height:0}
+#main{flex:1;display:flex;min-height:0;position:relative}
 .dock{display:flex;flex-direction:column;position:relative;background:var(--panel);min-width:0;min-height:0;flex:none}
 #dock-left{border-right:1px solid var(--line);width:330px}
 #dock-right{border-left:1px solid var(--line);width:330px}
@@ -220,12 +205,6 @@ dialog::backdrop{background:rgba(20,28,40,.35)}
   color-scheme:dark;
 }
 :root[data-theme=dark] #menubar{background:#15181d}
-:root[data-theme=dark] .rtabs{background:#1b1f25}
-:root[data-theme=dark] .rtab{color:#b8c1cc}
-:root[data-theme=dark] .rtab:hover,:root[data-theme=dark] .rb:hover{background:#2f3640;border-color:var(--line)}
-:root[data-theme=dark] .rb{color:#d6dbe2}
-:root[data-theme=dark] .rb.on{color:#cfe0ff}
-:root[data-theme=dark] .rb svg,:root[data-theme=dark] .ricon{filter:invert(.88) hue-rotate(180deg) brightness(1.05)}
 :root[data-theme=dark] .stab tr.srow:hover,:root[data-theme=dark] .ltab tr.lrow:hover,:root[data-theme=dark] .abtoc a:hover{background:#2c333d}
 :root[data-theme=dark] .stab tr.srow.active,:root[data-theme=dark] .ltab tr.lrow.active,:root[data-theme=dark] .abtoc a.on,:root[data-theme=dark] .seg button.on{color:#cfe0ff}
 :root[data-theme=dark] .prow label{color:#b3bdc9}
@@ -285,6 +264,11 @@ details.ipos summary{cursor:pointer;color:var(--muted);font-size:11.5px}
 .dtab .dmove:hover{color:var(--accent)}
 .dock.droptarget{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
 .dock .dbody.hidden{display:none}
+#floating-panels{position:absolute;inset:0;pointer-events:none;z-index:6}
+.floating-panel{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);box-shadow:0 3px 12px #0005;pointer-events:auto;min-width:200px;min-height:120px}
+.floating-panel .dtabs{cursor:move}
+.floating-panel .dtab{flex:1}
+.float-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 55%,var(--muted) 56%,transparent 62%,var(--muted) 68%,transparent 74%)}
 .bxlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:4px}
 .bxlist label{display:flex;gap:6px;padding:2px 6px;align-items:center;white-space:nowrap}
 .bxicon{width:16px;height:16px;object-fit:contain;flex:none}

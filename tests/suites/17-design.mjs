@@ -7,7 +7,7 @@ import path from 'path';
 
 const STAR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M10 1l2.6 6 6.4.6-4.8 4.3 1.4 6.3L10 15l-5.6 3.2 1.4-6.3L1 7.6 7.4 7z" fill="#111"/></svg>';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-design-'));
-const py = (code, file) => JSON.parse(execFileSync('python3', ['-c', code, file]).toString());
+const py = (code, file) => JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code, file]).toString());
 const save = d => { const f = path.join(tmp, d.name); fs.writeFileSync(f, d.bytes); return f; };
 // item controls in the rows editor: row ri, item ii
 const item = (ri, ii, sel) => `#rows .lrow2[data-ri="${ri}"] .litem[data-ii="${ii}"] ${sel}`;

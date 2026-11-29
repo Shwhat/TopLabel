@@ -43,19 +43,19 @@ export const tests = {
     const ver = fs.readFileSync(path.join(t.root, 'ui', 'js', 'core.js'), 'utf8').match(/APP_VERSION = '([^']+)'/)[1];
     t.eq(pages[pages.length - 1].body.match(/^## (\S+) /m)[1], ver, 'newest release note');
   },
-  'app starts with the ribbon, panels and a built label': async t => {
+  'app starts with design tabs, panels and a built label': async t => {
     await t.open();
-    t.eq(await t.eval(() => [...document.querySelectorAll('.rtab')].map(x => x.textContent)), ['Home', 'Label', 'Insert', 'Library', 'View', 'Help']);
+    t.eq(await t.eval(() => [...document.querySelectorAll('[data-design-tab]')].map(x => x.textContent)), ['Labels', 'Dividers', 'Drawers']);
+    t.ok(await t.eval(() => !document.querySelector('#toolbar')), 'no ribbon');
     t.ok(await t.eval(() => MODEL.parts.length >= 2 && MESHES.length >= 2), 'parts built');
     t.ok(await t.eval(() => LIB.ready && LIB.sets.length > 5 && LIB.fonts.length === 33), 'library and fonts');
   },
-  'every menu item and ribbon button has an action and is described in the guide': async t => {
+  'every menu item has an action and is described in the guide': async t => {
     await t.open();
     const r = await t.eval(() => {
       const all = ABOUT_PAGES.map(p => p.body).join('\n').toLowerCase();
       const missing = [], noAction = [];
       for (const [k, f] of Object.entries(MENUS)) for (const i of f()) { if (i === '-') continue; if (!ACTIONS[i[1]]) noAction.push(i[1]); const lab = i[0].replace(/\.\.\.$/, '').replace(/\s*\([^)]*\)$/, ''); if (/ the (Sets|Properties|Saved labels) panel$/.test(lab)) continue; if (!all.includes(lab.toLowerCase())) missing.push(k + ': ' + lab); }
-      for (const tab of DEFAULT_RIBBON) for (const g of tab.groups) for (const a of g.items) { if (!ACTIONS[a]) noAction.push(a); const lab = RLABEL[a].replace(/\.\.\.$/, ''); if (!all.includes(lab.toLowerCase())) missing.push('ribbon: ' + lab); }
       return { missing, noAction };
     });
     t.eq(r.noAction, [], 'items without an action');

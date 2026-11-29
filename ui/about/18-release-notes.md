@@ -2,6 +2,11 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.8.0 (2026-11-28): View tabs and workspaces
+
+- Removed the ribbon. Labels, Dividers and Drawers tabs switch the active project design, with commands in menus and contextual controls.
+- Panels can float, be moved and resized, or share a dock as tabs. Built-in and saved workspaces retain panel arrangements and views separately from project contents.
+
 ## 0.7.0 (2026-11-28): Storage projects and sizing
 
 - Labels, Dividers and Drawers have separate tabs with independent undo histories; Save project stores the three designs together.

@@ -14,7 +14,6 @@ js/mesh.js
 js/drawers.js
 js/views.js
 js/export.js
-js/ribbon.js
 js/menus.js
 js/dialogs.js
 js/about-pages.js

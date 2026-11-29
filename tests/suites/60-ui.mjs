@@ -2,10 +2,9 @@
 export const tests = {
   'dark theme and dark work surface are separate and remembered': async t => {
     await t.open();
-    await t.page.click('.rtab[data-rtab="view"]'); await t.page.click('.rb[data-act="toggleTheme"]');
+    await t.menu('view', 'toggleTheme');
     t.eq(await t.eval(() => [document.documentElement.dataset.theme, document.documentElement.dataset.surface, PREFS.theme]), ['dark', 'light', 'dark']);
-    t.ok(await t.eval(() => $('.rb[data-act="toggleTheme"]').classList.contains('on')), 'button on');
-    await t.page.click('.rb[data-act="toggleSurface"]');
+    await t.menu('view', 'toggleSurface');
     t.eq(await t.eval(() => document.documentElement.dataset.surface), 'dark');
     t.eq(await t.eval(() => getComputedStyle($('#work')).backgroundColor), 'rgb(20, 23, 28)');
   },
@@ -33,6 +32,46 @@ export const tests = {
     await t.page.mouse.move(box.x + 3, box.y + 200); await t.page.mouse.down(); await t.page.mouse.move(box.x - 77, box.y + 200, { steps: 4 }); await t.page.mouse.up();
     t.near(await t.eval(() => PREFS.sizes.right), 410, 3, 'wider');
   },
+  'floating panels and named workspaces survive reload without replacing designs': async t => {
+    await t.open(); await t.prop('size.w', 88);
+    await t.page.click('[data-design-tab="divider"]'); await t.built();
+    await t.page.click('#dock-right [data-pmove="right"]'); await t.page.click('#dropdown [data-dockto="float"]');
+    const win = t.page.locator('[data-float="right"]');
+    t.ok(await win.isVisible(), 'properties floats');
+    const handle = await win.locator('.float-resize').boundingBox();
+    await t.page.mouse.move(handle.x + 8, handle.y + 8); await t.page.mouse.down(); await t.page.mouse.move(handle.x + 68, handle.y + 48); await t.page.mouse.up();
+    t.near(await t.eval(() => PREFS.floats.right.w), 390, 2, 'floating width');
+    await t.menu('workspace', 'workspaceSave');
+    await t.page.fill('#f_name', 'My layout'); await t.confirm();
+    await t.page.click('[data-design-tab="label"]'); await t.built();
+    await t.page.click('[data-float="right"] [data-pmove="right"]'); await t.page.click('#dropdown [data-dockto="right"]');
+    await t.page.click('.menu[data-menu="workspace"]'); await t.page.click('#dropdown [data-ws-use="3"]'); await t.built();
+    t.eq(await t.eval(() => [PROJECT.active, PREFS.dock.right, Math.round(PREFS.floats.right.w), PROJECT.tabs.label.doc.size.w]), ['divider', 'float', 390, 88]);
+    await t.page.waitForTimeout(2200); await t.page.reload(); await t.page.waitForFunction(() => window.TL_READY === true); await t.built();
+    t.eq(await t.eval(() => [PROJECT.active, PREFS.dock.right, Math.round(PREFS.floats.right.w), PROJECT.tabs.label.doc.size.w]), ['divider', 'float', 390, 88]);
+    t.ok(await win.isVisible(), 'floating panel restored');
+    await t.menu('workspace', 'workspaceManage'); await t.page.selectOption('#f_name', 'My layout'); await t.page.click('#delete-workspace');
+    t.eq(await t.eval(() => PREFS.workspaces.length), 0, 'saved workspace deleted');
+    await t.key('Escape');
+    await t.menu('workspace', 'workspaceManage'); await t.page.selectOption('#f_name', 'Focused'); await t.confirm();
+    t.eq(await t.eval(() => [PREFS.panels.left, PREFS.panels.right, PREFS.panels.bottom, PROJECT.tabs.label.doc.size.w]), [false, true, false, 88]);
+  },
+  'dragging a panel to the work area floats it and dragging it back docks it': async t => {
+    await t.open();
+    const tab = await t.page.locator('#dock-left [data-ptab="left"]').boundingBox(), center = await t.page.locator('#work').boundingBox();
+    await t.page.mouse.move(tab.x + 10, tab.y + 8); await t.page.mouse.down();
+    await t.page.mouse.move(center.x + center.width / 2, center.y + center.height / 2, { steps: 8 }); await t.page.mouse.up();
+    t.eq(await t.eval(() => PREFS.dock.left), 'float');
+    const floating = await t.page.locator('[data-float="left"] [data-ptab="left"]').boundingBox(), dock = await t.page.locator('#dock-right').boundingBox();
+    await t.page.mouse.move(floating.x + 10, floating.y + 8); await t.page.mouse.down();
+    await t.page.mouse.move(dock.x + dock.width / 2, dock.y + dock.height / 2, { steps: 8 }); await t.page.mouse.up();
+    t.eq(await t.eval(() => [PREFS.dock.left, $('#setspanel').parentElement.id]), ['right', 'dock-right']);
+  },
+  'design tab closes About and returns to the selected design': async t => {
+    await t.open(); await t.menu('help', 'about');
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    t.eq(await t.eval(() => [L.kind, $('#aboutview').classList.contains('hidden')]), ['drawers', true]);
+  },
   'arrow keys step millimetres by 0.1': async t => {
     await t.open(); await t.pickSet('NEO');
     await t.page.focus('#props [data-p="depth.symbol.raise"]'); await t.key('ArrowUp'); await t.key('ArrowUp'); await t.key('Enter'); await t.built();
@@ -47,8 +86,8 @@ export const tests = {
     await t.key('F1');
     t.ok(await t.eval(() => $('#dlg').open && $('#dlgtitle').textContent === 'Keyboard shortcuts'), 'shortcuts');
     await t.key('Escape');
-    await t.page.click('.menu[data-menu="file"]');
-    t.ok(await t.eval(() => [...document.querySelectorAll('#dropdown .dd')].some(d => d.textContent.includes('Sign out'))), 'file menu on the server');
+    await t.page.click('.menu[data-menu="account"]');
+    t.ok(await t.eval(() => [...document.querySelectorAll('#dropdown .dd')].some(d => d.textContent.includes('Sign out'))), 'account menu on the server');
     await t.page.hover('.menu[data-menu="label"]');
     t.ok(await t.eval(() => $('.menu[data-menu="label"]').classList.contains('open')), 'hover switches menus');
   },

@@ -60,7 +60,7 @@ async function loadSaved() {
   SAVED.labels = Array.isArray(labels) ? labels : [];
   SAVED.arrangements = Array.isArray(arrangements) ? arrangements : [];
   SAVED.presets = Object.assign({ sizes: [], depths: [], palettes: [], dividers: [], shortNames: {} }, presets || {});
-  if (prefs && typeof prefs === 'object') PREFS = Object.assign(clone(PREFS_DEFAULT), prefs, { panels: Object.assign({}, PREFS_DEFAULT.panels, prefs.panels), dock: Object.assign({}, PREFS_DEFAULT.dock, prefs.dock), dockTab: Object.assign({}, PREFS_DEFAULT.dockTab, prefs.dockTab), sizes: Object.assign({}, PREFS_DEFAULT.sizes, prefs.sizes) });
+  if (prefs && typeof prefs === 'object') PREFS = Object.assign(clone(PREFS_DEFAULT), prefs, { panels: Object.assign({}, PREFS_DEFAULT.panels, prefs.panels), dock: Object.assign({}, PREFS_DEFAULT.dock, prefs.dock), dockTab: Object.assign({}, PREFS_DEFAULT.dockTab, prefs.dockTab), sizes: Object.assign({}, PREFS_DEFAULT.sizes, prefs.sizes), floats: prefs.floats && typeof prefs.floats === 'object' ? prefs.floats : {}, workspaces: Array.isArray(prefs.workspaces) ? prefs.workspaces : [] });
 }
 let prefsTimer = 0;
 function savePrefs() { clearTimeout(prefsTimer); prefsTimer = setTimeout(() => host.write('prefs.json', PREFS).catch(e => flash(e.message)), 400); }

@@ -1,33 +1,23 @@
 # Screen layout
 
-TopLabel has a menu bar and ribbon at the top, the Sets panel on the left, the work area in the middle with the Saved labels panel under it, the Properties panel on the right and the status bar at the bottom. The panels can be moved to other sides of the window.
+TopLabel has a menu bar and design tabs at the top, the Sets panel on the left, the work area in the middle with the Saved labels panel under it, the Properties panel on the right and the status bar at the bottom. Panels can be moved or floated.
 
 ## Menu bar
 
 | Menu | Items |
 |---|---|
-| File | New label, New divider, New drawer system, Open saved design or project, Save, Save as, Save project, Rename label, Delete saved label, Export, Export Bambu Studio 3MF, Export STL, Export drawer 3MF, Export many, Change password, Sign out |
+| File | New label, New divider, New drawer system, Open saved design or project, Save, Save as, Save project, Rename label, Delete saved label |
 | Edit | Undo, Redo, Add a set symbol row, Add a text row, Add a set code row, Add a mana symbols row, Add a symbol grid row, Reset label to defaults |
 | Label | Size, Layout, Save layout, Make layout the default, Manage layouts, Depth, Save depth profile, Save size preset, Save divider shape, Manage presets, Filament colors, Two-tone symbol on or off |
 | Library | Refresh library, Library information, Fonts, Upload SVG symbol, Upload font, Uploads, Show sets, Show lands and watermarks |
-| Export | Export (the dialog), Export many, and one item per format |
-| View | 2D layout, 3D preview, Both views, Fit the label in the view, Front of the divider (2D), Back of the divider (2D), Layout guides on or off, Dark theme on or off, Dark work surface on or off, show or hide each panel, Reset panel layout |
+| Export | Export (the dialog), Export drawer 3MF, Export many, and one item per format |
+| View | 2D layout, 3D preview, Both views, Fit the label in the view, Front of the divider (2D), Back of the divider (2D), Layout guides on or off, Dark theme on or off, Dark work surface on or off, show or hide each panel |
+| Workspace | Manage workspaces, Save workspace, Reset panel layout |
 | Help | Keyboard shortcuts, Open demo labels, About TopLabel |
 
 The name of the open label is shown to the right of the menus, with "(not saved)" for a label that has never been saved and "(changed)" for a saved label with changes. On the server, your user name at the far right opens the account menu: About TopLabel, Change password and Sign out.
 
-## Ribbon
-
-| Tab | Groups and buttons |
-|---|---|
-| Home | Label: New label, New divider, New drawer system, Save, Save as, Save project, Open. Edit: Undo, Redo. Export: Bambu 3MF, STL, Export, Export many, Export drawer 3MF. View: 2D layout, 3D preview, Both |
-| Label | Size: Size. Layout: Layout, Save layout, Make default. Depth: Depth, Save depth. Divider: Save divider shape. Colors: Filament colors, Two-tone symbol |
-| Insert | Rows: Symbol row, Text row, Set code row, Mana row, Symbol grid. Symbols: Sets, Lands and watermarks |
-| Library | Library: Refresh library, Library info, Fonts. Uploads: Upload SVG, Upload font, Uploads |
-| View | Views: 2D layout, 3D preview, Both, Fit. Divider: Front, Back. Show: Layout guides, Panels, Reset panels. Theme: Dark theme, Dark work surface |
-| Help | About, Shortcuts, Demo labels |
-
-Buttons that switch something on or off are highlighted while it is on. The chosen tab is remembered.
+Commands for the open design are also available where they are used, such as the Properties panel and the work-area view controls.
 
 ## Sets panel
 
@@ -52,18 +42,24 @@ Lists the labels saved under your account with their set, size, layout and when 
 
 ## Panels
 
-The three panels (Sets, Properties, Saved labels) sit in three docks: left, right and bottom. Each panel has a tab with its name at the top of its dock.
+The three panels (Sets, Properties, Saved labels) sit in three docks: left, right and bottom, or float over the work area. Each panel has a tab with its name.
 
 | Action | Does |
 |---|---|
-| Drag a panel's tab to another dock | Moves the panel there; while dragging, every dock is shown and the one under the pointer is highlighted |
-| The arrows button on a tab | Menu: Move to the left, right or bottom, or Hide this panel |
+| Drag a panel's tab to another dock or the work area | Moves it to the dock or floats it; the dock under the pointer is highlighted |
+| Drag a floating panel's tab | Moves it or docks it over a dock |
+| Drag a floating panel's lower-right corner | Resizes the floating panel |
+| The arrows button on a tab | Menu: Move to the left, right or bottom, Float panel, or Hide this panel |
 | Click a tab | Shows that panel when a dock holds more than one; they share the dock as tabs |
 | Drag the inner edge of a dock | Resizes it |
-| View, Hide or Show each panel, or the Panels button | Hides and shows the panels |
-| View, Reset panel layout, or Reset panels | Puts every panel back in its first place and shows it |
+| View, Hide or Show each panel | Hides and shows the panels |
+| Workspace, Reset panel layout | Restores the selected built-in panel layout, or Design when using a saved workspace |
 
 Where each panel is, which tab is in front, sizes and visibility are remembered per user.
+
+## Workspaces
+
+The Workspace menu lists Design, Focused, Library and saved workspaces for quick switching. **Manage workspaces** can use or delete saved workspaces; built-in names are reserved. **Save workspace** stores the current panel arrangement, sizes, visibility, active design tab and 2D/3D view under a name. These preferences belong to the user and do not save or replace the project designs. Use File, **Save project** for the designs.
 
 ## Status bar
 
