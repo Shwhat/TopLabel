@@ -37,20 +37,20 @@ export const tests = {
     const result = await t.eval(() => {
       const tray = MODEL.meshes.find(m => m.role === 'tray'), front = MODEL.meshes.find(m => m.role === 'front'), handle = MODEL.meshes.find(m => m.name.startsWith('Curved pull handle'));
       const b = meshBounds([tray]), f = meshBounds([front]), h = meshBounds([handle]);
+      const holder = meshBounds(MODEL.meshes.filter(m=>m.role==='holder'&&m.key==='holder-1'));
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(handle.pos, 3));
       geometry.setIndex(new THREE.BufferAttribute(handle.idx, 1));
       const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-      const ray = new THREE.Raycaster(new THREE.Vector3((h.x0+h.x1)/2, f.y0-5, h.z1+1), new THREE.Vector3(0,0,-1));
+      const ray = new THREE.Raycaster(new THREE.Vector3((h.x0+h.x1)/2, holder.y0-5, h.z1+1), new THREE.Vector3(0,0,-1));
       const empty = ray.intersectObject(mesh).length === 0;
       const edges = new Map(), ix = handle.idx;
       for (let i=0;i<ix.length;i+=3) for (const [a,b] of [[ix[i],ix[i+1]],[ix[i+1],ix[i+2]],[ix[i+2],ix[i]]]) {
         const key=a<b?`${a}:${b}`:`${b}:${a}`; edges.set(key,(edges.get(key)||0)+(a<b?1:-1));
       }
       const oriented = [...edges.values()].every(value=>value===0);
-      const holder = meshBounds(MODEL.meshes.filter(m=>m.name.startsWith('Label holder rail 1-1')));
       geometry.dispose(); mesh.material.dispose();
-      return { interior: MODEL.info.interior, body: [b.x1-b.x0,b.y1-b.y0,b.z1-b.z0], front: [f.x1-f.x0,f.z1-f.z0], depth: b.y1-f.y0, handle: [h.x1-h.x0,f.y0-h.y0,h.z1-h.z0], holderDepth: holder.y1-holder.y0, empty, oriented };
+      return { interior: MODEL.info.interior, body: [b.x1-b.x0,b.y1-b.y0,b.z1-b.z0], front: [f.x1-f.x0,f.z1-f.z0], depth: b.y1-holder.y0, handle: [h.x1-h.x0,holder.y0-h.y0,h.z1-h.z0], empty, oriented };
     });
     t.eq(result.interior,[69,220,65.38]);
     result.body.forEach((v,i)=>t.near(v,[76,227,67.38][i],0.01,'tray exterior'));
@@ -59,18 +59,54 @@ export const tests = {
     result.handle.forEach((v,i)=>t.near(v,[63,15.9,6][i],0.15,'pull dimensions'));
     t.ok(result.empty,'the curved pull has an open grip');
     t.ok(result.oriented,'the pull has consistent mesh winding');
-    t.ok(result.holderDepth<2.3,'the pull projection does not enlarge the label holder');
+  },
+  'front and top-loading holder are attached to the drawer, not the label': async t => {
+    await t.open(); await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    const r=await t.eval(()=>{
+      const tray=MODEL.meshes.find(m=>m.key==='drawer-1'), front=MODEL.meshes.find(m=>m.key==='front-1');
+      const holder=MODEL.meshes.filter(m=>m.key==='holder-1'),label=MODEL.meshes.filter(m=>m.key.startsWith('label-1-'));
+      const left=meshBounds([holder.find(m=>m.name.startsWith('Label holder left wall'))]),right=meshBounds([holder.find(m=>m.name.startsWith('Label holder right wall'))]),stop=meshBounds([holder.find(m=>m.name.startsWith('Label holder lower stop'))]);
+      const overlap=(a,b)=>{a=meshBounds([a]);b=meshBounds([b]);return ['x','y','z'].every(k=>Math.min(a[k+'1'],b[k+'1'])-Math.max(a[k+'0'],b[k+'0'])>0.001);};
+      const attached=new Set([front]),rest=[tray,...holder];
+      let changed=true;
+      while(changed){changed=false;for(const m of rest)if(!attached.has(m)&&[...attached].some(a=>overlap(a,m))){attached.add(m);changed=true;}}
+      const ray=new THREE.Raycaster(new THREE.Vector3((left.x1+right.x0)/2,(left.y0+left.y1)/2,left.z1+1),new THREE.Vector3(0,0,-1));
+      const hits=holder.flatMap(m=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.pos,3));g.setIndex(new THREE.BufferAttribute(m.idx,1));const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),object=new THREE.Mesh(g,material);const intersections=ray.intersectObject(object);g.dispose();material.dispose();return intersections;});
+      return {width:right.x0-left.x1,height:left.z1-stop.z1,attached:attached.size===rest.length+1,openTop:hits.length>0&&Math.min(...hits.map(h=>h.distance))>left.z1-stop.z1,
+        grouped:[tray,front,...holder].every(m=>m.assemblyKey==='drawer-1'),
+        separate:label.length>0&&label.every(m=>m.assemblyKey==='label-1'&&![front,...holder].some(part=>overlap(m,part))),
+        labelTop:meshBounds(label).z1,slotTop:left.z1};
+    });
+    t.near(r.width,65,0.01,'STEP-inspired holder opening width');
+    t.near(r.height,99,0.01,'STEP-inspired holder opening height');
+    t.ok(r.attached&&r.grouped&&r.openTop,'front and holder overlap, export with the drawer, and allow top insertion');
+    t.ok(r.separate&&r.labelTop<=r.slotTop+0.001,'the insert remains separate and fits the open-top slot');
   },
   'older saved drawers retain their original dimensions and handle': async t => {
     await t.open();
     const result=await t.eval(()=>{
-      const old=drawerDefaults(); Object.assign(old.drawers,{preset:'sleeved',width:68,depth:93,height:18,wall:2,floor:2,handle:'bar',handleWidth:26,handleHeight:6,handleDepth:4,handleZ:-4});
+      const old=drawerDefaults(); Object.assign(old.drawers,{preset:'sleeved',width:68,depth:93,height:18,wall:2,floor:2,handle:'bar',handleWidth:26,handleHeight:6,handleDepth:4,handleZ:-4,labelWidth:42,labelHeight:8});
       delete old.drawers.frontExtraWidth; delete old.drawers.frontExtraHeight; delete old.drawers.frontThickness;
       delete old.drawers.perforation;
       const restored=normalizeDrawerSystem(old), dims=drawerDimensions(restored.drawers);
-      return [restored.drawers.handle,dims.drawerW,dims.drawerD,dims.drawerH,restored.drawers.perforation.floor,restored.drawers.perforation.sides];
+      return [restored.drawers.handle,dims.drawerW,dims.drawerD,dims.drawerH,restored.drawers.perforation.floor,restored.drawers.perforation.sides,restored.drawers.labelWidth,restored.drawers.labelHeight];
     });
-    t.eq(result,['bar',72,97,20,'solid','solid']);
+    t.eq(result,['bar',72,97,20,'solid','solid',42,8]);
+  },
+  'label fit accounts for insert depth as well as width and height': async t => {
+    await t.open();
+    const r=await t.eval(async()=>{
+      const doc=drawerDefaults(),label=clone(L);
+      Object.assign(label.size,{w:40,h:50,t:4});
+      doc.drawers.labels=[{label,labelId:'',labelName:'Thick insert'},null];
+      doc.drawers.labelFit='original';
+      let error='';try{await buildDrawerSystem(doc);}catch(e){error=e.message;}
+      doc.drawers.labelFit='fit';
+      const model=await buildDrawerSystem(doc),b=meshBounds(model.meshes.filter(m=>m.key.startsWith('label-1-')));
+      return {error,depth:b.y1-b.y0};
+    });
+    t.ok(/does not fit.*insert depth/.test(r.error),'original-size inserts that are too thick are rejected');
+    t.ok(r.depth<=2.501,'scale-to-fit also reduces the insert depth');
   },
   'floor and side patterns cut watertight holes independently': async t => {
     await t.open(); await t.act('newDrawers');
@@ -123,14 +159,14 @@ export const tests = {
     await t.page.click('[data-design-tab="label"]'); await t.built();
     t.eq(await t.eval(()=>L.size.w),80,'switching tabs preserves the label');
     await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
-    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[42,8],'label sizes to configured holder');
+    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[65,99],'label sizes to configured holder');
     await t.act('saveProject'); await t.page.fill('#dlg input[name="name"]','Test project'); await t.confirm();
     await t.page.waitForFunction(()=>SAVED.labels.some(x=>x.name==='Test project'&&x.label.kind==='project'));
     await t.prop('size.w',50);
     await t.act('openDlg');
     const id=await t.eval(()=>SAVED.labels.find(x=>x.name==='Test project').id);
     await t.page.selectOption('#dlg select[name="id"]',id); await t.confirm();
-    t.eq(await t.eval(()=>[L.kind,L.size.w,L.size.h]),['label',42,8]);
+    t.eq(await t.eval(()=>[L.kind,L.size.w,L.size.h]),['label',65,99]);
     await t.page.click('[data-design-tab="drawers"]'); await t.built();
     t.eq(await t.eval(()=>[L.drawers.width,L.drawers.labels[0].labelId]),[75,'__project']);
     await t.page.click('[data-design-tab="divider"]'); await t.built();
@@ -142,19 +178,21 @@ export const tests = {
     await t.open();
     await t.page.click('[data-design-tab="drawers"]'); await t.built();
     const sizes=()=>t.eval(()=>{
-      const holder=meshBounds(MODEL.meshes.filter(m=>/Label holder back 1-1/.test(m.name)));
+      const left=meshBounds(MODEL.meshes.filter(m=>/Label holder left wall 1-1/.test(m.name)));
+      const right=meshBounds(MODEL.meshes.filter(m=>/Label holder right wall 1-1/.test(m.name)));
+      const stop=meshBounds(MODEL.meshes.filter(m=>/Label holder lower stop 1-1/.test(m.name)));
       const label=meshBounds(MODEL.meshes.filter(m=>m.key.startsWith('label-1-')));
-      return {holder:[holder.x1-holder.x0,holder.z1-holder.z0],label:[label.x1-label.x0,label.z1-label.z0]};
+      return {holder:[right.x0-left.x1,left.z1-stop.z1],label:[label.x1-label.x0,label.z1-label.z0]};
     });
     const before=await sizes();
-    t.near(before.holder[0],42,0.001); t.near(before.holder[1],8,0.001);
-    t.ok(before.label[0]<=42.001&&before.label[1]<=8.001,'label fits the fixed holder');
+    t.near(before.holder[0],65,0.001); t.near(before.holder[1],99,0.001);
+    t.ok(before.label[0]<=65.001&&before.label[1]<=99.001,'label fits the fixed holder');
     await t.page.click('[data-design-tab="label"]'); await t.built();
     await t.prop('size.w',40); await t.prop('size.h',8);
     await t.page.click('[data-design-tab="drawers"]'); await t.built();
     const after=await sizes();
-    t.near(after.holder[0],42,0.001); t.near(after.holder[1],8,0.001);
-    t.ok(after.label[0]>before.label[0]+10,'drawer uses the updated project label');
+    t.near(after.holder[0],65,0.001); t.near(after.holder[1],99,0.001);
+    t.ok(after.label[1]<before.label[1]-20,'drawer uses the updated project label');
   },
   'saving a standalone drawer captures its project label': async t => {
     await t.open(); await t.prop('size.w',52);
@@ -290,7 +328,7 @@ export const tests = {
     await t.eval(() => { L.drawers.printer.mode='split'; scheduleBuild(); });
     await t.page.waitForTimeout(100);
     const err=await t.eval(() => BUILD_ERR);
-    t.ok(/could not be split into closed pieces|cut through its usable tray opening/i.test(err), `split mode refuses unsafe cuts: ${err}`);
+    t.ok(/could not be split into closed pieces|cut through its usable tray opening|attached features that cannot be safely split/i.test(err), `split mode refuses unsafe cuts: ${err}`);
   },
   'automatic splitting refuses perforated trays rather than filling holes': async t => {
     await t.open(); await t.act('newDrawers');
@@ -298,10 +336,16 @@ export const tests = {
     await t.page.waitForFunction(()=>BUILD_ERR&&/perforated and cannot be safely split/.test(BUILD_ERR));
     t.ok(await t.eval(()=>MODEL===null),'unsafe perforated cuts do not produce an exportable model');
   },
+  'automatic splitting refuses to detach the front and holder': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.eval(()=>{L.drawers.housing='modular';L.drawers.perforation.floor='solid';L.drawers.printer.width=75;L.drawers.printer.mode='split';scheduleBuild();});
+    await t.page.waitForFunction(()=>BUILD_ERR&&/attached features that cannot be safely split/.test(BUILD_ERR));
+    t.ok(await t.eval(()=>MODEL===null),'splitting does not detach the drawer features');
+  },
   'automatic split mode creates closed, in-volume tray and housing pieces': async t => {
     await t.open();
     await t.act('newDrawers');
-    await t.eval(() => { Object.assign(L.drawers, { housing:'modular',width:68, depth:93, height:18, wall:2, frontExtraWidth:0, frontExtraHeight:0, handle:'bar', handleWidth:26, handleHeight:6, handleDepth:4, handleZ:-4 }); L.drawers.perforation.floor='solid'; scheduleBuild(); });
+    await t.eval(() => { Object.assign(L.drawers, { housing:'modular',width:68, depth:93, height:18, wall:2, frontExtraWidth:0, frontExtraHeight:0, handle:'none', labelMode:'none', labelWidth:42, labelHeight:8 }); L.drawers.perforation.floor='solid'; scheduleBuild(); });
     await t.built();
     await t.prop('drawers.printer.width',70);
     await t.prop('drawers.printer.mode','split');
@@ -333,6 +377,10 @@ export const tests = {
     t.ok(settings.includes('Front plate 1-1')&&settings.includes('Curved pull handle 1-1'),'3MF includes the front and pull');
     t.ok(settings.includes('Removable label 1-1')&&settings.includes('key="extruder" value="1"'),'3MF preserves removable labels and filament slots');
     t.ok(settings.includes('transform="1 0 0 0 1 0 0 0 1'),'3MF includes placement transforms');
+    const objects=[...settings.matchAll(/<object id="\d+">([\s\S]*?)<\/object>/g)].map(m=>m[1]);
+    const drawer=objects.find(o=>o.includes('value="Drawer assembly 1-1"')),label=objects.find(o=>o.includes('value="Removable label 1-1"'));
+    t.ok(drawer&&drawer.includes('value="Front plate 1-1"')&&drawer.includes('value="Label holder left wall 1-1"'),'the front and holder share the drawer export object');
+    t.ok(label&&!label.includes('Label holder'),'the removable label is a separate export object');
     const id=settings.match(/<part id="(\d+)" subtype="normal_part">\s*<metadata key="name" value="Housing"/)?.[1];
     t.ok(id,'housing is exported as one named mesh');
     const objectModel=entries.get('3D/Objects/object_1.model').toString();

@@ -108,4 +108,6 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 0.10.0 adds configurable floor and side perforations using divider patterns, and exports housings as one-piece meshes with their closed backs down. Existing saved drawers remain solid. New drawers retain the example-sized interior, front and curved pull introduced in 0.9.0. Divider grooves are not reproduced.
 
+0.11.0 uses the supplied STEP as a dimensional reference for a 65 x 99 mm top-loading label opening. Front and holder parts overlap and export in the drawer object; label inserts export separately. The STEP is not included in the repository. Physical fit and strength remain unverified.
+
 The test runner requires Go on PATH to build the embedded server. Physical test prints and slicer validation are still required before describing any fit or clearance as proven.
