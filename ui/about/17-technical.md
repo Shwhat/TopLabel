@@ -6,7 +6,7 @@
 |---|---|
 | Server | Go, standard library only, one static binary with the interface, fonts and sign-in page built in |
 | Interface | HTML, CSS and JavaScript in the browser, no build step |
-| Label and drawer geometry | Built in the browser: SVG and font outlines are turned into polygons, combined, fitted and extruded; drawer trays and housings use dimension-driven closed meshes |
+| Label and drawer geometry | Built in the browser: SVG and font outlines are turned into polygons, combined, fitted and extruded; drawer meshes use dimension-driven geometry and the bundled Manifold WebAssembly engine for solid operations |
 | 3D preview | three.js |
 | Exports | Written in the browser (3MF, STL, OBJ, AMF, SVG, DXF, PNG and zip) |
 | Data | JSON files in the data folder; uploads as files in `shared/uploads` |
@@ -64,6 +64,7 @@ The server contacts api.github.com and codeload.github.com (symbols), api.scryfa
 | three.js 0.147 | 3D preview, SVG reading, triangulation | MIT |
 | opentype.js 1.3.4 | Reading fonts and turning text into outlines | MIT |
 | Clipper 6.4.2 (JavaScript port) | Combining and offsetting outlines | Boost Software License 1.0 |
+| Manifold 3.5.5 | Drawer solid trimming and union | Apache License 2.0 |
 | Fontsource font files (33 families) | Built-in fonts | SIL Open Font License 1.1 |
 | mtg-vectors | Set symbols and watermarks (downloaded, not bundled) | Mozilla Public License 2.0 |
 | Scryfall API | Set list and set icons (downloaded, not bundled) | Scryfall terms of use |

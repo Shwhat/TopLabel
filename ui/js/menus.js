@@ -46,7 +46,7 @@ const ACTIONS = {
   exportSettings: () => exportProjectSettings(L.kind).catch(e=>{console.error(e);flash('Could not export settings: '+e.message);}),
   exportAllSettings: () => exportProjectSettings('all').catch(e=>{console.error(e);flash('Could not export settings: '+e.message);}),
   newDrawers: () => { if (!confirmDiscard()) return; openLabel(newDrawerSystem(L),''); showPanel('right'); flash('New drawer system'); },
-  exportDrawers: () => exportDrawers(),
+  exportDrawers: () => exportDrawers().catch(e=>{console.error(e);flash('Export failed: '+e.message);}),
   newLabel: () => { if (!confirmDiscard()) return; openLabel(newLabel(), ''); flash('New label'); },
   newDivider: () => { if (!confirmDiscard()) return; openLabel(keepSet(newDivider()), ''); flash('New divider'); },
   saveDivider: () => { if (L.kind !== 'divider') { flash('Open a divider first'); return; } saveDividerDlg(); },

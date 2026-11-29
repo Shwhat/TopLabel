@@ -126,7 +126,9 @@ propsEl.addEventListener('change', e => {
       if (preset) {
         candidate.preset = preset[0];
         if (preset[0] !== 'custom') {
-          [candidate.width,candidate.depth,candidate.height] = preset.slice(2);
+          [candidate.objectWidth,candidate.objectHeight] = preset.slice(2);
+          candidate.objectSizing = true;
+          applyDrawerObjectSizing(candidate);
           const dims = drawerDimensions(candidate);
           if (candidate.handleWidth <= dims.drawerW) candidate.handleX = clamp(candidate.handleX, -(dims.drawerW-candidate.handleWidth)/2, (dims.drawerW-candidate.handleWidth)/2);
           if (candidate.handleHeight <= dims.drawerH) candidate.handleZ = clamp(candidate.handleZ, -(dims.drawerH-candidate.handleHeight)/2, (dims.drawerH-candidate.handleHeight)/2);
@@ -149,6 +151,17 @@ propsEl.addEventListener('change', e => {
         flash(type === 'int' ? 'Enter a whole number.' : 'Enter a finite number.'); renderProps(); return;
       }
       setP(candidate,p.replace(/^drawers\./,''),value);
+      if (['drawers.objectWidth','drawers.objectHeight','drawers.objectClearance','drawers.orientation','drawers.autoWallHeight'].includes(p)) candidate.objectSizing=true;
+      if (candidate.magnetCount) {
+        const minimum=candidate.magnetThickness+2*candidate.magnetTolerance+2*candidate.magnetSkin;
+        candidate.drawerRearWall=Math.max(candidate.drawerRearWall,minimum);
+        candidate.housingRearWall=Math.max(candidate.housingRearWall,minimum);
+      }
+      if (p === 'drawers.holderThicknessLinked' && value) candidate.holderBackThickness = candidate.holderLipThickness;
+      if (p === 'drawers.holderLipThickness' && candidate.holderThicknessLinked) candidate.holderBackThickness = value;
+      if (p === 'drawers.frontThickness') candidate.holderSlotGap = value-candidate.holderBackThickness-candidate.holderLipThickness;
+      if (['drawers.holderThicknessLinked','drawers.holderLipThickness','drawers.holderBackThickness','drawers.holderSlotGap'].includes(p))
+        candidate.frontThickness = candidate.holderBackThickness+candidate.holderSlotGap+candidate.holderLipThickness;
       if (p === 'drawers.slotMode' && value === 'individual') candidate.slotPositions = drawerSlotPositions(L.drawers);
       if (p === 'drawers.slotCount' && candidate.slotMode === 'individual' && value >= 0 && value <= (candidate.depth+0.5)/(candidate.slotWidth+0.5)) {
         candidate.slotPositions = candidate.slotPositions.slice(0,value);
@@ -158,17 +171,34 @@ propsEl.addEventListener('change', e => {
         const def = PATTERNS[value];
         if (def && def.w) Object.assign(candidate.perforation, { w:def.w, h:def.h, cx:def.cx, cy:def.cy, stagger:def.stagger });
       }
-      if(['drawers.width','drawers.depth','drawers.height'].includes(p))candidate.preset='custom';
+      if(['drawers.objectWidth','drawers.objectHeight'].includes(p))candidate.preset='custom';
     }
     let fits=[];
-    try { validateDrawerSystem(candidate); if(candidate.autoFit) fits=fitProjectDocuments(candidate); else if(L.drawers.autoFit) fits=clearProjectFitReferences(); }
+    try {
+      applyDrawerObjectSizing(candidate);
+      if (t.hasAttribute('data-drawer-preset') || ['drawers.objectWidth','drawers.objectHeight','drawers.orientation','drawers.autoWallHeight','drawers.height'].includes(p)) {
+        const dims=drawerDimensions(candidate), wall=dims.housingWall;
+        const fb=drawerFrontBounds(dims.moduleW,dims.moduleH,wall,1,1,0,0,candidate);
+        const frontHeight=fb.z1-fb.z0, centerZ=dims.drawerH/2;
+        if(candidate.handle!=='none' && candidate.handleHeight<=frontHeight)
+          candidate.handleZ=clamp(candidate.handleZ,-centerZ+candidate.handleHeight/2,frontHeight-centerZ-candidate.handleHeight/2);
+        if(candidate.labelMode==='holder') {
+          const handleTop=candidate.handle==='none'?0:centerZ+candidate.handleZ+candidate.handleHeight/2;
+          candidate.labelHeight=Math.min(candidate.labelHeight,frontHeight-2*candidate.wall,frontHeight-handleTop-1);
+        }
+      }
+      syncDrawerDepth(candidate); validateDrawerSystem(candidate);
+      if(candidate.autoFit) fits=fitProjectDocuments(candidate); else if(L.drawers.autoFit) fits=clearProjectFitReferences();
+    }
     catch (err) { flash(err.message); renderProps(); return; }
+    const adjusted=['labelWidth','labelHeight','handleX','handleZ'].filter(key=>p!==`drawers.${key}`&&candidate[key]!==L.drawers[key]);
     commit(() => {
       L.drawers = candidate;
       L.drawers.labels.length = L.drawers.columns * L.drawers.rows;
       L.drawers.labels = Array.from({ length: L.drawers.columns * L.drawers.rows }, (_, i) => L.drawers.labels[i] || null);
       applyProjectFits(fits);
     });
+    if(adjusted.length) flash('Adjusted holder or handle settings to fit the resized drawer.');
     return;
   }
   if (rowsChange(t)) return;

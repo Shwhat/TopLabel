@@ -180,12 +180,16 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
     if(ref) { scaleValue(key,value,factor); ref.values[key].last=result; }
     return result;
   };
+  const baseValue=(key,value)=>{
+    const prev=ref && ref.values[key];
+    return prev ? (value===prev.last ? prev.base : value/prev.factor) : value;
+  };
   if (kind === 'label') {
     if(d.labelMode!=='holder') throw new Error('Choose a removable label holder in the Drawers tab first.');
     const front=d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0;
     const w=Math.floor((d.labelWidth-2*d.labelClearX-0.001)*100)/100;
     const h=Math.floor((d.labelHeight-2*d.labelClearY-0.001)*100)/100;
-    const slotDepth=front?d.frontThickness-0.5-d.holderLipThickness-0.2:2.5;
+    const slotDepth=front?d.frontThickness-d.holderBackThickness-d.holderLipThickness-0.2:2.5;
     const depth=doc.size.t+Math.max(0,doc.depth.symbol.raise,doc.depth.text.raise);
     const zs=Math.min(1,(slotDepth-d.labelClearDepth-0.01)/depth);
     if(w<5||h<5||zs<=0||doc.size.t*zs<0.2) throw new Error('The holder is too small or shallow for this label. Increase its size or front thickness.');
@@ -202,19 +206,25 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
     }
   } else {
     const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = d.height - 2 * d.clearance;
-    const depth=doc.size.t+Math.max(0,doc.depth.symbol.raise,doc.depth.text.raise);
+    const originalThickness=baseValue('thickness',doc.size.t);
+    const originalSymbolRaise=baseValue('symbolRaise',doc.depth.symbol.raise);
+    const originalTextRaise=baseValue('textRaise',doc.depth.text.raise);
+    const depth=originalThickness+Math.max(0,originalSymbolRaise,originalTextRaise);
     const depthScale=d.slotCount?Math.min(1,(d.slotWidth-2*d.clearance)/depth):1;
-    const thickness=doc.size.t*depthScale;
+    const thickness=originalThickness*depthScale;
     if (w < 5 || h < 5 || thickness<0.2 || thickness > d.depth - 2 * d.clearance || (d.slotCount && d.slotHeight-d.clearance<1.01)) {
       throw new Error('The drawer interior is too small for this divider and clearance.');
     }
     const sx = w / (ref?ref.width:doc.size.w), sy = h / (ref?ref.height:doc.size.h);
     doc.size.w = Math.floor((w + 1e-8) * 100) / 100; doc.size.h = Math.floor((h + 1e-8) * 100) / 100; doc.size.preset = 'custom'; doc.div.shape = 'custom';
-    doc.size.t = Math.floor((thickness + 1e-8) * 100) / 100;
+    doc.size.t = fixedValue('thickness',doc.size.t,Math.floor((thickness + 1e-8) * 100) / 100,depthScale);
+    const fitDepth=(key,value)=>fixedValue(key,value,Math.floor((baseValue(key,value)*depthScale+1e-8)*10000)/10000,depthScale);
+    doc.size.edgeR=fitDepth('edgeRadius',doc.size.edgeR);
+    for(const part of ['symbol','text']) {
+      doc.depth[part].raise=fitDepth(part+'Raise',doc.depth[part].raise);
+      doc.depth[part].sink=fitDepth(part+'Sink',doc.depth[part].sink);
+    }
     if(depthScale<1) {
-      const down=v=>Math.floor(v*depthScale*10000)/10000;
-      doc.size.edgeR=down(doc.size.edgeR);
-      for(const part of ['symbol','text']) { doc.depth[part].raise=down(doc.depth[part].raise); doc.depth[part].sink=down(doc.depth[part].sink); }
       doc.depth.id='custom';
     }
     doc.size.r = scaleValue('radius',doc.size.r,Math.min(sx,sy)); doc.div.band = scaleValue('band',doc.div.band,sy);
@@ -232,6 +242,7 @@ function fitDesignToDrawer(kind) {
 function fitProjectDocuments(d) {
   const changes=[];
   for(const kind of ['label','divider']) {
+    if(kind==='label' && d.labelMode!=='holder') continue;
     const doc=projectDesign(kind), updated=clone(doc);
     fitDocumentToDrawer(updated,d,true);
     if(JSON.stringify(doc)!==JSON.stringify(updated)) changes.push({kind,updated});

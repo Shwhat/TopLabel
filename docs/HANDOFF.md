@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.15.0, 2026-11-29. This document is updated with every build.
+Version 0.16.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -33,7 +33,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `assets/fonts/` | 33 Fontsource font families (WOFF, latin) and `fonts.json`; rebuilt by `tools/fonts.mjs` |
 | `web/login.html`, `web/logo.svg` | Sign-in page and logo |
 | `ui/index.html`, `ui/style.css`, `ui/manifest.txt` | Page skeleton, the whole stylesheet, script order |
-| `ui/vendor/` | three.js 0.147 (classic build) with OrbitControls and SVGLoader, opentype.js 1.3.4, Clipper 6.4.2, licenses |
+| `ui/vendor/` | three.js 0.147 (classic build) with OrbitControls and SVGLoader, opentype.js 1.3.4, Clipper 6.4.2, bundled Manifold geometry engine, licenses |
 | `ui/js/core.js` | APP_VERSION, helpers, PREFS defaults, the open label `L`, `commit()`, undo and redo, `flash()`, `render()` |
 | `ui/js/presets.js` | Size presets, depth profiles, item types, layout presets (`ARRANGEMENTS` with row functions), `rowsFromKind()` migration, mana colors and presets, palette, rarities, lands, line sources, `newLabel()`, `applySet()`, divider patterns and shapes, `newDivider()` |
 | `ui/js/host.js` | API calls, data load and save (server or local storage), library index, uploads (`UPLOADS`, uploaded fonts join `LIB.fonts` as `u-<id>`), symbol URLs per item, symbol and font loading |
@@ -79,6 +79,8 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - New project creates all three designs; named project profiles are stored in shared presets. Automatic sizing updates project designs, and settings export captures all three documents and filament information.
 - Housing-aligned fronts use per-edge gaps and optional recessed frames; older documents keep their original alignment and unrecessed fronts. Project dividers appear in the groove nearest quarter depth and are separate print objects. Rear magnet pockets use inward-wound void shells and preview-only magnet meshes; validate the sliced cavities and physical pause layers before use.
 - Drawer previews show one half-open drawer, adjustable sleeved cards with optional uploaded backs, and independently controlled visibility and opacity. These preview changes do not alter printed geometry.
+- Drawer object sizing uses a toploader minimum, orientation, object clearance and automatic 75% or manual wall height. The housing or closed assembly drives depth. Magnet rear walls grow independently, and holder front and back thicknesses can be linked.
+- The front replaces the tray front wall; the offline Manifold bundle trims the tray and unions its front and holder into one closed export body. Handles remain separately colorable. Rebuild the bundled engine with `npm run build:manifold` after dependency changes.
 - Library refresh downloads into `library/new-<time>`, swaps it with `library/current` only when every step worked, and removes leftovers on start.
 
 ## Tests
@@ -90,6 +92,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 ## Open bugs
 
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
+
+## Resolved reports in 0.16.0
+
+- Drawer object dimensions, orientation, wall height and housing or assembly depth now drive the usable geometry.
+- A redundant front wall and separately exported tray, face and holder were replaced with a single fused drawer body. Handles, removable labels and dividers remain separate.
+- Magnet wall thicknesses, automatic divider fitting and linked or independent holder slot thicknesses are configurable. Physical fit and magnet pause layers still require print verification.
 
 ## Resolved reports in 0.15.0
 

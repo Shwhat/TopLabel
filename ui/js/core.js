@@ -1,6 +1,6 @@
 'use strict';
 // ---------- core: version, helpers, preferences, the open label, undo ----------
-const APP_VERSION = '0.15.0';
+const APP_VERSION = '0.16.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,7 +27,7 @@ function commit(fn) {
   fn();
   try {
     const drawer=PROJECT && PROJECT.tabs.drawers && PROJECT.tabs.drawers.doc.drawers;
-    if(drawer && drawer.autoFit && (L.kind==='label'||L.kind==='divider')) fitDocumentToDrawer(L,drawer,true);
+    if(drawer && drawer.autoFit && (L.kind==='divider'||(L.kind==='label'&&drawer.labelMode==='holder'))) fitDocumentToDrawer(L,drawer,true);
   } catch(e) { L=JSON.parse(before); undoStack.pop(); redoStack=oldRedo; flash(e.message); render(); return; }
   if (undoStack.length > 150) undoStack.shift();
   dirty = true; projectChanged(); render(); scheduleAutosave();
@@ -42,7 +42,7 @@ function restoreHistory(from,to,empty) {
     }
     else {
       const drawer=PROJECT && PROJECT.tabs.drawers && PROJECT.tabs.drawers.doc.drawers;
-      if(drawer && drawer.autoFit && (next.kind==='label'||next.kind==='divider')) fitDocumentToDrawer(next,drawer,true);
+      if(drawer && drawer.autoFit && (next.kind==='divider'||(next.kind==='label'&&drawer.labelMode==='holder'))) fitDocumentToDrawer(next,drawer,true);
     }
   } catch(e) { flash(e.message); return; }
   to.push(JSON.stringify(L)); from.pop(); L=next; applyProjectFits(fits);
