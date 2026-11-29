@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.13.0, 2026-11-29. This document is kept identical in the claude.ai project (MTG Top oad Labels) and in `docs/HANDOFF.md`, and is updated with every build.
+Version 0.14.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -76,6 +76,8 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - A versioned project stores label, divider and drawer tab documents together in the existing saved-design store. Individual saves remain separate. Autosave restores all tabs.
 - Curved-pull shape and grip width and holder lip width and thickness are stored in the drawer document; 0 selects the original automatic grip or lip width. Each drawer has a front-on label view. Project-label selections follow the Labels tab; saved-label selections are snapshots.
 - New drawers have thickness-driven three-sided housing overlap and configurable rounded or chamfered tray corners and rim. Adjustable divider grooves cut the side walls; conflicting side perforations are omitted with a warning. Square and angled pulls and bottom-flattened handles are supported. Drawer controls can resize both project designs to their slots.
+- New project creates all three designs; named project profiles are stored in shared presets. Automatic sizing updates project designs, and settings export captures all three documents and filament information.
+- Housing-aligned fronts use per-edge gaps; older documents keep their original alignment. Project dividers appear in the middle groove and are separate print objects. Rear magnet pockets use inward-wound void shells and preview-only magnet meshes; validate the sliced cavities and physical pause layers before use.
 - Library refresh downloads into `library/new-<time>`, swaps it with `library/current` only when every step worked, and removes leftovers on start.
 
 ## Tests
@@ -87,6 +89,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 ## Open bugs
 
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
+
+## Resolved reports in 0.14.0
+
+- Project creation previously retained unrelated tab contents; automatic holder and drawer fitting and adjustable label tolerances were missing.
+- Drawer views reset after edits, front edges did not align to housing edges, and divider positions were limited to a fixed count and spacing.
+- Divider previews, unified system and individual-part exports, shared project defaults, settings exports and enclosed magnet previews were missing.
 
 ## Resolved reports in 0.7.0
 

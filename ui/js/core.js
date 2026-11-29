@@ -1,6 +1,6 @@
 'use strict';
 // ---------- core: version, helpers, preferences, the open label, undo ----------
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.14.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,12 +21,35 @@ let dirty = false;
 let undoStack = [], redoStack = [];
 
 function commit(fn) {
-  undoStack.push(JSON.stringify(L)); if (undoStack.length > 150) undoStack.shift();
+  const before=JSON.stringify(L), oldRedo=redoStack;
+  undoStack.push(before);
   redoStack = [];
-  fn(); dirty = true; projectChanged(); render(); scheduleAutosave();
+  fn();
+  try {
+    const drawer=PROJECT && PROJECT.tabs.drawers && PROJECT.tabs.drawers.doc.drawers;
+    if(drawer && drawer.autoFit && (L.kind==='label'||L.kind==='divider')) fitDocumentToDrawer(L,drawer,true);
+  } catch(e) { L=JSON.parse(before); undoStack.pop(); redoStack=oldRedo; flash(e.message); render(); return; }
+  if (undoStack.length > 150) undoStack.shift();
+  dirty = true; projectChanged(); render(); scheduleAutosave();
 }
-function undo() { if (!undoStack.length) { flash('Nothing to undo'); return; } redoStack.push(JSON.stringify(L)); L = JSON.parse(undoStack.pop()); dirty = true; projectChanged(); render(); scheduleAutosave(); }
-function redo() { if (!redoStack.length) { flash('Nothing to redo'); return; } undoStack.push(JSON.stringify(L)); L = JSON.parse(redoStack.pop()); dirty = true; projectChanged(); render(); scheduleAutosave(); }
+function restoreHistory(from,to,empty) {
+  if (!from.length) { flash(empty); return; }
+  const next=JSON.parse(from[from.length-1]); let fits=[];
+  try {
+    if(next.kind==='drawers') {
+      if(next.drawers.autoFit) fits=fitProjectDocuments(next.drawers);
+      else if(L.kind==='drawers' && L.drawers.autoFit) fits=clearProjectFitReferences();
+    }
+    else {
+      const drawer=PROJECT && PROJECT.tabs.drawers && PROJECT.tabs.drawers.doc.drawers;
+      if(drawer && drawer.autoFit && (next.kind==='label'||next.kind==='divider')) fitDocumentToDrawer(next,drawer,true);
+    }
+  } catch(e) { flash(e.message); return; }
+  to.push(JSON.stringify(L)); from.pop(); L=next; applyProjectFits(fits);
+  dirty = true; projectChanged(); render(); scheduleAutosave();
+}
+function undo() { restoreHistory(undoStack,redoStack,'Nothing to undo'); }
+function redo() { restoreHistory(redoStack,undoStack,'Nothing to redo'); }
 
 let flashTimer = 0;
 function flash(msg) { const el = $('#st-msg'); if (!el) return; el.textContent = msg; clearTimeout(flashTimer); flashTimer = setTimeout(() => { el.textContent = ''; }, 2600); }

@@ -2,6 +2,13 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.14.0 (2026-11-29): Project and drawer refinements
+
+- Add shared project profiles, fresh three-design projects, settings exports, automatic sizing and adjustable label clearances.
+- Align drawer fronts to the housing with adjustable gaps; keep the camera stable and show project dividers in slots.
+- Add optional enclosed rear magnet pockets with preview-only magnets and pause-height guidance. Verify sliced pockets and physical fit before relying on them.
+- Unify exports for entire drawer systems and individual assemblies, including current-view image and vector outputs.
+
 ## 0.13.0 (2026-11-29): Drawer geometry controls
 
 - Size the front's top and side housing overlap from its thickness; adjust rounded or chamfered tray edges and top-opening divider grooves.

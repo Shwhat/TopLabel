@@ -53,8 +53,10 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Adjust wall and floor thickness, divider-style floor and side perforations, per-side drawer clearance, handle type and position, curved-pull shape and grip width, holder lip width and thickness, and optional module connectors.
 - Configure the front's three-sided housing overlap, rounded or chamfered tray corners and top rim, and positioned divider grooves. Choose square or angled pulls, and trim low handles flush with the tray bottom.
 - Drawer fronts and top-loading label holders print with their trays; removable label inserts remain separate.
+- Align fronts to housing edges with an adjustable per-edge gap. Set divider groove positions individually or evenly, preview a project divider per drawer, and automatically resize the project designs with adjustable label clearances.
+- Optional rear magnet pockets are enclosed by adjustable filament skin, with preview-only magnets and reported pause heights. Slicer and physical print verification are necessary.
 - Choose a project or saved label for each drawer and view it straight on in its slot. Resize the project label and divider for the holder and grooves from the Drawers tab. Unsupported label fits and handle collisions are rejected with an actionable message.
-- Preview the assembly and export a one-piece housing, closed back down, with named drawers as a Bambu Studio or OrcaSlicer 3MF project with filament slots retained.
+- Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.
 - Set printer width, depth, height and plate margin. Warning mode identifies oversized parts on all three axes. Automatic split mode divides oversized tray and housing solids into closed pieces, verifies each piece fits, and gives flat-face adhesive assembly guidance. It refuses cuts through a tray's usable cavity and refuses to split labels, handles, holders and connectors.
 
 ### Views
@@ -77,6 +79,7 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 - Labels saved under each account; preferences, panel sizes and the open label remembered between visits.
 - Labels, Dividers and Drawers tabs retain separate designs and undo histories. Save project stores all three together; individual design saves remain available.
+- New project creates all three designs. Named project profiles are shared, and current settings can be exported individually or together.
 - Autosave restores the project tabs between visits.
 
 ## Planned

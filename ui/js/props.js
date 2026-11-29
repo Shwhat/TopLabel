@@ -21,7 +21,7 @@ function renderProps() {
   const el = $('#props'); if (!el || !L) return;
   if (L.kind === 'drawers') {
     const ae=document.activeElement,focus=ae&&el.contains(ae)?{p:ae.dataset.p,s:ae.selectionStart,e:ae.selectionEnd}:null;
-    el.innerHTML=drawerProps();renderWarnings();
+    el.innerHTML=drawerProps() + '<div class="btnrow"><button class="btn small" data-act="exportSettings">Export current settings</button><button class="btn small" data-act="exportAllSettings">Export all settings</button></div>';renderWarnings();
     const f=focus&&focus.p?el.querySelector(`[data-p="${focus.p}"]`):null;
     if(f){f.focus();try{if(focus.s!=null)f.setSelectionRange(focus.s,focus.e);}catch(e){}}
     return;
@@ -34,6 +34,7 @@ function renderProps() {
   const rarities = st && st.src === 'vectors' && sy.src === 'set' ? st.rarities : [];
   const symSrc = sy.src === 'wm' ? `Watermark: ${sy.wm || 'none'}` : !st ? 'No set chosen' : st.src === 'vectors' ? `mtg-vectors, folder ${st.folder}` : st.src === 'scryfall' ? 'Scryfall icon (no mtg-vectors symbol yet)' : 'No symbol for this set';
   el.innerHTML = `<div class="ident">${esc(labelTitle(L))}</div><div class="sub">${esc(subtitle)}</div><div id="propwarn"></div>
+  <div class="btnrow"><button class="btn small" data-act="exportSettings">Export current settings</button><button class="btn small" data-act="exportAllSettings">Export all settings</button></div>
   ${isDiv ? dividerProps() : `<div class="pgrp"><h4>Label</h4>${pIn('Name', 'name', 'str', `placeholder="${esc(st ? fixDashes(st.name) : 'Label name')}"`)}
     ${pSel('Size', 'size.preset', sizeOpts())}${pIn('Width (mm)', 'size.w')}${pIn('Height (mm)', 'size.h')}${pIn('Base (mm)', 'size.t')}${pIn('Corners (mm)', 'size.r')}${pSel('Top edge', 'size.edge', EDGE_OPTS)}${(L.size.edge || 'none') !== 'none' ? pIn('Edge size (mm)', 'size.edgeR') : ''}
     <div class="btnrow"><button class="btn small" data-act="sizeDlg">Scale...</button><button class="btn small" data-act="fitDrawer">Size to drawer holder</button><button class="btn small" data-act="saveSize">Save size...</button></div></div>`}
@@ -123,18 +124,25 @@ propsEl.addEventListener('change', e => {
         flash(type === 'int' ? 'Enter a whole number.' : 'Enter a finite number.'); renderProps(); return;
       }
       setP(candidate,p.replace(/^drawers\./,''),value);
+      if (p === 'drawers.slotMode' && value === 'individual') candidate.slotPositions = drawerSlotPositions(L.drawers);
+      if (p === 'drawers.slotCount' && candidate.slotMode === 'individual' && value >= 0 && value <= (candidate.depth+0.5)/(candidate.slotWidth+0.5)) {
+        candidate.slotPositions = candidate.slotPositions.slice(0,value);
+        while (candidate.slotPositions.length < value) candidate.slotPositions.push(candidate.slotPositions.length ? candidate.slotPositions[candidate.slotPositions.length-1]+candidate.slotSpacing : candidate.slotStart);
+      }
       if (p === 'drawers.perforation.floor' || p === 'drawers.perforation.sides') {
         const def = PATTERNS[value];
         if (def && def.w) Object.assign(candidate.perforation, { w:def.w, h:def.h, cx:def.cx, cy:def.cy, stagger:def.stagger });
       }
       if(['drawers.width','drawers.depth','drawers.height'].includes(p))candidate.preset='custom';
     }
-    try { validateDrawerSystem(candidate); }
+    let fits=[];
+    try { validateDrawerSystem(candidate); if(candidate.autoFit) fits=fitProjectDocuments(candidate); else if(L.drawers.autoFit) fits=clearProjectFitReferences(); }
     catch (err) { flash(err.message); renderProps(); return; }
     commit(() => {
       L.drawers = candidate;
       L.drawers.labels.length = L.drawers.columns * L.drawers.rows;
       L.drawers.labels = Array.from({ length: L.drawers.columns * L.drawers.rows }, (_, i) => L.drawers.labels[i] || null);
+      applyProjectFits(fits);
     });
     return;
   }

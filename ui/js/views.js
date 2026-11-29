@@ -9,7 +9,8 @@ async function runBuild() {
   try {
     const doc = clone(L);
     const projectLabel = doc.kind === 'drawers' && doc.drawers.labels.some(x => x && x.labelId === '__project') ? clone(projectDesign('label')) : null;
-    const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, projectLabel) : await buildLabel(doc);
+    const projectDivider = doc.kind === 'drawers' && doc.drawers.slotCount ? clone(projectDesign('divider')) : null;
+    const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, projectLabel, projectDivider) : await buildLabel(doc);
     if (seq !== BUILD_SEQ) return;
     MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers) : partMeshes(model); BUILD_ERR = '';
   } catch (e) {
@@ -138,10 +139,11 @@ function draw3D() {
     if (LAYERS_OFF.has(m.key)) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
     const ng = geo.toNonIndexed(); ng.computeVertexNormals(); geo.dispose();
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(slotColor(m.slot)), roughness: 0.62, metalness: 0.05 });
+    const ghost = L.kind==='drawers' && L.drawers.magnetCount && L.drawers.showMagnets && ['tray','housing'].includes(m.role);
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview' ? '#b9c9d4' : slotColor(m.slot)), roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:!!ghost, opacity:ghost?0.35:1, depthWrite:!ghost });
     const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; V3.group.add(mesh);
   }
-  const key = L.kind === 'drawers' ? JSON.stringify(L.drawers) : `${L.size.w}x${L.size.h}`;
+  const key = L.kind;
   if (V3.fitted !== key) { fit3D(); V3.fitted = key; }
   paint3D();
 }

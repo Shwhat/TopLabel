@@ -15,6 +15,127 @@ function readZip(bytes) {
 }
 
 export const tests = {
+  'automatic project sizing follows drawer settings and undo': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    await t.prop('drawers.slotCount',1); await t.prop('drawers.autoFit',true);
+    await t.prop('drawers.labelClearX',0.4); await t.prop('drawers.width',72);
+    const r=await t.eval(()=>({label:projectDesign('label').size,divider:projectDesign('divider').size}));
+    t.near(r.label.w,64.19,0.011,'horizontal clearance is applied to actual project label');
+    t.near(r.divider.w,74.3,0.011,'divider uses interior width, grooves and clearance');
+    const textSize=await t.eval(()=>projectDesign('label').text.size);
+    await t.prop('drawers.labelWidth',45); await t.prop('drawers.labelWidth',65);
+    t.eq(await t.eval(()=>projectDesign('label').text.size),textSize,'changing holder width back does not cumulatively shrink label content');
+    await t.act('undo');
+    await t.act('undo'); await t.act('undo');
+    t.near(await t.eval(()=>projectDesign('divider').size.w),71.3,0.011,'undo resizes project divider');
+    await t.page.click('[data-design-tab="label"]'); await t.built();
+    await t.prop('size.w',30);
+    t.near(await t.eval(()=>L.size.w),64.19,0.011,'automatic sizing continues on the label tab');
+    await t.page.click('[data-design-tab="divider"]'); await t.built();
+    await t.prop('depth.symbol.raise',1);
+    t.ok(await t.eval(()=>L.size.t+Math.max(L.depth.symbol.raise,L.depth.text.raise)<=projectDesign('drawers').drawers.slotWidth-2*projectDesign('drawers').drawers.clearance+0.001),'raised divider details fit the slot depth');
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    await t.prop('drawers.autoFit',false);
+    t.ok(await t.eval(()=>!projectDesign('label').drawerFitReference),'disabling automatic fitting clears its scaling reference');
+    await t.act('undo');
+    t.ok(await t.eval(()=>L.drawers.autoFit&&!!projectDesign('label').drawerFitReference),'undo restores automatic fitting');
+  },
+  'project divider appears in one center slot per drawer and prints separately': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='divider').length),0);
+    await t.prop('drawers.slotCount',3); await t.prop('drawers.autoFit',true);
+    const r=await t.eval(()=>{
+      const groups=MODEL.meshes.filter(m=>m.role==='divider'), drawer=MODEL.meshes.find(m=>m.role==='tray'), b=meshBounds(groups.filter(m=>m.assemblyKey==='divider-1')), tray=meshBounds([drawer]);
+      return {groups:[...new Set(groups.map(m=>m.assemblyKey))],y:(b.y0+b.y1)/2,expected:tray.y0+L.drawers.wall+drawerSlotPositions(L.drawers)[1],flat:meshBounds(groups.map(drawerPrintMesh))};
+    });
+    t.eq(r.groups,['divider-1','divider-2']);
+    t.near(r.y,r.expected,0.01,'divider is centered in the middle slot');
+    t.ok(r.flat.z1-r.flat.z0<4,'divider is rotated flat for printing');
+    await t.prop('drawers.slotCount',0);
+    t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='divider').length),0);
+  },
+  'new projects and shared profiles restore all three designs': async t => {
+    await t.open(); await t.prop('size.w',88); await t.act('saveProjectProfile');
+    await t.page.fill('#dlg input[name="name"]','Test profile'); await t.confirm();
+    await t.page.waitForFunction(()=>!!(SAVED.presets.projectProfiles||[]).length);
+    await t.prop('size.w',100); await t.act('newProject');
+    t.eq(await t.eval(()=>L.size.w),88);
+    t.eq(await t.eval(()=>Object.keys(PROJECT.tabs).sort()),['divider','drawers','label']);
+    t.eq(await t.eval(()=>PROJECT.tabs.drawers.doc.drawers.labels[0].labelId),'__project');
+    t.eq(await t.eval(()=>SAVED.presets.defaultProjectProfile),'Test profile');
+  },
+  'settings exports include complete project designs': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    await t.eval(async()=>exportProjectSettings('drawers'));
+    const data=await t.eval(async()=>JSON.parse(await LAST_DOWNLOAD.blob.text()));
+    t.eq([data.kind,data.document.kind,data.projectDependencies.label.kind,data.projectDependencies.divider.kind],['drawers','drawers','label','divider']);
+    t.ok(data.filaments.length>0,'filament settings are included');
+    await t.eval(async()=>exportProjectSettings('all'));
+    const bytes=await t.eval(async()=>Array.from(new Uint8Array(await LAST_DOWNLOAD.blob.arrayBuffer())));
+    t.eq([...readZip(Buffer.from(bytes)).keys()],['TopLabel-label-settings.json','TopLabel-divider-settings.json','TopLabel-drawers-settings.json']);
+  },
+  'drawer updates preserve the 3D camera': async t => {
+    await t.open(); await t.act('newDrawers');
+    const before=await t.eval(()=>{
+      V3.camera.position.set(145,-500,310); V3.controls.target.set(40,70,30); V3.controls.update();
+      return [...V3.camera.position.toArray(),...V3.controls.target.toArray()];
+    });
+    await t.prop('drawers.width',70);
+    t.eq(await t.eval(()=>[...V3.camera.position.toArray(),...V3.controls.target.toArray()]),before,'updating geometry leaves the camera and target unchanged');
+  },
+  'slot positions can exceed twenty or be adjusted individually': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.prop('drawers.slotStart',4); await t.prop('drawers.slotSpacing',6); await t.prop('drawers.slotCount',25);
+    t.eq(await t.eval(()=>drawerSlotPositions(L.drawers).length),25);
+    await t.prop('drawers.slotMode','individual'); await t.prop('drawers.slotPositions.1',11);
+    t.eq(await t.eval(()=>drawerSlotPositions(L.drawers).slice(0,3)),[4,11,16]);
+    t.ok(await t.eval(()=>drawerMeshIsClosed(MODEL.meshes.find(m=>m.role==='tray'))),'individual slots remain a closed mesh');
+  },
+  'enclosed magnets are preview-only and retain closed cavities': async t => {
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.magnetCount',2);
+    const r=await t.eval(()=>{
+      const tray=MODEL.meshes.find(m=>m.key==='drawer-1'), housing=MODEL.meshes.find(m=>m.key==='housing');
+      return {tray:drawerMeshIsClosed(tray),housing:drawerMeshIsClosed(housing),
+        preview:MESHES.filter(m=>m.role==='magnet-preview').length,exported:MODEL.meshes.some(m=>m.role==='magnet-preview'),note:MODEL.info.assembly};
+    });
+    t.ok(r.tray&&r.housing&&!r.exported&&r.preview===8,'each drawer and housing contains closed pockets, with preview-only magnets');
+    t.ok(r.note.includes('drawer magnets before the roof')&&r.note.includes('housing magnets before the roof'),'the pause heights are reported');
+    await t.prop('drawers.showMagnets',false);
+    t.eq(await t.eval(()=>MESHES.filter(m=>m.role==='magnet-preview').length),0);
+  },
+  'magnet cavity shells subtract the expected volume from the rear wall': async t => {
+    await t.open(); await t.act('newDrawers');
+    const result=await t.eval(()=>{
+      const d=clone(L.drawers), dims=drawerDimensions(d);
+      const volume=m=>{let v=0;const p=m.pos,I=m.idx;for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3;v+=(p[a]*(p[b+1]*p[c+2]-p[b+2]*p[c+1])+p[a+1]*(p[b+2]*p[c]-p[b]*p[c+2])+p[a+2]*(p[b]*p[c+1]-p[b+1]*p[c]))/6;}return v;};
+      const plain=drawerDetailedTray('a','a',1,dims.trayW,dims.trayD,dims.trayH,d.wall,d.floor,d.perforation,d);
+      const emptyHousing=drawerHousing('h','h',0,0,dims.housingW,dims.housingD,dims.housingH,dims.housingWall,d.columns,d.rows,d);
+      d.magnetCount=2;
+      const pockets=drawerDetailedTray('b','b',1,dims.trayW,dims.trayD,dims.trayH,d.wall,d.floor,d.perforation,d);
+      const housing=drawerHousing('h','h',0,0,dims.housingW,dims.housingD,dims.housingH,dims.housingWall,d.columns,d.rows,d);
+      return {difference:volume(plain)-volume(pockets),housingDifference:volume(emptyHousing)-volume(housing),expected:2*(d.magnetDiameter+2*d.magnetTolerance)**2*(d.magnetThickness+2*d.magnetTolerance),closed:drawerMeshIsClosed(pockets)&&drawerMeshIsClosed(housing),drawers:d.columns*d.rows};
+    });
+    t.ok(result.closed,'cavity mesh remains closed'); t.near(result.difference,result.expected,0.05,'inward-wound voids subtract their volume');
+    t.near(result.housingDifference,result.expected*result.drawers,0.1,'housing cavities subtract their volume');
+  },
+  'drawer export offers system and individual print parts and view formats': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    await t.prop('drawers.slotCount',1); await t.prop('drawers.autoFit',true);
+    await t.act('exportDlg');
+    t.ok(await t.page.locator('#dlg select[name="scope"] option[value="divider-1"]').count(),'divider can be exported individually');
+    await t.page.selectOption('#dlg select[name="fmt"]','stl');
+    await t.page.selectOption('#dlg select[name="scope"]','separate'); await t.confirm();
+    await t.page.waitForFunction(()=>LAST_DOWNLOAD && LAST_DOWNLOAD.name.endsWith('(separate parts).zip'));
+    const bytes=await t.eval(async()=>Array.from(new Uint8Array(await LAST_DOWNLOAD.blob.arrayBuffer())));
+    const names=[...readZip(Buffer.from(bytes)).keys()];
+    t.ok(names.some(x=>x.includes('Divider 1-1.stl')) && names.some(x=>x.includes('Housing.stl')),'separate STL files include the divider and housing');
+    await t.eval(async()=>{PREFS.view='2d';draw2D();await exportDrawers('svg','all');});
+    t.ok(await t.eval(async()=>(await LAST_DOWNLOAD.blob.text()).includes('<polygon')),'SVG uses the active 2D view');
+    await t.eval(async()=>{await exportDrawers('dxf','all');});
+    t.ok(await t.eval(async()=>(await LAST_DOWNLOAD.blob.text()).includes('POLYLINE')),'DXF contains current-view outlines');
+    await t.eval(async()=>{await exportDrawers('png','all');});
+    t.ok(await t.eval(()=>LAST_DOWNLOAD.blob.type==='image/png'&&LAST_DOWNLOAD.blob.size>100),'current 2D view exports as PNG');
+  },
   'drawer presets change the physical interior of every tray': async t => {
     await t.open();
     await t.page.click('[data-design-tab="drawers"]'); await t.built();
@@ -54,7 +175,7 @@ export const tests = {
     });
     t.eq(result.interior,[69,220,65.38]);
     result.body.forEach((v,i)=>t.near(v,[76,227,67.38][i],0.01,'tray exterior'));
-    result.front.forEach((v,i)=>t.near(v,[84.7,109][i],0.01,'front exterior'));
+    result.front.forEach((v,i)=>t.near(v,[88.825,113.15][i],0.01,'front exterior'));
     t.near(result.depth,231,0.01,'drawer depth excluding pull');
     result.handle.forEach((v,i)=>t.near(v,[63,15.9,6][i],0.15,'pull dimensions'));
     t.ok(result.empty,'the curved pull has an open grip');
@@ -144,14 +265,25 @@ export const tests = {
           const x=d.housing==='single'?wall+col*(dim.openW+wall):col*(dim.moduleW+gap)+wall;
           const z=d.housing==='single'?wall+row*(dim.openH+wall):row*(dim.moduleH+gap)+wall;
           const f=meshBounds([MODEL.meshes.find(m=>m.name===`Front plate ${row+1}-${col+1}`)]);
-          out.push([x-f.x0,f.x1-(x+dim.openW),f.z1-(z+dim.openH),f.z0-z,f.y1]);
+          out.push({row,col,x,z,f});
         }
-        return {out,thickness:d.frontThickness,clearance:d.clearance};
+        return {out,dim,gap,clearance:d.clearance,edge:d.frontGap};
       });
-      for(const f of r.out){
-        f.slice(0,3).forEach(v=>t.near(v,r.thickness,0.001,'front overlap'));
-        t.near(f[3],r.clearance,0.001,'bottom remains within the opening');
-        t.ok(f[4]<0,'the overlapping face remains in front of the housing when closed');
+      for(const {row,col,x,z,f} of r.out){
+        t.ok(f.x0<x && f.x1>x+r.dim.openW && f.z1>z+r.dim.openH,'front overlaps the opening on three sides');
+        t.near(f.z0-z,r.clearance,0.001,'bottom remains within the opening');
+        t.ok(f.y1<0,'the overlapping face remains in front of the housing when closed');
+        if(construction==='modular') {
+          t.near(f.x0,col*(r.dim.moduleW+r.gap)+r.edge,0.001,'module left edge gap');
+          t.near(f.x1,(col+1)*r.dim.moduleW+col*r.gap-r.edge,0.001,'module right edge gap');
+          t.near(f.z1,(row+1)*r.dim.moduleH+row*r.gap-r.edge,0.001,'module top edge gap');
+        } else {
+          if(col===0) t.near(f.x0,r.edge,0.001,'housing left edge gap');
+          if(col===1) t.near(f.x1,r.dim.housingW-r.edge,0.001,'housing right edge gap');
+          if(row===1) t.near(f.z1,r.dim.housingH-r.edge,0.001,'housing top edge gap');
+          if(col===0) t.near(r.out.find(q=>q.row===row&&q.col===1).f.x0-f.x1,2*r.edge,0.001,'gap between fronts');
+          if(row===0) t.near(r.out.find(q=>q.row===1&&q.col===col).f.z0-f.z1,2*r.edge,0.001,'gap between rows');
+        }
       }
     }
   },
@@ -183,6 +315,16 @@ export const tests = {
     t.ok(await t.eval(()=>drawerMeshIsClosed(MODEL.meshes.find(m=>m.key==='drawer-1'))&&MODEL.warnings.some(w=>w.includes('side perforations were omitted'))),'side holes crossing slots are omitted with a warning and the tray remains closed');
     await t.prop('drawers.slotDepth',4); t.eq(await t.eval(()=>L.drawers.slotDepth),1.5,'slots cannot cut through the outer wall');
     await t.prop('drawers.slotSpacing',1); t.eq(await t.eval(()=>L.drawers.slotSpacing),30,'overlapping slots are rejected');
+  },
+  'aligned front keeps the front vertical corners square without a projecting bridge lip': async t => {
+    await t.open(); await t.act('newDrawers');
+    const r=await t.eval(()=>{
+      const tray=MODEL.meshes.find(m=>m.key==='drawer-1'), b=meshBounds([tray]), bridge=meshBounds([MODEL.meshes.find(m=>m.name==='Front attachment 1-1')]);
+      const hasCorner=Array.from({length:tray.pos.length/3},(_,i)=>i*3).some(i=>Math.abs(tray.pos[i]-b.x0)<0.001&&Math.abs(tray.pos[i+1]-b.y0)<0.001&&Math.abs(tray.pos[i+2]-(b.z1-L.drawers.outsideRadius))<0.001);
+      return {hasCorner,bridge,b,r:L.drawers.outsideRadius};
+    });
+    t.ok(r.hasCorner,'the front-adjacent vertical edge remains square below the rim');
+    t.ok(r.bridge.x0>=r.b.x0+r.r-0.001&&r.bridge.x1<=r.b.x1-r.r+0.001&&r.bridge.z1<=r.b.z1-r.r+0.001,'attachment stays inside the rounded tray profile');
   },
   'mixed edge styles and slot boundary settings produce closed trays or a clear validation error': async t => {
     await t.open();
