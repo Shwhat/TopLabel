@@ -2,6 +2,11 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.10.0 (2026-11-28): Perforated drawers and printable housings
+
+- Add independently selectable divider-style patterns to drawer floors and long side walls, with shared adjustable sizes and spacing. Existing drawers remain solid.
+- Default to one-piece housings and export each housing with its closed back on the build plate. Printability checks use that orientation.
+
 ## 0.9.0 (2026-11-28): Catalog-sized drawers
 
 - New drawers start with the supplied example's approximate interior and front dimensions, and an open curved pull inspired by its handle.

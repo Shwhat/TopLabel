@@ -6,11 +6,15 @@ Select **New drawer system** in File to create printable card trays and a matchi
 
 ### Interior and outside dimensions
 
-Enter the usable interior width, depth and height in millimetres. The default Card catalog example starts at 69 x 220 x 65.38 mm inside, based on the straight walls and floor of the supplied example. The example's projecting front is approximately 86 x 109 mm, and the default drawer measures 231 mm from front to back excluding the pull. The floor is solid here; the example's perforations and divider grooves are not reproduced. The catalog, sleeved-card and toploader choices are editable starting points, not fit guarantees for every brand. Custom dimensions work for other stored items.
+Enter the usable interior width, depth and height in millimetres. The default Card catalog example starts at 69 x 220 x 65.38 mm inside, based on the straight walls and floor of the supplied example. The example's projecting front is approximately 86 x 109 mm, and the default drawer measures 231 mm from front to back excluding the pull. Divider grooves are not reproduced. The catalog, sleeved-card and toploader choices are editable starting points, not fit guarantees for every brand. Custom dimensions work for other stored items.
 
 The system derives the tray outside dimensions from the interior and its walls and floor, then derives each housing opening and the housing exterior from per-side clearance. Extra front width and height add a separate front plate; setting both to zero removes it. Front plate thickness applies when the plate is present.
 
 Rows and columns can create individual stackable modules or one housing with repeated openings and shared walls. Wall and floor thickness and drawer clearance are adjustable. Clearance is per side, so the total added opening width or height is twice the displayed value.
+
+### Drawer perforations
+
+The floor and both long sides can independently use the divider's hexagon, circle, square, diamond, slot or solid patterns. Hole width, height, spacing, stagger and border are shared by both surfaces; choosing a pattern loads its default measurements. New drawers start with a hexagonal floor and solid sides. Older saved drawers remain solid unless changed. Only whole holes inside the solid border are cut; a warning appears if none fit. Perforations may weaken the drawer; test prints before use.
 
 ### Handles, labels and connectors
 
@@ -22,9 +26,9 @@ External module connector features can be turned off. This setting affects the c
 
 ### Preview and printing
 
-The 3D view shows the assembled housing and pulled-out trays. **Export drawer 3MF** writes named pieces to printer plates and preserves label filament slots. Enter printer build width, depth and height plus a plate margin. **Warn only** lists oversized parts and their measured dimensions.
+The 3D view shows the assembled housing and pulled-out trays. **Export drawer 3MF** writes named pieces to printer plates and preserves label filament slots. The default single housing is one mesh with its closed back on the build plate and openings facing up; modular housings export one such mesh per module. Enter printer build width, depth and height plus a plate margin. **Warn only** lists oversized parts and their measured dimensions in print orientation.
 
-**Automatically split oversized parts** divides oversized tray and housing solids with capped, flat butt faces and verifies the resulting pieces against all build-volume axes. Tray cuts run across width or depth only; a tray that exceeds build height is rejected rather than cutting through its usable cavity. Glue matching faces with suitable adhesive; no clearance is designed into a glued face, and physical strength has not been tested. Labels, handles, holders and connectors are not cut; if one of those parts does not fit, the export stops with an error. The part list names split pieces and the Properties panel shows the assembly note.
+**Automatically split oversized parts** divides supported oversized solid trays and housings with capped, flat butt faces and verifies the resulting pieces against all build-volume axes. It refuses to split perforated trays or cuts it cannot safely close. Tray cuts run across width or depth only; a tray that exceeds build height is rejected rather than cutting through its usable cavity. Glue matching faces with suitable adhesive; no clearance is designed into a glued face, and physical strength has not been tested. Labels, handles, holders and connectors are not cut; if one of those parts does not fit, the export stops with an error. The part list names split pieces and the Properties panel shows the assembly note.
 
 Labels, Dividers and Drawers have separate design tabs. **Save project** saves the three tabs together; individual Save still saves the active design. The tabs are also restored by autosave, and each keeps its own undo history. On the Labels tab, **Size to drawer holder** changes the label dimensions to the configured holder. Select **Project label** in the drawer to use the current label design.
 

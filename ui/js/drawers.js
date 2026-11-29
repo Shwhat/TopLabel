@@ -20,9 +20,10 @@ function drawerDefaults(source = null) {
     kind: 'drawers', schema: DRAWER_SCHEMA, name: 'Card drawer system',
     drawers: {
       preset: 'catalog', width: 69, depth: 220, height: 65.38,
-      columns: 2, rows: 1, housing: 'modular',
+      columns: 2, rows: 1, housing: 'single',
       wall: 3.5, floor: 2, clearance: 0.35, connectorClearance: 0.3,
       frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4,
+      perforation: { floor: 'hex', sides: 'solid', w: 8.28, h: 6.35, cx: 9.1, cy: 8.06, stagger: true, border: 2 },
       handle: 'loop', handleWidth: 63, handleHeight: 6, handleDepth: 15.9,
       handleX: 0, handleZ: -51.5,
       labelMode: 'holder', labelFit: 'fit', labelWidth: 42, labelHeight: 8,
@@ -41,6 +42,7 @@ function normalizeDrawerSystem(doc) {
   const out = Object.assign({}, d, doc, { kind: 'drawers', schema: DRAWER_SCHEMA });
   out.drawers = Object.assign({}, d.drawers, doc.drawers || {});
   out.drawers.printer = Object.assign({}, d.drawers.printer, doc.drawers && doc.drawers.printer || {});
+  out.drawers.perforation = Object.assign({}, d.drawers.perforation, doc.drawers && doc.drawers.perforation || { floor: 'solid', sides: 'solid' });
   if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontExtraWidth')) out.drawers.frontExtraWidth = 0;
   if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontExtraHeight')) out.drawers.frontExtraHeight = 0;
   const count = Math.max(1, Math.min(36, Math.floor(Number(out.drawers.columns) * Number(out.drawers.rows)) || 1));
@@ -60,6 +62,13 @@ function validateDrawerSystem(d) {
   }
   for(const k of ['handleX','handleZ'])if(!Number.isFinite(Number(d[k])))throw new Error(`${k} must be a finite number.`);
   for (const k of ['frontExtraWidth', 'frontExtraHeight']) if (!Number.isFinite(Number(d[k])) || Number(d[k]) < 0 || Number(d[k]) > 300) throw new Error(`${k} must be between 0 and 300 mm.`);
+  const pattern = d.perforation;
+  if (!pattern || !Object.prototype.hasOwnProperty.call(PATTERNS,pattern.floor) || !Object.prototype.hasOwnProperty.call(PATTERNS,pattern.sides)) throw new Error('Choose a supported drawer perforation pattern.');
+  for (const k of ['w', 'h', 'cx', 'cy', 'border']) if (!Number.isFinite(Number(pattern[k])) || Number(pattern[k]) < (k === 'border' ? 1 : 2)) throw new Error(`Perforation ${k} must be at least ${k === 'border' ? 1 : 2} mm.`);
+  if (pattern.floor !== 'solid' || pattern.sides !== 'solid') {
+    const cells = (Math.ceil(d.depth / pattern.cx) + 4) * (Math.ceil(Math.max(d.width, d.height) / pattern.cy) + 4);
+    if (cells > 2500) throw new Error('The drawer perforation pattern has too many holes. Increase spacing.');
+  }
   if (d.width < 5 || d.depth < 5 || d.height < 3) throw new Error('Interior width and depth must be at least 5 mm and interior height at least 3 mm.');
   if(d.width>500||d.depth>500||d.height>300)throw new Error('Interior dimensions are limited to 500 mm in width and depth and 300 mm in height.');
   if (d.wall > 10 || d.floor > 10 || d.clearance > 5) throw new Error('Wall, floor, or clearance is outside the supported range.');
@@ -105,6 +114,9 @@ function drawerProps() {
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div></div>
   <div class="pgrp"><h4>Construction</h4>${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Extra front width (mm)', 'frontExtraWidth')}${field('Extra front height (mm)', 'frontExtraHeight')}${field('Front plate thickness (mm)', 'frontThickness')}${field('Drawer clearance per side (mm)', 'clearance')}
     <div class="note">Clearance is applied on each side of the drawer, not as a total. Dimensions recalculate together.</div></div>
+  <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
+    ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
+    <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>
   <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Vertical offset (mm)', 'handleZ')}</div>
   <div class="pgrp"><h4>Front labels</h4>${select('Attachment', 'labelMode', DRAWER_LABEL_MODES)}${select('Label sizing', 'labelFit', DRAWER_FIT_MODES)}
     ${field('Holder width (mm)', 'labelWidth')}${field('Holder height (mm)', 'labelHeight')}${labelSelects}
@@ -165,17 +177,43 @@ function drawerWelder(key, name, slot) {
 function drawerBox(key, name, slot, x0, y0, z0, x1, y1, z1) {
   const W = drawerWelder(key, name, slot); W.addBox(x0, y0, z0, x1, y1, z1); return W.mesh();
 }
-function drawerTray(key, name, slot, w, dep, h, wall, floor) {
+function drawerPatternHoles(pattern, kind, w, h, cx, cy) {
+  if (kind === 'solid') return [];
+  const {holes,area} = dividerHoles({ size:{w,h}, div:{band:pattern.border,tabInset:0,pattern:{...pattern,kind}} });
+  return gExPolys(holes).filter(poly => {
+    const eps=0.002;
+    return poly.outer.every(([x,y])=>x>area.x0+eps&&x<area.x1-eps&&y>area.y0+eps&&y<area.y1-eps);
+  }).map(poly => {
+    if (poly.holes.length) throw new Error('The perforation pattern creates isolated material. Increase the hole spacing.');
+    return poly.outer.map(([x,y])=>[x+cx,y+cy]);
+  });
+}
+function drawerFaceWithHoles(W, outer, holes, map, normal) {
+  const {pts,tris}=triangulate({outer,holes});
+  for (const tri of tris) W.face(tri.map(i=>map(...pts[i])),normal);
+}
+function drawerHoleWalls(W, holes, map, normal) {
+  for (const ring of holes) for (let i=0;i<ring.length;i++) {
+    const a=ring[i], b=ring[(i+1)%ring.length], dx=b[0]-a[0], dy=b[1]-a[1];
+    W.face([map(...a,0),map(...b,0),map(...b,1),map(...a,1)],normal(-dy,dx));
+  }
+}
+function drawerTray(key, name, slot, w, dep, h, wall, floor, pattern) {
   const W=drawerWelder(key,name,slot),p=(x,y,z)=>[x,y,z],xs=[0,wall,w-wall,w],ys=[0,wall,dep-wall,dep],z0=0,z1=h;
+  const floorHoles=drawerPatternHoles(pattern,pattern.floor,w-2*wall,dep-2*wall,w/2,dep/2);
+  const sideHoles=drawerPatternHoles(pattern,pattern.sides,dep-2*wall,h-floor,dep/2,(h+floor)/2);
+  const floorOuter=[[wall,wall],[w-wall,wall],[w-wall,dep-wall],[wall,dep-wall]];
   for(let i=0;i<3;i++)for(let j=0;j<3;j++){
     const x0=xs[i],x1=xs[i+1],y0=ys[j],y1=ys[j+1];
-    W.face([p(x0,y0,z0),p(x0,y1,z0),p(x1,y1,z0),p(x1,y0,z0)],[0,0,-1]);
+    if(i===1&&j===1) drawerFaceWithHoles(W,floorOuter,floorHoles,(x,y)=>p(x,y,z0),[0,0,-1]);
+    else W.face([p(x0,y0,z0),p(x0,y1,z0),p(x1,y1,z0),p(x1,y0,z0)],[0,0,-1]);
     if(i===0||i===2||j===0||j===2)W.face([p(x0,y0,z1),p(x1,y0,z1),p(x1,y1,z1),p(x0,y1,z1)],[0,0,1]);
   }
   for(let j=0;j<3;j++){
     const y0=ys[j],y1=ys[j+1];
-    W.face([p(xs[0],y0,z0),p(xs[0],y1,z0),p(xs[0],y1,z1),p(xs[0],y0,z1)],[-1,0,0]);
-    W.face([p(xs[3],y0,z0),p(xs[3],y1,z0),p(xs[3],y1,z1),p(xs[3],y0,z1)],[1,0,0]);
+    const outer=[[y0,z0],[y1,z0],[y1,z1],[y0,z1]];
+    drawerFaceWithHoles(W,outer,j===1?sideHoles:[],(y,z)=>p(xs[0],y,z),[-1,0,0]);
+    drawerFaceWithHoles(W,outer,j===1?sideHoles:[],(y,z)=>p(xs[3],y,z),[1,0,0]);
   }
   for(let i=0;i<3;i++){
     const x0=xs[i],x1=xs[i+1];
@@ -183,11 +221,43 @@ function drawerTray(key, name, slot, w, dep, h, wall, floor) {
     W.face([p(x0,ys[3],z0),p(x1,ys[3],z0),p(x1,ys[3],z1),p(x0,ys[3],z1)],[0,1,0]);
   }
   const ix0=xs[1],ix1=xs[2],iy0=ys[1],iy1=ys[2],iz=floor;
-  W.face([p(ix0,iy0,z1),p(ix0,iy1,z1),p(ix0,iy1,iz),p(ix0,iy0,iz)],[1,0,0]);
-  W.face([p(ix1,iy0,z1),p(ix1,iy1,z1),p(ix1,iy1,iz),p(ix1,iy0,iz)],[-1,0,0]);
+  const sideOuter=[[iy0,iz],[iy1,iz],[iy1,z1],[iy0,z1]];
+  drawerFaceWithHoles(W,sideOuter,sideHoles,(y,z)=>p(ix0,y,z),[1,0,0]);
+  drawerFaceWithHoles(W,sideOuter,sideHoles,(y,z)=>p(ix1,y,z),[-1,0,0]);
   W.face([p(ix0,iy0,z1),p(ix1,iy0,z1),p(ix1,iy0,iz),p(ix0,iy0,iz)],[0,1,0]);
   W.face([p(ix0,iy1,z1),p(ix1,iy1,z1),p(ix1,iy1,iz),p(ix0,iy1,iz)],[0,-1,0]);
-  W.face([p(ix0,iy0,iz),p(ix1,iy0,iz),p(ix1,iy1,iz),p(ix0,iy1,iz)],[0,0,1]);
+  drawerFaceWithHoles(W,floorOuter,floorHoles,(x,y)=>p(x,y,iz),[0,0,1]);
+  drawerHoleWalls(W,floorHoles,(x,y,t)=>p(x,y,t*floor),(x,y)=>[x,y,0]);
+  for (const x of [0,w-wall]) drawerHoleWalls(W,sideHoles,(y,z,t)=>p(x+t*wall,y,z),(y,z)=>[0,y,z]);
+  return Object.assign(W.mesh(),{perforations:{floor:floorHoles.length,sides:sideHoles.length}});
+}
+function drawerHousing(key, name, x, z, width, depth, height, wall, columns, rows) {
+  const W=drawerWelder(key,name,1), p=(a,b,c)=>[x+a,b,z+c], holes=[], xs=[0],zs=[0];
+  const openingW=(width-(columns+1)*wall)/columns, openingH=(height-(rows+1)*wall)/rows, back=depth-wall;
+  for(let c=0;c<columns;c++) xs.push(wall+c*(openingW+wall),wall+c*(openingW+wall)+openingW);
+  for(let r=0;r<rows;r++) zs.push(wall+r*(openingH+wall),wall+r*(openingH+wall)+openingH);
+  xs.push(width);zs.push(height);
+  for(let c=0;c<columns;c++) for(let r=0;r<rows;r++){
+    const x0=wall+c*(openingW+wall), x1=x0+openingW, z0=wall+r*(openingH+wall), z1=z0+openingH;
+    holes.push([[x0,z0],[x1,z0],[x1,z1],[x0,z1]]);
+    W.face([p(x0,back,z0),p(x1,back,z0),p(x1,back,z1),p(x0,back,z1)],[0,-1,0]);
+  }
+  for(let i=0;i<xs.length-1;i++) for(let j=0;j<zs.length-1;j++){
+    const x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1];
+    if(i%2===0||j%2===0) W.face([p(x0,0,z0),p(x1,0,z0),p(x1,0,z1),p(x0,0,z1)],[0,-1,0]);
+    W.face([p(x0,depth,z0),p(x1,depth,z0),p(x1,depth,z1),p(x0,depth,z1)],[0,1,0]);
+  }
+  drawerHoleWalls(W,holes,(a,b,t)=>p(a,t*back,b),(a,b)=>[a,0,b]);
+  for(let j=0;j<zs.length-1;j++){
+    const z0=zs[j],z1=zs[j+1];
+    W.face([p(0,0,z0),p(0,depth,z0),p(0,depth,z1),p(0,0,z1)],[-1,0,0]);
+    W.face([p(width,0,z0),p(width,depth,z0),p(width,depth,z1),p(width,0,z1)],[1,0,0]);
+  }
+  for(let i=0;i<xs.length-1;i++){
+    const x0=xs[i],x1=xs[i+1];
+    W.face([p(x0,0,0),p(x1,0,0),p(x1,depth,0),p(x0,depth,0)],[0,0,-1]);
+    W.face([p(x0,0,height),p(x1,0,height),p(x1,depth,height),p(x0,depth,height)],[0,0,1]);
+  }
   return W.mesh();
 }
 function drawerCylinder(key, name, slot, cx, cy, cz, radius, length) {
@@ -240,24 +310,15 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
 async function buildDrawerSystem(doc, projectLabel = null) {
   const d = doc.drawers; validateDrawerSystem(d);
   const dims = drawerDimensions(d), model = { kind: 'drawers', parts: [], meshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.housingH],
-    assembly:d.housing==='single'?'Bond the separately printed housing panels at their matching edges. Slide the drawers into the openings after the housing adhesive has cured.':
-      d.connectors?'Bond the housing panels into modules, then bond each rear bridge clip across its matching module seam. Slide the drawers into the openings after assembly.':
-        'Bond the housing panels into modules and bond adjacent modules together. Slide the drawers into the openings after assembly.' } };
+    assembly:d.housing==='single'?'Print the housing with its closed back on the build plate, then slide the drawers into the openings.':
+      d.connectors?'Print each module with its closed back on the build plate, then bond each rear bridge clip across its matching module seam.':
+        'Print each module with its closed back on the build plate, then bond adjacent modules together.' } };
   const trayW = dims.trayW, trayD = dims.trayD, trayH = dims.trayH;
   const front = d.frontExtraWidth > 0 || d.frontExtraHeight > 0, frontThickness = front ? d.frontThickness : 0;
   const openW = dims.drawerW + d.clearance * 2, openD = dims.drawerD + d.clearance * 2, openH = dims.drawerH + d.clearance * 2;
   const wall = d.wall, grid = d.columns * d.rows;
   if (d.housing === 'single') {
-    const xMax=dims.housingW, yMax=dims.housingD, zMax=dims.housingH, cavityD=yMax-wall;
-    const key='housing';
-    const panels = [
-      ['Housing left wall',0,0,0,wall,yMax,zMax], ['Housing right wall',xMax-wall,0,0,xMax,yMax,zMax],
-      ['Housing bottom',wall,0,0,xMax-wall,cavityD,wall], ['Housing top',wall,0,zMax-wall,xMax-wall,cavityD,zMax],
-      ['Housing back',0,cavityD,0,xMax,yMax,zMax],
-    ];
-    for (let c=1;c<d.columns;c++) { const x=wall+c*openW+(c-1)*wall; panels.push(['Housing column divider',x,0,wall,x+wall,cavityD,zMax-wall]); }
-    for (let r=1;r<d.rows;r++) { const z=wall+r*openH+(r-1)*wall; panels.push(['Housing row divider',wall,0,z,xMax-wall,cavityD,z+wall]); }
-    for (const [nm,x0,y0,z0,x1,y1,z1] of panels) drawerAddPart(model,drawerBox(key,nm,1,x0,y0,z0,x1,y1,z1));
+    drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows),1,'housing');
   }
   for (let i=0;i<grid;i++) {
     const row=Math.floor(i/d.columns), col=i%d.columns;
@@ -266,7 +327,8 @@ async function buildDrawerSystem(doc, projectLabel = null) {
     const oz=d.housing==='single' ? wall+row*(openH+wall)+d.clearance : row*(dims.moduleH+moduleGap)+d.wall+d.clearance;
     const oy=d.clearance-d.pullOut+frontThickness;
     const suffix=`${row+1}-${col+1}`, key=`drawer-${i+1}`;
-    const tray=drawerTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor);
+    const tray=drawerTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
+    if(i===0) for(const surface of ['floor','sides']) if(d.perforation[surface]!=='solid'&&!tray.perforations[surface]) model.warnings.push(`No ${surface} perforations fit inside the selected border. Reduce the hole size or border.`);
     tray.assemblyKey=key;tray.assemblyName=`Drawer assembly ${suffix}`;
     for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy;tray.pos[k+2]+=oz;}
     drawerAddPart(model,tray);
@@ -292,10 +354,7 @@ async function buildDrawerSystem(doc, projectLabel = null) {
     }
     if(d.housing==='modular'){
       const mw=dims.moduleW,mh=dims.moduleH,md=dims.moduleD, x=col*(mw+moduleGap),z=row*(mh+moduleGap);
-      const panels=[['Module left wall',x,0,z,x+wall,md,z+mh],['Module right wall',x+mw-wall,0,z,x+mw,md,z+mh],
-        ['Module bottom',x+wall,0,z,x+mw-wall,md-wall,z+wall],['Module top',x+wall,0,z+mh-wall,x+mw-wall,md-wall,z+mh],
-        ['Module back',x,md-wall,z,x+mw,md,z+mh]];
-      for(const [nm,x0,y0,z0,x1,y1,z1] of panels) drawerAddPart(model,drawerBox(`module-${i+1}`,`${nm} ${suffix}`,1,x0,y0,z0,x1,y1,z1));
+      drawerAddPart(model,drawerHousing(`module-${i+1}`,`Module housing ${suffix}`,x,z,mw,md,mh,wall,1,1),1,'housing');
       if(d.connectors){
         const cc=d.connectorClearance, clipT=1.2, clipH=6;
         if(col>0) for(const zc of [z+mh*.3,z+mh*.7]) drawerAddPart(model,drawerBox(`connector-${i+1}`,`Module back-bridge connector ${suffix}`,1,x-wall-cc/2-1,md,zc-clipH/2,x+wall+cc/2+1,md+clipT,zc+clipH/2));
@@ -356,10 +415,17 @@ function addDrawerLabelHolder(model,index,suffix,x0,z0,w,h,frontY,depth) {
   }
   drawerAddPart(model,drawerBox(key,`Label holder lower stop ${suffix}`,1,x0,frontY-depth/2,z0,x0+w,frontY+.2,z0+lip));
 }
+function drawerPrintMesh(mesh) {
+  if (mesh.role !== 'housing') return mesh;
+  const pos=new Float32Array(mesh.pos);
+  for(let i=0;i<pos.length;i+=3){const y=pos[i+1];pos[i+1]=pos[i+2];pos[i+2]=-y;}
+  return Object.assign({},mesh,{pos});
+}
 function validateDrawerPrintability(model,d) {
   const p=d.printer, maxX=p.width-2*p.margin,maxY=p.depth-2*p.margin,maxZ=p.height;
   const limits=[maxX,maxY,maxZ];
-  const fits=ms=>{const b=meshBounds(ms);return b.x1-b.x0<=maxX+1e-5&&b.y1-b.y0<=maxY+1e-5&&b.z1-b.z0<=maxZ+1e-5;};
+  const printBounds=ms=>meshBounds(ms.map(drawerPrintMesh));
+  const fits=ms=>{const b=printBounds(ms);return b.x1-b.x0<=maxX+1e-5&&b.y1-b.y0<=maxY+1e-5&&b.z1-b.z0<=maxZ+1e-5;};
   const groups=()=>{
     const map=new Map();
     model.meshes.forEach((m,i)=>{const k=m.assemblyKey||`piece-${i}`;if(!map.has(k))map.set(k,{name:m.assemblyName||m.name,meshes:[]});map.get(k).meshes.push(m);});
@@ -369,13 +435,16 @@ function validateDrawerPrintability(model,d) {
   if(oversized.length&&p.mode==='split'){
     let splitPieces=0;
     for(const g of oversized){
-      const bounds=meshBounds(g.meshes),sizes=[bounds.x1-bounds.x0,bounds.y1-bounds.y0,bounds.z1-bounds.z0];
-      const axis=sizes.map((v,i)=>v/limits[i]).reduce((best,v,i)=>v>sizes[best]/limits[best]?i:best,0);
+      const bounds=printBounds(g.meshes),sizes=[bounds.x1-bounds.x0,bounds.y1-bounds.y0,bounds.z1-bounds.z0];
+      const printAxis=sizes.map((v,i)=>v/limits[i]).reduce((best,v,i)=>v>sizes[best]/limits[best]?i:best,0);
       const candidates=g.meshes.filter(m=>['tray','housing','part'].includes(m.role)).sort((a,b)=>{
-        const A=meshBounds([a]),B=meshBounds([b]);return (B[['x1','y1','z1'][axis]]-B[['x0','y0','z0'][axis]])-(A[['x1','y1','z1'][axis]]-A[['x0','y0','z0'][axis]]);
+        const A=printBounds([a]),B=printBounds([b]);return (B[['x1','y1','z1'][printAxis]]-B[['x0','y0','z0'][printAxis]])-(A[['x1','y1','z1'][printAxis]]-A[['x0','y0','z0'][printAxis]]);
       });
       if(!candidates.length)throw new Error(`${g.name} exceeds the selected build volume and cannot be split without cutting a functional feature. Use a larger build volume or warning-only mode.`);
-      const target=candidates[0], pieces=splitDrawerMesh(target,limits,oversized.length&&fits([target])?axis:null);
+      const target=candidates[0], housing=target.role==='housing';
+      const axis=housing?[0,2,1][printAxis]:printAxis, targetLimits=housing?[maxX,maxZ,maxY]:limits;
+      if (target.role==='tray' && (d.perforation.floor!=='solid'||d.perforation.sides!=='solid')) throw new Error(`${target.name} is perforated and cannot be safely split. Use a larger build volume or solid patterns.`);
+      const pieces=splitDrawerMesh(target,targetLimits,oversized.length&&fits([target])?axis:null);
       model.meshes=model.meshes.flatMap(m=>m===target?pieces:[m]);
       splitPieces+=pieces.length;
     }
@@ -383,7 +452,7 @@ function validateDrawerPrintability(model,d) {
     model.info.assembly+=' Bond each pair of matching flat split faces with suitable adhesive. Split faces have zero designed gap; test the joint with the chosen material.';
     model.warnings.push(`Automatic splitting created ${splitPieces} pieces. Glue matching flat faces; physical strength has not been tested.`);
   }
-  const stillOversized=groups().filter(g=>!fits(g.meshes)).map(g=>{const b=meshBounds(g.meshes);return`${g.name} (${[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0].map(r2).join(' x ')} mm)`;});
+  const stillOversized=groups().filter(g=>!fits(g.meshes)).map(g=>{const b=printBounds(g.meshes);return`${g.name} (${[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0].map(r2).join(' x ')} mm)`;});
   if(stillOversized.length&&p.mode==='split') throw new Error(`Split pieces still exceed the selected build volume: ${stillOversized.join('; ')}.`);
   if(stillOversized.length) model.warnings.push(`Oversized for the selected printer (including ${p.margin} mm plate margins): ${stillOversized.join('; ')}.`);
   model.info.oversized=stillOversized;
@@ -450,7 +519,7 @@ function splitDrawerMeshAt(mesh,axis,cut) {
     if(current!==start||loop.length<3)return null;
     loops.push(loop.map(k=>coords.get(k)));
   }
-  if(!loops.length)return null;
+  if(loops.length!==1)return null;
   // The cut plane closes each piece. Tray cross-sections are concave but have no enclosed holes.
   for(const loop of loops){
     const uv=loop.map(p=>new THREE.Vector2(p[(axis+1)%3],p[(axis+2)%3]));
@@ -483,7 +552,7 @@ async function exportDrawers() {
   if(BUILD_ERR){flash(BUILD_ERR);return null;}
   const groups=new Map();
   MODEL.meshes.forEach((m,i)=>{const key=m.assemblyKey||`piece-${i}`;if(!groups.has(key))groups.set(key,{name:m.assemblyName||m.name,meshes:[]});groups.get(key).meshes.push(m);});
-  const objects=[...groups.values()];
+  const objects=[...groups.values()].map(o=>Object.assign({},o,{meshes:o.meshes.map(drawerPrintMesh)}));
   const bed={w:L.drawers.printer.width,h:L.drawers.printer.depth};
   const placements=packPlates(objects.map(o=>{const b=meshBounds(o.meshes);return{w:b.x1-b.x0,h:b.y1-b.y0};}),bed,2,L.drawers.printer.margin);
   objects.forEach((o,i)=>Object.assign(o,placements[i]));
