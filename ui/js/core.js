@@ -1,6 +1,6 @@
 'use strict';
 // ---------- core: version, helpers, preferences, the open label, undo ----------
-const APP_VERSION = '0.17.0';
+const APP_VERSION = '0.18.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,7 +11,7 @@ const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ?
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r2 = v => Math.round(v * 100) / 100;
 
-const PREFS_DEFAULT = { theme: 'light', surface: 'light', view: '3d', guides: true, panels: { left: true, right: true, bottom: true }, dock: { left: 'left', right: 'right', bottom: 'bottom' }, dockTab: { left: 'left', right: 'right', bottom: 'bottom' }, sizes: { left: 330, right: 330, bottom: 150 }, floats: {}, workspaces: [], workspace: 'Design', side2d: 'front', palette: null, defaultArr: 'stack', exportFmt: 'bambu', bed: 'h2d', colors3mf: true, namePattern: '{code} - {name}', setSort: { col: 'date', dir: -1 }, setFilter: { types: 'main', q: '' }, setsView: 'sets', autosave: null };
+const PREFS_DEFAULT = { theme: 'light', surface: 'auto', surfaceLight: '#dfe3e8', surfaceDark: '#383b40', view: '3d', guides: true, panels: { left: true, right: true, bottom: true }, dock: { left: 'left', right: 'right', bottom: 'bottom' }, dockTab: { left: 'left', right: 'right', bottom: 'bottom' }, sizes: { left: 330, right: 330, bottom: 150 }, floats: {}, workspaces: [], workspace: 'Design', side2d: 'front', palette: null, defaultArr: 'stack', exportFmt: 'bambu', bed: 'h2d', colors3mf: true, namePattern: '{code} - {name}', setSort: { col: 'date', dir: -1 }, setFilter: { types: 'main', q: '' }, setsView: 'sets', autosave: null };
 let PREFS = clone(PREFS_DEFAULT);
 
 // the open label and where it is saved
@@ -57,7 +57,7 @@ function flash(msg) { const el = $('#st-msg'); if (!el) return; el.textContent =
 // render redraws the interface from state, then rebuilds the label geometry in the background
 function render() {
   if (!L) return;
-  renderDesignTabs(); renderProps(); renderSets(false); renderLabels(); updateTitle(); renderStatus();
+  renderProps(); renderSets(false); renderLabels(); updateTitle(); renderStatus();
   scheduleBuild();
 }
 function updateTitle() {

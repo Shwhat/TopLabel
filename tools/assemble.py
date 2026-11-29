@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Assemble ui/ into a single HTML page (same result as the server).
+"""Assemble ui/ into a single HTML page with the bundled card back embedded.
 
 Usage: python3 tools/assemble.py [output.html]
 Default output: build/toplabel.html
 """
-import os, sys
+import base64, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join(ROOT, 'ui')
@@ -16,6 +16,12 @@ def read(name):
 def assemble():
     names = [l.strip() for l in read('manifest.txt').splitlines() if l.strip() and not l.strip().startswith('#')]
     js = '\n'.join(read(n) for n in names) + '\n'
+    with open(os.path.join(ROOT, 'assets', 'Back-WUBRG.png'), 'rb') as f:
+        image = base64.b64encode(f.read()).decode('ascii')
+    marker = "const BUILTIN_CARD_BACK_URL = '/card-back.png';"
+    if marker not in js:
+        raise ValueError('The built-in card back URL marker is missing.')
+    js = js.replace(marker, "const BUILTIN_CARD_BACK_URL = 'data:image/png;base64," + image + "';", 1)
     js = js.replace('</script', '<\\/script').replace('<script', '<\\x73cript')
     return read('index.html').replace('/*CSS*/', read('style.css'), 1).replace('/*JS*/', js, 1)
 
