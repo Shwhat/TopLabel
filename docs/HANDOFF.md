@@ -106,6 +106,6 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.8.0 replaces the ribbon with project view tabs, contextual controls, floating panels and named per-user workspaces. Workspace snapshots do not contain project designs.
+0.9.0 starts new drawers at the supplied example's measured 69 x 220 x 65.38 mm tray interior and 86 x 109 mm front, with an independently generated curved pull. The reference's floor perforations and divider grooves are not reproduced. Saved drawers without front-extension fields keep their former flat fronts.
 
 The test runner requires Go on PATH to build the embedded server. Physical test prints and slicer validation are still required before describing any fit or clearance as proven.

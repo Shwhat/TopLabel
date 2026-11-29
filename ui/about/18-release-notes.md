@@ -2,6 +2,11 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.9.0 (2026-11-28): Catalog-sized drawers
+
+- New drawers start with the supplied example's approximate interior and front dimensions, and an open curved pull inspired by its handle.
+- Front extensions and thickness are adjustable. Existing saved drawer designs retain their original sizes and handle styles.
+
 ## 0.8.0 (2026-11-28): View tabs and workspaces
 
 - Removed the ribbon. Labels, Dividers and Drawers tabs switch the active project design, with commands in menus and contextual controls.

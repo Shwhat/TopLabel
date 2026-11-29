@@ -81,7 +81,7 @@ input,textarea{user-select:text}
 .v2guide.txt{stroke:#e8a33a}
 .v2dim line{stroke:#2b3442;stroke-width:.2}
 .v2dim text{fill:#2b3442;text-anchor:middle;font-family:Arial,sans-serif}
-#parttoggles{position:absolute;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:4px 10px;background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:11.5px}
+#parttoggles{position:absolute;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:4px 10px;max-width:calc(100% - 16px);max-height:48px;overflow:auto;background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:11.5px}
 #parttoggles label{display:flex;gap:4px;align-items:center;cursor:pointer}
 #parttoggles i{display:inline-block;width:10px;height:10px;border:1px solid rgba(0,0,0,.4);border-radius:2px}
 
