@@ -155,6 +155,22 @@ function fit3D() {
   const center = bounds ? new THREE.Vector3((bounds.x0+bounds.x1)/2,(bounds.y0+bounds.y1)/2,(bounds.z0+bounds.z1)/2) : new THREE.Vector3();
   V3.moved = false; V3.camera.position.copy(dir.multiplyScalar(d).add(center)); V3.controls.target.copy(center); V3.camera.lookAt(center); V3.controls.update(); paint3D();
 }
+function focusDrawerLabel(index) {
+  if (pendingBuild || building) { flash('Wait for the drawer preview to finish building.'); return; }
+  if (BUILD_ERR || !MODEL) { flash(BUILD_ERR || 'The drawer preview is unavailable.'); return; }
+  const prefix=`label-${index+1}-`, labels=MESHES.filter(m=>m.key.startsWith(prefix));
+  if (!labels.length) { flash('Choose a label for this drawer and enable its label attachment first.'); return; }
+  init3D();
+  if (!V3.renderer) { flash('The 3D preview needs WebGL.'); return; }
+  for (const m of MESHES) if (m.key.startsWith(prefix) || [`holder-${index+1}`,`front-${index+1}`,`drawer-${index+1}`].includes(m.key)) LAYERS_OFF.delete(m.key);
+  setView('3d'); size3D(); draw3D(); renderPartToggles();
+  const holder=MESHES.filter(m=>m.key===`holder-${index+1}`), b=meshBounds(holder.length?holder:labels), lb=meshBounds(labels);
+  const vf=V3.camera.fov*Math.PI/360, hf=Math.atan(Math.tan(vf)*V3.camera.aspect);
+  const distance=1.2*Math.max((b.x1-b.x0)/2/Math.tan(hf),(b.z1-b.z0)/2/Math.tan(vf))+Math.max(0,lb.y1-b.y0);
+  const center=new THREE.Vector3((b.x0+b.x1)/2,lb.y0,(b.z0+b.z1)/2);
+  V3.moved=true; V3.controls.target.copy(center); V3.camera.position.set(center.x,center.y-distance,center.z);
+  V3.camera.lookAt(center); V3.controls.update(); paint3D();
+}
 // a PNG of the 3D view, for previews in exports
 function snapshotPNG(size = 512) {
   if (!V3.renderer) return null;

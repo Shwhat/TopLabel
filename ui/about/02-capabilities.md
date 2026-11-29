@@ -50,9 +50,9 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 - New drawer system builds configurable card trays from independent interior width, depth and height measurements, with editable catalog, sleeved-card and toploader starting presets. The default catalog front and curved pull are sized from the supplied drawer example.
 - Set row and column counts and choose individual stackable modules or one housing with repeated openings. The panel reports drawer usable space and calculated outside dimensions.
-- Adjust wall and floor thickness, divider-style floor and side perforations, per-side drawer clearance, handle type and position, optional module connectors, and removable or integrated saved labels.
+- Adjust wall and floor thickness, divider-style floor and side perforations, per-side drawer clearance, handle type and position, curved-pull shape and grip width, holder lip width and thickness, and optional module connectors.
 - Drawer fronts and top-loading label holders print with their trays; removable label inserts remain separate.
-- Project or saved labels can be kept at their original size or scaled uniformly to the configured holder. Unsupported label fits and handle collisions are rejected with an actionable message.
+- Choose a project or saved label for each drawer and view it straight on in its slot. Labels can be kept at their original size or scaled uniformly to the configured holder. Unsupported label fits and handle collisions are rejected with an actionable message.
 - Preview the assembly and export a one-piece housing, closed back down, with named drawers as a Bambu Studio or OrcaSlicer 3MF project with filament slots retained.
 - Set printer width, depth, height and plate margin. Warning mode identifies oversized parts on all three axes. Automatic split mode divides oversized tray and housing solids into closed pieces, verifies each piece fits, and gives flat-face adhesive assembly guidance. It refuses cuts through a tray's usable cavity and refuses to split labels, handles, holders and connectors.
 
