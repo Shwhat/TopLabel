@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.6.0, 2026-11-28. This document is kept identical in the claude.ai project (MTG Top oad Labels) and in `docs/HANDOFF.md`, and is updated with every build.
+Version 0.7.0, 2026-11-28. This document is kept identical in the claude.ai project (MTG Top oad Labels) and in `docs/HANDOFF.md`, and is updated with every build.
 
 ## Project
 
@@ -41,6 +41,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `ui/js/layout.js` | Text lines (short names), wrapping, content area (`contentArea`: label or divider top band), row heights and item widths, symbol item sources, symbol grids, `itemXform` (move, scale, turn), top edge steps (`edgeSteps`), divider outline and pattern holes, auto-fit, depth, front and back pockets: `buildLabel()` |
 | `ui/js/mesh.js` | Closed meshes: base solid with holes, pockets on both faces and a stepped top edge from shared rings, slab solids, vertex welding |
 | `ui/js/drawers.js` | Versioned drawer-system documents, dimension validation, tray and housing geometry, labels and handles, build-volume checks, drawer 3MF export |
+| `ui/js/projects.js` | Independent design tabs, project save and restore, and sizing label and divider designs to the drawer |
 | `ui/js/views.js` | Build scheduling, 2D layout (SVG) with picking, dragging, scale and turn handles, arrow keys and the divider back, 3D preview (three.js), part toggles, view switching |
 | `ui/js/export.js` | Zip writer, binary STL, Bambu project with many objects and plates (`bambuProject`), standard 3MF, OBJ, AMF, SVG, DXF, PNG, `exportFile()`, `exportLabel()`, batch export with plate packing (`packPlates`, `batchTemplate` for the Build choice, `batchItem` for sets, lands and watermarks, `batchExport`) |
 | `ui/js/ribbon.js` | Icons, ribbon tabs and groups |
@@ -73,6 +74,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - Dividers: `L.kind = 'divider'` with `L.div` (shape id, band, tabH, tabInset, pattern, back). Rows are placed inside the top band (Divider band layout by default). Saved divider shapes are in `presets.json` under `dividers`.
 - Export many: `PREFS.batchBuild` is 'open', 'l:<saved label id>' or 'd:<divider shape id>' (falls back to 'open' when gone); checklist values are 'set:<code>', 'land:<id>', 'wm:<name>'. A divider shape on an open label makes a new divider (Divider band layout) carrying the label's depth, base, symbol and text settings. `PREFS.batchTab` remembers the tab.
 - The open label autosaves into `prefs.json` (`autosave`) 1.5 s after each change.
+- A versioned project stores label, divider and drawer tab documents together in the existing saved-design store. Individual saves remain separate. Autosave restores all tabs.
 - Library refresh downloads into `library/new-<time>`, swaps it with `library/current` only when every step worked, and removes leftovers on start.
 
 ## Tests
@@ -84,6 +86,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 ## Open bugs
 
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
+
+## Resolved reports in 0.7.0
+
+- Labels, dividers and drawers now have independent project tabs and can be saved together.
+- The holder keeps its configured dimensions while a selected label is scaled to fit; dividers can be sized to the drawer interior.
+- Tray mesh measurements confirm the sleeved and toploader presets use the requested interior dimensions. Custom no longer replaces the current measurements.
 
 ## Open ideas
 
@@ -100,6 +108,6 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.6.0 adds configurable card drawer systems. Interior measurements drive tray and housing dimensions; users can select modular or single housings, construction dimensions, handles, saved-label fronts, connectors, and printer volume. Warning mode reports oversized exported objects. Automatic splitting caps oversized tray and housing bodies and verifies each output object; matching flat split faces require adhesive. Labels, handles, holders and connectors are not cut. Drawer 3MFs preserve label filament slots and place named parts on printer plates. Normal label and divider documents still use their existing schema.
+0.7.0 adds Labels, Dividers and Drawers project tabs and project saving. The project label can follow edits in the Labels tab and fit the configured holder; dividers can be sized to the tray's interior with clearance. Geometry checks verify that the sleeved and toploader presets produce the requested tray cavity dimensions.
 
 The test runner requires Go on PATH to build the embedded server. Physical test prints and slicer validation are still required before describing any fit or clearance as proven.

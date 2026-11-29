@@ -97,6 +97,7 @@ async function start() {
     if (first) applySet(L, first);
     dirty = false;
   }
+  try { initProject(as && as.project); } catch (e) { console.error(e); initProject(); restoreError = 'Could not restore the project: ' + e.message; }
   render(); applyView(); renderSets(true);
   if (restoreError) flash(restoreError);
   if (/^#about(\/|$)/.test(location.hash)) openAbout(location.hash.slice(7));
@@ -112,5 +113,5 @@ async function pollFirstLibrary() {
     await new Promise(r => setTimeout(r, 1500));
   }
 }
-window.addEventListener('beforeunload', e => { if (dirty && labelId) { PREFS.autosave = { label: L, id: labelId, dirty }; } });
+window.addEventListener('beforeunload', e => { if (dirty && labelId) { PREFS.autosave = { label: L, id: labelId, dirty, project: projectAutosave() }; } });
 start();

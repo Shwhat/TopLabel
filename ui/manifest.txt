@@ -25,4 +25,5 @@ js/rows.js
 js/labels.js
 js/theme.js
 js/demo.js
+js/projects.js
 js/app.js

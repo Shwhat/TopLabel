@@ -12,7 +12,7 @@ Rows and columns can create individual stackable modules or one housing with rep
 
 ### Handles, labels and connectors
 
-Each tray can use a bar, knob, recessed grip frame or no handle. Handle size and horizontal and vertical placement are editable. A saved label can be selected for each drawer and attached as a removable insert or integrated label. **Scale to fit** shrinks an oversized label uniformly; **Keep original size** rejects it if it cannot fit. A label that overlaps the handle is rejected. Blank removable holders have a top insertion path and lower retaining stop.
+Each tray can use a bar, knob, recessed grip frame or no handle. Handle size and horizontal and vertical placement are editable. Choose the project label from the Labels tab or a saved label for each drawer. The holder width and height set the insert space. **Scale to fit** scales the label uniformly into that space; **Keep original size** rejects it if it cannot fit. A label or holder that overlaps the handle is rejected. Blank removable holders have a top insertion path and lower retaining stop.
 
 External module connector features can be turned off. This setting affects the connector features in the generated modules. Connectors and clearances should be physically tested before relying on the fit.
 
@@ -22,7 +22,7 @@ The 3D view shows the assembled housing and pulled-out trays. **Export drawer 3M
 
 **Automatically split oversized parts** divides oversized tray and housing solids with capped, flat butt faces and verifies the resulting pieces against all build-volume axes. Tray cuts run across width or depth only; a tray that exceeds build height is rejected rather than cutting through its usable cavity. Glue matching faces with suitable adhesive; no clearance is designed into a glued face, and physical strength has not been tested. Labels, handles, holders and connectors are not cut; if one of those parts does not fit, the export stops with an error. The part list names split pieces and the Properties panel shows the assembly note.
 
-Drawer systems are versioned saved documents and use the same save, autosave, undo and redo controls as labels and dividers. Opening a drawer system does not change the normal label and divider workflows.
+Labels, Dividers and Drawers have separate design tabs. **Save project** saves the three tabs together; individual Save still saves the active design. The tabs are also restored by autosave, and each keeps its own undo history. On the Labels tab, **Size to drawer holder** changes the label dimensions to the configured holder. Select **Project label** in the drawer to use the current label design.
 
 ## Divider plates
 
@@ -53,6 +53,8 @@ The default shape, **Card catalog divider**, is a 71.92 x 72 x 2.16 mm plate. It
 | Tab inset (mm) | 2.5 | How much narrower the tab is on each side; 0 for no tab |
 
 Changing any value makes the shape Custom. **Save shape** (Properties panel, Label, Save divider shape, or the Label tab) keeps the outline and the pattern under a name, shared with everyone on the server. Choosing a shape fills in all its values. Label, Manage presets lists and deletes saved divider shapes. Scale in the Size dialog changes the width, height, corners, top band, tab, margins and text size together; the thickness and the pattern stay.
+
+**Size to drawer interior** sets the divider width and height to the drawer interior minus the configured clearance on each side. The thickness must fit within the drawer depth. Fit is a starting point and needs physical testing.
 
 ## Pattern
 

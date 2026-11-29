@@ -6,7 +6,7 @@ TopLabel has a menu bar and ribbon at the top, the Sets panel on the left, the w
 
 | Menu | Items |
 |---|---|
-| File | New label, New divider, Open saved label, Save, Save as, Rename label, Delete saved label, Export, Export Bambu Studio 3MF, Export STL, Export many, Change password, Sign out |
+| File | New label, New divider, New drawer system, Open saved design or project, Save, Save as, Save project, Rename label, Delete saved label, Export, Export Bambu Studio 3MF, Export STL, Export drawer 3MF, Export many, Change password, Sign out |
 | Edit | Undo, Redo, Add a set symbol row, Add a text row, Add a set code row, Add a mana symbols row, Add a symbol grid row, Reset label to defaults |
 | Label | Size, Layout, Save layout, Make layout the default, Manage layouts, Depth, Save depth profile, Save size preset, Save divider shape, Manage presets, Filament colors, Two-tone symbol on or off |
 | Library | Refresh library, Library information, Fonts, Upload SVG symbol, Upload font, Uploads, Show sets, Show lands and watermarks |
@@ -20,7 +20,7 @@ The name of the open label is shown to the right of the menus, with "(not saved)
 
 | Tab | Groups and buttons |
 |---|---|
-| Home | Label: New label, New divider, Save, Save as, Open. Edit: Undo, Redo. Export: Bambu 3MF, STL, Export, Export many. View: 2D layout, 3D preview, Both |
+| Home | Label: New label, New divider, New drawer system, Save, Save as, Save project, Open. Edit: Undo, Redo. Export: Bambu 3MF, STL, Export, Export many, Export drawer 3MF. View: 2D layout, 3D preview, Both |
 | Label | Size: Size. Layout: Layout, Save layout, Make default. Depth: Depth, Save depth. Divider: Save divider shape. Colors: Filament colors, Two-tone symbol |
 | Insert | Rows: Symbol row, Text row, Set code row, Mana row, Symbol grid. Symbols: Sets, Lands and watermarks |
 | Library | Library: Refresh library, Library info, Fonts. Uploads: Upload SVG, Upload font, Uploads |
@@ -35,7 +35,7 @@ The Sets panel has two views, chosen at its top: **Sets** and **Lands and waterm
 
 ## Work area
 
-The header shows the label name, its set code and date, the layout, the text size used, the symbol size and the number of mana symbols. On the right, the view switch chooses **2D layout**, **3D preview** or **Both**, **Front** and **Back** (dividers only) choose which face the 2D layout shows, and **Fit** brings the whole label back into view.
+The Labels, Dividers and Drawers tabs above the work area switch between the project's designs. The header shows the active design and, for a label or divider, its set and layout. On the right, the view switch chooses **2D layout**, **3D preview** or **Both**, **Front** and **Back** (dividers only) choose which face the 2D layout shows, and **Fit** brings the whole design back into view.
 
 | View | Shows |
 |---|---|

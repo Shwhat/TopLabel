@@ -23,7 +23,7 @@ const host = {
     return api('GET', '/api/data/' + name);
   },
   async write(name, value) {
-    if (!this.has) { try { localStorage.setItem('toplabel:' + name, JSON.stringify(value)); } catch (e) { flash('Could not save in this browser'); } return; }
+    if (!this.has) { try { localStorage.setItem('toplabel:' + name, JSON.stringify(value)); } catch (e) { flash('Could not save in this browser'); throw e; } return; }
     await api('PUT', '/api/data/' + name, value);
   },
   async library() {
@@ -65,7 +65,7 @@ async function loadSaved() {
 let prefsTimer = 0;
 function savePrefs() { clearTimeout(prefsTimer); prefsTimer = setTimeout(() => host.write('prefs.json', PREFS).catch(e => flash(e.message)), 400); }
 let autosaveTimer = 0;
-function scheduleAutosave() { clearTimeout(autosaveTimer); autosaveTimer = setTimeout(() => { PREFS.autosave = { label: L, id: labelId, dirty }; savePrefs(); }, 1500); }
+function scheduleAutosave() { clearTimeout(autosaveTimer); autosaveTimer = setTimeout(() => { PREFS.autosave = { label: L, id: labelId, dirty, project: projectAutosave() }; savePrefs(); }, 1500); }
 
 // ---------- symbol and font files, fetched once and kept ----------
 const FILE_CACHE = new Map();

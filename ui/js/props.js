@@ -36,7 +36,7 @@ function renderProps() {
   el.innerHTML = `<div class="ident">${esc(labelTitle(L))}</div><div class="sub">${esc(subtitle)}</div><div id="propwarn"></div>
   ${isDiv ? dividerProps() : `<div class="pgrp"><h4>Label</h4>${pIn('Name', 'name', 'str', `placeholder="${esc(st ? fixDashes(st.name) : 'Label name')}"`)}
     ${pSel('Size', 'size.preset', sizeOpts())}${pIn('Width (mm)', 'size.w')}${pIn('Height (mm)', 'size.h')}${pIn('Base (mm)', 'size.t')}${pIn('Corners (mm)', 'size.r')}${pSel('Top edge', 'size.edge', EDGE_OPTS)}${(L.size.edge || 'none') !== 'none' ? pIn('Edge size (mm)', 'size.edgeR') : ''}
-    <div class="btnrow"><button class="btn small" data-act="sizeDlg">Scale...</button><button class="btn small" data-act="saveSize">Save size...</button></div></div>`}
+    <div class="btnrow"><button class="btn small" data-act="sizeDlg">Scale...</button><button class="btn small" data-act="fitDrawer">Size to drawer holder</button><button class="btn small" data-act="saveSize">Save size...</button></div></div>`}
   <div class="pgrp"><h4>Layout <button class="lnk" data-act="saveArrangement">Save...</button></h4>${pSel('Preset', 'arr.id', arrList)}
     ${pIn('Margin (mm)', 'arr.margin')}${pIn('Gap (mm)', 'arr.gap')}${pIn('Symbol size (%)', 'arr.symPct')}
     ${rowsHTML()}
@@ -70,6 +70,7 @@ function dividerProps() {
   const st = L.set, pt = L.div.pattern || {}, solid = !pt.kind || pt.kind === 'solid', info = (MODEL && MODEL.info && MODEL.info.pattern) || null;
   return `<div class="pgrp"><h4>Divider <button class="lnk" data-act="saveDivider">Save shape...</button></h4>${pIn('Name', 'name', 'str', `placeholder="${esc(st ? fixDashes(st.name) : 'Divider name')}"`)}
     ${pSel('Shape', 'div.shape', dividerShapeOpts())}${pIn('Width (mm)', 'size.w')}${pIn('Height (mm)', 'size.h')}${pIn('Thickness (mm)', 'size.t')}${pIn('Corners (mm)', 'size.r')}${pSel('Top edge', 'size.edge', EDGE_OPTS)}${(L.size.edge || 'none') !== 'none' ? pIn('Edge size (mm)', 'size.edgeR') : ''}
+    <div class="btnrow"><button class="btn small" data-act="fitDrawer">Size to drawer interior</button></div>
     ${pIn('Top band (mm)', 'div.band')}${pIn('Tab height (mm)', 'div.tabH')}${pIn('Tab inset (mm)', 'div.tabInset')}</div>
   <div class="pgrp"><h4>Pattern</h4>${pSel('Pattern', 'div.pattern.kind', PATTERN_OPTS)}
     ${solid ? '' : `${pIn('Hole width (mm)', 'div.pattern.w')}${pIn('Hole height (mm)', 'div.pattern.h')}${pIn('Columns every (mm)', 'div.pattern.cx')}${pIn('Rows every (mm)', 'div.pattern.cy')}${pIn('Stagger rows', 'div.pattern.stagger', 'bool')}${pIn('Border (mm)', 'div.pattern.border')}
@@ -96,11 +97,12 @@ propsEl.addEventListener('change', e => {
     const candidate = clone(L.drawers);
     if (t.hasAttribute('data-drawer-preset')) {
       const preset = DRAWER_PRESETS.find(x => x[0] === t.value);
-      if (preset) { candidate.preset = preset[0]; [candidate.width,candidate.depth,candidate.height] = preset.slice(2); }
+      if (preset) { candidate.preset = preset[0]; if (preset[0] !== 'custom') [candidate.width,candidate.depth,candidate.height] = preset.slice(2); }
     } else if (t.hasAttribute('data-drawer-label')) {
       const saved = SAVED.labels.find(x => x.id === t.value);
       const index = Number(t.dataset.drawerLabel);
-      candidate.labels[index] = saved ? { label: clone(saved.label), labelId: saved.id, labelName: saved.name } : null;
+      candidate.labels[index] = t.value === '__project' ? { labelId: '__project', labelName: 'Project label' } :
+        saved && saved.label && (!saved.label.kind || saved.label.kind === 'label') ? { label: clone(saved.label), labelId: saved.id, labelName: saved.name } : null;
       if (t.value === '__current' && L.drawers.labels[index]) candidate.labels[index] = clone(L.drawers.labels[index]);
     } else if (p) {
       const type = t.dataset.t;

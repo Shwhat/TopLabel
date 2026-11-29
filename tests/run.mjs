@@ -55,7 +55,7 @@ http.createServer((req, res) => {
 }).listen(upPort, '127.0.0.1');
 
 // ---------- the TopLabel server ----------
-const bin = path.join(ROOT, 'build', 'toplabel-test');
+const bin = path.join(ROOT, 'build', process.platform === 'win32' ? 'toplabel-test.exe' : 'toplabel-test');
 execFileSync('go', ['build', '-o', bin, '.'], { cwd: ROOT, env: { ...process.env, CGO_ENABLED: '0' }, stdio: 'inherit' });
 const port = await freePort();
 const data = path.join(tmp, 'data');

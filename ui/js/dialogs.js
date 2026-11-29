@@ -38,7 +38,10 @@ document.addEventListener('mouseup', () => { if ($('#dlg') && $('#dlg').open && 
 const slotOpts = () => palette().map((s, i) => [String(i + 1), `${i + 1} ${s.name}`]);
 const posNum = (v, min = 0) => { const n = parseFloat(v); return Number.isFinite(n) && n >= min ? n : null; };
 
-function confirmDiscard() { return !dirty || confirm('This label has changes that are not saved. Continue without saving?'); }
+function confirmDiscard() {
+  const unsaved = PROJECT && PROJECT.id ? PROJECT.dirty : dirty || (PROJECT && PROJECT.dirty);
+  return !unsaved || confirm('This design or project has changes that are not saved. Continue without saving?');
+}
 
 function shortcuts() {
   const k = [['Ctrl+N', 'New label'], ['Ctrl+Shift+N', 'New divider'], ['Ctrl+O', 'Open a saved label'], ['Ctrl+S', 'Save the label'], ['Ctrl+Shift+S', 'Save the label under a new name'], ['Ctrl+E', 'Export...'], ['Ctrl+Shift+E', 'Export many...'], ['Ctrl+Z / Ctrl+Y', 'Undo, redo'], ['Ctrl+L', 'Add a text row'], ['2, 3, B', '2D layout, 3D preview, both views'], ['F', 'Fit the label in the view'], ['G', 'Layout guides on or off'], ['/', 'Search the set list'], ['Up, Down', 'In the set list: move through the sets'], ['Enter', 'In the set list: use the highlighted set; in a dialog: confirm'], ['Esc', 'Close a menu, a dialog or the About screen'], ['F1', 'This list'], ['Click, drag (2D)', 'Pick and move an item; its square handle scales it, its round handle turns it'], ['Arrows, Shift+arrows (2D)', 'Move the picked item by 0.1 mm or 1 mm'], ['Delete (2D)', 'Remove the picked item'], ['Drag (3D)', 'Turn the view'], ['Right drag or Shift drag (3D)', 'Move the view'], ['Wheel (3D)', 'Zoom']];
@@ -243,17 +246,25 @@ async function writeLabels() { try { await host.write('labels.json', SAVED.label
 function saveLabel(as) {
   const cur = SAVED.labels.find(x => x.id === labelId);
   if (cur && !as) {
-    cur.label = clone(L); cur.updated = new Date().toISOString();
+    cur.label = standaloneDesign(); cur.updated = new Date().toISOString();
     writeLabels().then(() => { dirty = false; updateTitle(); renderLabels(); flash('Saved'); scheduleAutosave(); }); return;
   }
   dialog(as ? 'Save label as' : 'Save label', [['name', 'Name', cur ? cur.name + ' copy' : labelTitle(L), 'text']], v => {
     if (!v.name) { alert('Enter a name.'); return false; }
-    const it = { id: 'l_' + uid(), name: v.name, updated: new Date().toISOString(), label: clone(L) };
+    const it = { id: 'l_' + uid(), name: v.name, updated: new Date().toISOString(), label: standaloneDesign() };
     SAVED.labels.push(it); labelId = it.id;
     writeLabels().then(() => { dirty = false; updateTitle(); renderLabels(); flash('Saved as ' + v.name); scheduleAutosave(); });
   }, 'Save', '<div class="note">Labels are saved on the server under your account.</div>');
 }
-function openLabel(lab, id) { L = normalizeLabel(clone(lab)); labelId = id; dirty = false; undoStack = []; redoStack = []; V3.fitted = ''; render(); scheduleAutosave(); }
+function openLabel(lab, id) {
+  if (lab.kind === 'project') {
+    try { openProject(lab, id); return true; } catch (e) { console.error(e); flash('Could not open project: ' + e.message); return false; }
+  }
+  if (PROJECT) rememberDesign();
+  L = normalizeLabel(clone(lab)); labelId = id; dirty = false; undoStack = []; redoStack = [];
+  if (PROJECT) { PROJECT.active = L.kind; rememberDesign(); projectChanged(); }
+  V3.fitted = ''; render(); scheduleAutosave(); return true;
+}
 function normalizeLabel(l) {
   if (l.kind === 'drawers') return normalizeDrawerSystem(l);
   const d = l.kind === 'divider' ? newDivider() : newLabel();
@@ -274,9 +285,9 @@ function normalizeLabel(l) {
 }
 function openDlg() {
   if (!SAVED.labels.length) { flash('No saved labels yet'); return; }
-  dialog('Open saved label', [['id', 'Label', SAVED.labels[SAVED.labels.length - 1].id, 'select', SAVED.labels.slice().sort((a, b) => natCmp(a.name, b.name)).map(x => [x.id, x.name])]], v => {
+  dialog('Open saved design or project', [['id', 'Design or project', SAVED.labels[SAVED.labels.length - 1].id, 'select', SAVED.labels.slice().sort((a, b) => natCmp(a.name, b.name)).map(x => [x.id, x.name])]], v => {
     const it = SAVED.labels.find(x => x.id === v.id); if (!it || !confirmDiscard()) return;
-    openLabel(it.label, it.id); flash('Opened ' + it.name);
+    if (openLabel(it.label, it.id)) flash('Opened ' + it.name);
   }, 'Open');
 }
 function renameLabel() {
@@ -287,6 +298,7 @@ function deleteLabelDlg(id = labelId) {
   const it = SAVED.labels.find(x => x.id === id); if (!it) { flash('This label is not saved'); return; }
   if (!confirm(`Delete the saved label "${it.name}"? This cannot be undone.`)) return;
   SAVED.labels = SAVED.labels.filter(x => x !== it); if (labelId === id) { labelId = ''; dirty = true; }
+  if (PROJECT && PROJECT.id === id) { PROJECT.id = ''; PROJECT.dirty = true; }
   writeLabels().then(() => { renderLabels(); updateTitle(); flash('Deleted ' + it.name); });
 }
 
@@ -332,7 +344,7 @@ function manageUploads() {
 // sets, basic lands and watermarks; picks on every tab export together
 function batchBuildOpts() {
   return [['open', L.kind === 'divider' ? 'The open divider' : 'The open label']]
-    .concat(SAVED.labels.slice().sort((a, b) => natCmp(a.name, b.name)).map(x => ['l:' + x.id, 'Saved label: ' + x.name]))
+    .concat(SAVED.labels.filter(x => x.label && (!x.label.kind || ['label', 'divider'].includes(x.label.kind))).sort((a, b) => natCmp(a.name, b.name)).map(x => ['l:' + x.id, 'Saved label: ' + x.name]))
     .concat(DIVIDER_SHAPES.concat((SAVED.presets && SAVED.presets.dividers) || []).map(d => ['d:' + d.id, 'Divider: ' + d.name]));
 }
 function batchDlg() {
