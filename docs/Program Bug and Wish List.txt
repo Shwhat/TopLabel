@@ -4,6 +4,13 @@ Open
 
 Done
 
+- DONE: Automatically space divider slots with equal gaps, including at the front and back of the drawer, when Evenly spaced is selected. Show the calculated spacing as read-only.
+- DONE: Add an adjustable divider height above the drawer edge, defaulting to 10 mm. Extend the divider upward while keeping its bottom fitted inside the drawer.
+- DONE: Add an above-card clearance separate from side clearance, measured from the card top to the housing interior above it, defaulting to 5 mm.
+- DONE: Add an Align to bottom option for the handle, enabled by default, keeping the handle's bottom flush with the drawer front's bottom.
+- DONE: Fix front lip thickness changes so the drawer front thickness and matching housing recess depth change together, while the front and label opening retain their width and height.
+- DONE: Use applicable settings from the supplied label, divider and drawer settings as new-project defaults, retaining automatic fitting and equal spacing without replacing shared preferences or selecting the saved set or uploaded image.
+- DONE: Change automatic drawer wall height to 65% of the oriented object height, producing 65 mm for the 100 mm vertical toploader, while retaining manual override.
 - DONE: Display the bottom-right drawer half pulled out, with the others closed, in the preview.
 - DONE: Place the preview divider in the existing slot nearest one-quarter depth.
 - DONE: Initially fit the full drawer system in view.

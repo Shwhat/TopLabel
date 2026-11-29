@@ -20,17 +20,17 @@ function drawerDefaults(source = null) {
     kind: 'drawers', schema: DRAWER_SCHEMA, name: 'Card drawer system',
     drawers: {
       preset: 'toploader', width: 76.7, depth: 220, height: 75,
-      objectWidth: 76, objectHeight: 100, objectClearance: 0.35, orientation: 'vertical', autoWallHeight: true, objectSizing: true,
+      objectWidth: 76, objectHeight: 100, objectClearance: 0.35, aboveCardClearance: 5, clearanceSizing: true, orientation: 'vertical', autoWallHeight: true, wallHeightRatio: 0.65, objectSizing: true,
       columns: 2, rows: 1, housing: 'single',
       wall: 3.5, drawerRearWall: 3.5, housingRearWall: 3.5, floor: 2, clearance: 0.35, connectorClearance: 0.3,
-      frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4, frontOverlap: true, alignFront: true, frontGap: 0.2, recessFront: true, frameWidth: 1.5,
+      frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4, frontSurroundThickness: 4, frontOverlap: true, alignFront: true, frontGap: 0.2, recessFront: true, frameWidth: 1.5,
       perforation: { floor: 'hex', sides: 'solid', w: 8.28, h: 6.35, cx: 9.1, cy: 8.06, stagger: true, border: 2 },
       outsideCorner: 'round', outsideRadius: 1, insideCorner: 'round', insideRadius: 1,
-      slotCount: 0, slotStart: 20, slotSpacing: 20, slotWidth: 2.6, slotDepth: 1.5, slotHeight: 16, slotMode: 'even', slotPositions: [],
+      slotCount: 0, slotStart: 20, slotSpacing: 20, slotWidth: 2.6, slotDepth: 1.5, slotHeight: 16, slotMode: 'even', slotPositions: [], dividerExposedHeight: 10, dividerEdgeFit: true,
       magnetCount: 0, magnetDiameter: 6, magnetThickness: 2, magnetTolerance: 0.1, magnetSkin: 0.6, showMagnets: true,
       cardWidth: 63, cardHeight: 88, cardThickness: 0.5, cardImage: '',
       handle: 'loop', handleWidth: 63, handleHeight: 6, handleDepth: 15.9,
-      handleX: 0, handleZ: -45, handleCurve: 0, handleGrip: 0,
+      handleX: 0, handleZ: -45, handleAlignBottom: true, handleCurve: 0, handleGrip: 0,
       labelMode: 'holder', labelFit: 'fit', labelWidth: 65, labelHeight: 85,
       autoFit: false, labelClearX: 0.1, labelClearY: 0.05, labelClearDepth: 0.01,
       holderLipWidth: 0, holderLipThickness: 0.8, holderBackThickness: 0.8, holderSlotGap: 2.4, holderThicknessLinked: true,
@@ -46,8 +46,11 @@ function drawerDefaults(source = null) {
   return doc;
 }
 function newDrawerSystem(source = null) { return drawerDefaults(source); }
+function drawerSlotGap(d) { return (d.depth-d.slotCount*d.slotWidth)/(d.slotCount+1); }
 function drawerSlotPositions(d) {
-  return d.slotMode === 'individual' ? d.slotPositions.slice(0,d.slotCount) : Array.from({length:d.slotCount},(_,i)=>d.slotStart+i*d.slotSpacing);
+  if(d.slotMode === 'individual') return d.slotPositions.slice(0,d.slotCount);
+  const gap=drawerSlotGap(d);
+  return Array.from({length:d.slotCount},(_,i)=>gap+d.slotWidth/2+i*(gap+d.slotWidth));
 }
 function normalizeDrawerSystem(doc) {
   const d = drawerDefaults();
@@ -56,6 +59,17 @@ function normalizeDrawerSystem(doc) {
   if(!Number.isInteger(version)||version<0||version>DRAWER_SCHEMA)throw new Error(`Drawer document schema ${doc.schema} is not supported.`);
   const out = Object.assign({}, d, doc, { kind: 'drawers', schema: DRAWER_SCHEMA });
   out.drawers = Object.assign({}, d.drawers, doc.drawers || {});
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'wallHeightRatio')) out.drawers.wallHeightRatio=0.75;
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'aboveCardClearance')) out.drawers.aboveCardClearance=0;
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'clearanceSizing')) out.drawers.clearanceSizing=false;
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'dividerExposedHeight')) out.drawers.dividerExposedHeight=0;
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'dividerEdgeFit')) out.drawers.dividerEdgeFit=false;
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'handleAlignBottom')) out.drawers.handleAlignBottom=false;
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontSurroundThickness')) out.drawers.frontSurroundThickness=out.drawers.frontThickness;
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'dividerExposedHeight') && out.drawers.slotMode==='even') {
+    out.drawers.slotPositions=Array.from({length:out.drawers.slotCount},(_,i)=>out.drawers.slotStart+i*out.drawers.slotSpacing);
+    out.drawers.slotMode='individual';
+  }
   if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'objectSizing')) out.drawers.objectSizing=false;
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'drawerRearWall')) out.drawers.drawerRearWall = out.drawers.wall;
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'housingRearWall')) out.drawers.housingRearWall = out.drawers.frontOverlap ? Math.max(out.drawers.wall,2*out.drawers.frontThickness+out.drawers.clearance) : out.drawers.wall;
@@ -95,6 +109,9 @@ function validateDrawerSystem(d) {
   }
   if (!Number.isFinite(Number(d.pullOut)) || d.pullOut<0) throw new Error('Drawer pull-out must be a non-negative number.');
   if (!Number.isFinite(Number(d.objectWidth)) || d.objectWidth<=0 || !Number.isFinite(Number(d.objectHeight)) || d.objectHeight<=0 || !Number.isFinite(Number(d.objectClearance)) || d.objectClearance<0 || !['vertical','horizontal'].includes(d.orientation) || typeof d.autoWallHeight!=='boolean' || typeof d.objectSizing!=='boolean') throw new Error('Choose valid object dimensions, orientation and clearance.');
+  if (!Number.isFinite(Number(d.aboveCardClearance)) || d.aboveCardClearance<0 || typeof d.clearanceSizing!=='boolean' || !Number.isFinite(Number(d.wallHeightRatio)) || d.wallHeightRatio<=0 || d.wallHeightRatio>1) throw new Error('Choose a non-negative above-card clearance and a valid wall height ratio.');
+  if (!Number.isFinite(Number(d.dividerExposedHeight)) || d.dividerExposedHeight<0 || d.dividerExposedHeight>300 || typeof d.dividerEdgeFit!=='boolean' || typeof d.handleAlignBottom!=='boolean') throw new Error('Choose a valid divider exposed height and handle alignment.');
+  if (!Number.isFinite(Number(d.frontSurroundThickness)) || d.frontSurroundThickness<=0) throw new Error('Choose a valid front surround thickness.');
   if (!['housing','assembly'].includes(d.depthDriver) || !Number.isFinite(Number(d.housingDepth)) || !Number.isFinite(Number(d.assemblyDepth)) || d.housingDepth<=0 || d.assemblyDepth<=0) throw new Error('Choose a valid housing or overall assembly depth.');
   if(d.width>500||d.depth>500||d.height>300)throw new Error('Interior dimensions are limited to 500 mm in width and depth and 300 mm in height.');
   for(const k of ['handleX','handleZ'])if(!Number.isFinite(Number(d[k])))throw new Error(`${k} must be a finite number.`);
@@ -123,7 +140,7 @@ function validateDrawerSystem(d) {
   for (const k of ['frontExtraWidth', 'frontExtraHeight']) if (!Number.isFinite(Number(d[k])) || Number(d[k]) < 0 || Number(d[k]) > 300) throw new Error(`${k} must be between 0 and 300 mm.`);
   if (!Number.isFinite(Number(d.frontGap)) || d.frontGap<0 || d.frontGap>=d.frontThickness) throw new Error('Front edge gap must be non-negative and less than the front thickness.');
   if (typeof d.frontOverlap !== 'boolean' || typeof d.alignFront !== 'boolean' || typeof d.recessFront !== 'boolean') throw new Error('Choose a valid front overlap and alignment setting.');
-  if (!Number.isFinite(Number(d.frameWidth)) || d.frameWidth<0.4 || (d.frontOverlap && d.alignFront && d.recessFront && d.frameWidth+d.frontGap>=Math.max(d.wall,2*d.frontThickness+d.clearance)/2)) throw new Error('Housing frame width must be at least 0.4 mm and fit within half the housing wall.');
+  if (!Number.isFinite(Number(d.frameWidth)) || d.frameWidth<0.4 || (d.frontOverlap && d.alignFront && d.recessFront && d.frameWidth+d.frontGap>=Math.max(d.wall,2*d.frontSurroundThickness+d.clearance)/2)) throw new Error('Housing frame width must be at least 0.4 mm and fit within half the housing wall.');
   if (d.frontOverlap && d.frontExtraHeight < d.frontThickness+d.clearance) throw new Error('Increase extra front height to leave room for the top overlap and drawer clearance.');
   for (const k of ['outsideCorner','insideCorner']) if (!['round','chamfer'].includes(d[k])) throw new Error('Choose a rounded or chamfered corner style.');
   for (const k of ['outsideRadius','insideRadius']) if (!Number.isFinite(Number(d[k])) || d[k]<0 || d[k]>d.wall) throw new Error('Corner sizes must be between 0 and the wall thickness.');
@@ -196,9 +213,9 @@ function drawerProps() {
   }).join('');
   const dims = drawerDimensions(d);
   return `<div class="ident">${esc(L.name || 'Card drawer system')}</div><div class="sub">Interior measurements are the minimum clear space inside each drawer.</div><div id="propwarn"></div>
-  <div class="pgrp"><h4>Interior size</h4>${preset}${field('Object width (mm)', 'objectWidth')}${field('Object height (mm)', 'objectHeight')}${select('Orientation', 'orientation', [['vertical','Vertical'],['horizontal','Horizontal']])}${field('Card clearance per side (mm)', 'objectClearance')}${field('Automatic wall height (75%)', 'autoWallHeight', 'bool')}
+  <div class="pgrp"><h4>Interior size</h4>${preset}${field('Object width (mm)', 'objectWidth')}${field('Object height (mm)', 'objectHeight')}${select('Orientation', 'orientation', [['vertical','Vertical'],['horizontal','Horizontal']])}${field('Card clearance per side (mm)', 'objectClearance')}${field('Clearance above card (mm)', 'aboveCardClearance')}${field(`Automatic wall height (${r2(d.wallHeightRatio*100)}%)`, 'autoWallHeight', 'bool')}
     <div class="prow"><label>Calculated width (mm)</label><span>${r2(d.width)}</span></div><div class="prow"><label>Calculated depth (mm)</label><span>${r2(d.depth)}</span></div>${d.autoWallHeight?`<div class="prow"><label>Calculated wall height (mm)</label><span>${r2(d.height)}</span></div>`:field('Interior wall height (mm)', 'height')}
-    <div class="note">The oriented toploader is the minimum object size; larger custom objects increase the drawer size. Housing determines front-to-back depth.</div>
+    <div class="note">The oriented toploader is the minimum object size; larger custom objects increase the drawer size. Housing determines front-to-back depth.${d.clearanceSizing?'':' This older design retains its original front sizing until above-card clearance is edited.'}</div>
     <div class="note">Tray outside: ${r2(dims.trayW)} x ${r2(dims.trayD-(d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0?d.wall:0))} x ${r2(dims.trayH)} mm, excluding the front and handle. Usable interior: ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm.</div></div>
   <div class="pgrp"><h4>Layout</h4>${field('Columns', 'columns', 'int')}${field('Rows', 'rows', 'int')}${select('Construction', 'housing', DRAWER_HOUSINGS)}${select('Depth driver', 'depthDriver', [['housing','Outside housing'],['assembly','Overall closed assembly']])}${d.depthDriver==='housing'?field('Outside housing depth (mm)', 'housingDepth'):`<div class="prow"><label>Outside housing depth (mm)</label><span>${r2(d.housingDepth)}</span></div>`}${d.depthDriver==='assembly'?field('Overall closed depth (mm)', 'assemblyDepth'):`<div class="prow"><label>Overall closed depth (mm)</label><span>${r2(d.assemblyDepth)}</span></div>`}
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div></div>
@@ -209,9 +226,9 @@ function drawerProps() {
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>
   <div class="pgrp"><h4>Drawer corners</h4>${select('Outside', 'outsideCorner', [['round','Rounded'],['chamfer','Chamfered']])}${field('Outside size (mm)', 'outsideRadius')}${select('Inside', 'insideCorner', [['round','Rounded'],['chamfer','Chamfered']])}${field('Inside size (mm)', 'insideRadius')}
     <div class="note">Styles and sizes apply to vertical tray corners and the top rim; 0 leaves a square edge.</div></div>
-  <div class="pgrp"><h4>Divider slots</h4>${field('Quantity', 'slotCount', 'int')}${select('Positions', 'slotMode', [['even','Evenly spaced'],['individual','Individual positions']])}${d.slotMode==='even'?`${field('First position (mm)', 'slotStart')}${field('Spacing (mm)', 'slotSpacing')}`:drawerSlotPositions(d).map((_,i)=>field(`Slot ${i+1} position (mm)`,`slotPositions.${i}`)).join('')}${field('Width (mm)', 'slotWidth')}${field('Depth into wall (mm)', 'slotDepth')}${field('Height (mm)', 'slotHeight')}
-    <div class="note">Matching grooves open at the top of both side walls. Position is measured from the inside front wall.</div></div>
-  <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Vertical offset (mm)', 'handleZ')}
+  <div class="pgrp"><h4>Divider slots</h4>${field('Quantity', 'slotCount', 'int')}${select('Positions', 'slotMode', [['even','Evenly spaced'],['individual','Individual positions']])}${d.slotMode==='even'?`<div class="prow"><label>Equal gap (mm)</label><span>${r2(drawerSlotGap(d))}</span></div><div class="prow"><label>Spacing between centers (mm)</label><span>${d.slotCount>1?r2(drawerSlotGap(d)+d.slotWidth):'N/A'}</span></div>`:drawerSlotPositions(d).map((_,i)=>field(`Slot ${i+1} position (mm)`,`slotPositions.${i}`)).join('')}${field('Width (mm)', 'slotWidth')}${field('Depth into wall (mm)', 'slotDepth')}${field('Height (mm)', 'slotHeight')}${field('Divider height above drawer (mm)', 'dividerExposedHeight')}
+    <div class="note">Matching grooves open at the top of both side walls. Position is measured from the inside front wall; equal gaps include both ends.</div></div>
+  <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Align to bottom', 'handleAlignBottom', 'bool')}${d.handleAlignBottom?'':field('Vertical offset (mm)', 'handleZ')}
     ${d.handle==='loop'?field('Curve shape (0-0.5)', 'handleCurve'):''}${['loop','square','angled'].includes(d.handle)?field('Grip width (mm, 0 = auto)', 'handleGrip'):''}
     <div class="note">A handle extending below the drawer is trimmed flat at its bottom.</div></div>
   <div class="pgrp"><h4>Rear magnets</h4>${field('Pairs per drawer', 'magnetCount', 'int')}${field('Diameter (mm)', 'magnetDiameter')}${field('Thickness (mm)', 'magnetThickness')}${field('Clearance per side (mm)', 'magnetTolerance')}${field('Enclosing skin (mm)', 'magnetSkin')}${field('Drawer rear wall (mm)', 'drawerRearWall')}${field('Housing rear wall (mm)', 'housingRearWall')}
@@ -232,12 +249,12 @@ function drawerDimensions(d) {
   const trayW = d.width + 2 * d.wall, trayD = d.depth + d.wall + d.drawerRearWall, trayH = d.height + d.floor;
   const front = d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0;
   const frontShift=front?d.wall-(d.frontOverlap?0:Math.min(0.5,d.wall/2)):0;
-  const frontExtension = d.frontOverlap ? 2*(d.frontThickness+d.clearance) : d.frontExtraWidth;
+  const frontExtension = d.frontOverlap ? 2*(d.frontSurroundThickness+d.clearance) : d.frontExtraWidth;
   const w = trayW + frontExtension, dep = trayD-frontShift + (front ? d.frontThickness : 0), h = trayH + d.frontExtraHeight;
   const ow = d.frontOverlap ? trayW+2*d.clearance : w+2*d.clearance;
-  const oh = d.frontOverlap ? h+d.clearance-d.frontThickness : h+2*d.clearance;
+  const oh = d.frontOverlap ? h+d.clearance-d.frontSurroundThickness : h+2*d.clearance;
   const od = d.magnetCount && d.frontOverlap ? trayD-frontShift+d.clearance+(d.alignFront&&d.recessFront?d.frontThickness:0) : dep + 2 * d.clearance;
-  const housingWall = d.frontOverlap ? Math.max(d.wall,2*d.frontThickness+d.clearance) : d.wall;
+  const housingWall = d.frontOverlap ? Math.max(d.wall,2*d.frontSurroundThickness+d.clearance) : d.wall;
   if (d.housing === 'modular') {
     const moduleW=ow+2*housingWall,moduleH=oh+2*housingWall,moduleD=od+d.housingRearWall,gap=d.connectors?d.connectorClearance:0;
     return { trayW,trayD,trayH,frontShift,drawerW:w,drawerD:dep,drawerH:h,frontExtension,openW:ow,openH:oh,housingWall,moduleW,moduleH,moduleD,
@@ -258,18 +275,24 @@ function applyDrawerObjectSizing(d) {
   const width=Math.max(76,d.objectWidth), height=Math.max(100,d.objectHeight);
   const orientedWidth=d.orientation==='horizontal'?height:width, orientedHeight=d.orientation==='horizontal'?width:height;
   d.width=orientedWidth+2*d.objectClearance;
-  if(d.autoWallHeight) d.height=orientedHeight*0.75;
-  const housingWall=d.frontOverlap?Math.max(d.wall,2*d.frontThickness+d.clearance):d.wall;
+  if(d.autoWallHeight) d.height=orientedHeight*d.wallHeightRatio;
+  const housingWall=d.frontOverlap?Math.max(d.wall,2*d.frontSurroundThickness+d.clearance):d.wall;
   const inset=d.frontOverlap&&d.alignFront&&d.recessFront?d.frameWidth:0;
-  const alignedExtra=d.frontOverlap&&d.alignFront?d.frontThickness-housingWall+d.frontGap+inset:0;
-  d.frontExtraHeight=Math.max(d.frontOverlap?d.frontThickness+d.clearance:0,orientedHeight-d.height-d.floor+alignedExtra);
+  const alignedExtra=d.frontOverlap&&d.alignFront?d.frontSurroundThickness-housingWall+d.frontGap+inset:0;
+  const extra=d.clearanceSizing
+    ? orientedHeight+d.aboveCardClearance-d.height+(d.frontOverlap?d.frontSurroundThickness:-d.clearance)
+    : orientedHeight-d.height-d.floor+alignedExtra;
+  const minimum=d.frontOverlap?d.frontThickness+d.clearance:0;
+  if(d.clearanceSizing && extra<minimum-1e-8) throw new Error('Reduce the wall height or increase above-card clearance so the housing can fit the drawer.');
+  d.frontExtraHeight=Math.max(minimum,extra);
 }
+function drawerHandleOffset(d, dims) { return d.handleAlignBottom ? -dims.drawerH/2+(d.handle==='knob'?Math.min(d.handleWidth,d.handleHeight):d.handleHeight)/2 : d.handleZ; }
 function drawerDepthMetrics(d) {
   const dims=drawerDimensions(d), recessed=d.frontOverlap&&d.alignFront&&d.recessFront;
   const front=d.frontOverlap || d.frontExtraWidth>0 || d.frontExtraHeight>0;
   const thickness=front?d.frontThickness:0;
   const oy=d.frontOverlap?(recessed?thickness:0):d.clearance+thickness;
-  const frontY=oy-thickness+0.05, hz=dims.drawerH/2+d.handleZ;
+  const frontY=oy-thickness+0.05, hz=dims.drawerH/2+drawerHandleOffset(d,dims);
   let minY=Math.min(0,front?oy-thickness:oy);
   if(d.handle!=='none') {
     let handle;
@@ -654,7 +677,7 @@ async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null
       const slots=drawerSlotPositions(d).slice().sort((a,b)=>a-b);
       const slotY=oy-dims.frontShift+d.wall+slots.reduce((best,p)=>Math.abs(p-d.depth/4)<Math.abs(best-d.depth/4)?p:best);
       const bounds=meshBounds(dividerMeshes);
-      if(bounds.x1-bounds.x0>d.width+2*d.slotDepth || bounds.y1-bounds.y0>d.height || bounds.z1-bounds.z0>d.slotWidth-2*d.clearance ||
+      if(bounds.x1-bounds.x0>d.width+2*d.slotDepth || bounds.y1-bounds.y0>d.height+d.dividerExposedHeight || bounds.z1-bounds.z0>d.slotWidth-2*d.clearance ||
           projectDivider.size.w-2*projectDivider.div.tabInset>d.width-2*d.clearance || projectDivider.div.tabH<d.height-d.slotHeight-d.clearance)
         model.warnings.push(`Project divider ${suffix} may not fit the slot. Use automatic sizing or size it to the drawer.`);
       for(const source of dividerMeshes) {
@@ -683,7 +706,7 @@ async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null
       drawerAddPart(model,face,1,'front');
     }
     if(d.handle!=='none'){
-      const hx=centerX+d.handleX, hz=centerZ+d.handleZ, hw=d.handleWidth, hh=d.handleHeight, hd=d.handleDepth;
+      const hx=centerX+d.handleX, hz=centerZ+drawerHandleOffset(d,dims), hw=d.handleWidth, hh=d.handleHeight, hd=d.handleDepth;
       const top=hz+(d.handle==='knob'?Math.min(hw,hh):hh)/2;
       if(Math.abs(d.handleX)+hw/2>frontW/2 || top>frontZ1 || top<oz+0.2) throw new Error(`Handle on drawer ${suffix} must fit across the front and leave at least 0.2 mm above the drawer bottom.`);
       if(d.handle==='loop') drawerAddPart(model,drawerCurvedPull(`handle-${i+1}`,`Curved pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleCurve,d.handleGrip,oz));
@@ -755,7 +778,7 @@ async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null
       const labelBackY=insetHolder?oy-holderBack-holderGap:frontY-holderGap;
       const areaW=d.labelMode==='holder'?availW:labelW*scale, areaH=d.labelMode==='holder'?availH:labelH*scale;
       const handleX0=centerX+d.handleX-d.handleWidth/2, handleX1=centerX+d.handleX+d.handleWidth/2;
-      const handleZ0=centerZ+d.handleZ-d.handleHeight/2, handleZ1=centerZ+d.handleZ+d.handleHeight/2;
+      const handleZ=centerZ+drawerHandleOffset(d,dims), handleZ0=handleZ-d.handleHeight/2, handleZ1=handleZ+d.handleHeight/2;
       if((saved||d.labelMode==='holder') && d.handle!=='none' && centerX-areaW/2<handleX1 && centerX+areaW/2>handleX0 &&
           labelCenterZ-areaH/2<handleZ1 && labelCenterZ+areaH/2>handleZ0) {
         throw new Error(`The label or holder and handle overlap on drawer ${suffix}. Move or resize one of them.`);

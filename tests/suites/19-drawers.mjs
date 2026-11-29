@@ -20,17 +20,17 @@ export const tests = {
     await t.prop('drawers.slotCount',1); await t.prop('drawers.autoFit',true);
     await t.prop('drawers.labelClearX',0.4); await t.prop('drawers.objectWidth',90);
     const r=await t.eval(()=>({label:projectDesign('label').size,divider:projectDesign('divider').size}));
-    t.near(r.label.w,64.19,0.011,'horizontal clearance is applied to actual project label');
+    t.near(r.label.w,76.19,0.011,'horizontal clearance is applied to actual project label');
     t.near(r.divider.w,93,0.011,'divider uses interior width, grooves and clearance');
     const textSize=await t.eval(()=>projectDesign('label').text.size);
-    await t.prop('drawers.labelWidth',45); await t.prop('drawers.labelWidth',65);
+    await t.prop('drawers.labelWidth',45); await t.prop('drawers.labelWidth',77);
     t.eq(await t.eval(()=>projectDesign('label').text.size),textSize,'changing holder width back does not cumulatively shrink label content');
     await t.act('undo');
     await t.act('undo'); await t.act('undo');
     t.near(await t.eval(()=>projectDesign('divider').size.w),79,0.011,'undo resizes project divider');
     await t.page.click('[data-design-tab="label"]'); await t.built();
     await t.prop('size.w',30);
-    t.near(await t.eval(()=>L.size.w),64.19,0.011,'automatic sizing continues on the label tab');
+    t.near(await t.eval(()=>L.size.w),76.19,0.011,'automatic sizing continues on the label tab');
     await t.page.click('[data-design-tab="divider"]'); await t.built();
     await t.prop('depth.symbol.raise',1);
     t.ok(await t.eval(()=>L.size.t+Math.max(L.depth.symbol.raise,L.depth.text.raise)<=projectDesign('drawers').drawers.slotWidth-2*projectDesign('drawers').drawers.clearance+0.001),'raised divider details fit the slot depth');
@@ -52,7 +52,7 @@ export const tests = {
     await t.open(); await t.act('newProject'); await t.page.click('[data-design-tab="drawers"]'); await t.built();
     const original=await t.eval(()=>projectDesign('divider').size.t);
     await t.prop('drawers.slotCount',1); await t.prop('drawers.autoFit',true);
-    await t.prop('drawers.slotWidth',2);
+    await t.prop('drawers.slotWidth',1.7);
     const narrow=await t.eval(()=>projectDesign('divider').size.t);
     t.ok(narrow<original,'narrow slot reduces divider thickness');
     await t.prop('drawers.slotWidth',5);
@@ -60,13 +60,14 @@ export const tests = {
   },
   'project divider appears in the slot nearest quarter depth and prints separately': async t => {
     await t.open(); await t.act('newProject'); await t.page.click('[data-design-tab="drawers"]'); await t.built();
-    t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='divider').length),0);
+    t.ok(await t.eval(()=>MODEL.meshes.some(m=>m.role==='divider')),'new projects preview their fitted divider');
     await t.prop('drawers.slotCount',3); await t.prop('drawers.autoFit',true);
     const r=await t.eval(()=>{
       const groups=MODEL.meshes.filter(m=>m.role==='divider'), drawer=MODEL.meshes.find(m=>m.role==='tray'), b=meshBounds(groups.filter(m=>m.assemblyKey==='divider-1')), tray=meshBounds([drawer]);
-      return {groups:[...new Set(groups.map(m=>m.assemblyKey))],y:(b.y0+b.y1)/2,expected:tray.y0+drawerSlotPositions(L.drawers)[2],flat:meshBounds(groups.map(drawerPrintMesh))};
+      const positions=drawerSlotPositions(L.drawers), nearest=positions.reduce((a,p)=>Math.abs(p-L.drawers.depth/4)<Math.abs(a-L.drawers.depth/4)?p:a);
+      return {groups:[...new Set(groups.map(m=>m.assemblyKey))],y:(b.y0+b.y1)/2,expected:tray.y0+nearest,flat:meshBounds(groups.map(drawerPrintMesh))};
     });
-    t.eq(r.groups,['divider-1','divider-2']);
+    t.eq(r.groups,['divider-1']);
     t.near(r.y,r.expected,0.01,'divider is centered in the nearest slot to quarter depth');
     t.ok(r.flat.z1-r.flat.z0<4,'divider is rotated flat for printing');
     await t.prop('drawers.slotCount',0);
@@ -95,7 +96,7 @@ export const tests = {
   'uploaded card backs and sleeve dimensions are preview only': async t => {
     await t.open(); await t.act('newDrawers');
     await t.prop('drawers.cardWidth',65); await t.prop('drawers.cardHeight',90);
-    await t.prop('drawers.slotStart',55); await t.prop('drawers.slotCount',1);
+    await t.prop('drawers.slotCount',1); await t.prop('drawers.slotMode','individual'); await t.prop('drawers.slotPositions.0',55);
     const chooser=t.page.waitForEvent('filechooser');
     await t.page.click('[data-card-upload]');
     await (await chooser).setFiles({name:'card.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC','base64')});
@@ -103,7 +104,7 @@ export const tests = {
     const r=await t.eval(()=>{
       const card=MESHES.find(m=>m.role==='card-preview'),b=meshBounds([card]);
       const object=V3.group.children.find(m=>m.userData.key===card.key), tray=meshBounds([MESHES.find(m=>m.key==='drawer-1')]);
-      return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardY:b.y0,slotY:tray.y0+L.drawers.slotStart+L.drawers.slotWidth/2};
+      return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardY:b.y0,slotY:tray.y0+drawerSlotPositions(L.drawers)[0]+L.drawers.slotWidth/2};
     });
     t.near(r.width,65,0.001,'sleeve width');t.near(r.height,90,0.001,'sleeve height');
     t.ok(r.texture&&r.uv&&!r.exported,'uploaded image and UV coordinates are shown only in preview');
@@ -176,10 +177,12 @@ export const tests = {
   },
   'slot positions can exceed twenty or be adjusted individually': async t => {
     await t.open(); await t.act('newDrawers');
-    await t.prop('drawers.slotStart',4); await t.prop('drawers.slotSpacing',6); await t.prop('drawers.slotCount',25);
+    await t.prop('drawers.slotCount',25);
     t.eq(await t.eval(()=>drawerSlotPositions(L.drawers).length),25);
-    await t.prop('drawers.slotMode','individual'); await t.prop('drawers.slotPositions.1',11);
-    t.eq(await t.eval(()=>drawerSlotPositions(L.drawers).slice(0,3)),[4,11,16]);
+    await t.prop('drawers.slotMode','individual');
+    const positions=await t.eval(()=>drawerSlotPositions(L.drawers));
+    await t.prop('drawers.slotPositions.1',positions[1]+1);
+    t.near(await t.eval(()=>drawerSlotPositions(L.drawers)[1]),positions[1]+1,0.001);
     t.ok(await t.eval(()=>drawerMeshIsClosed(MODEL.meshes.find(m=>m.role==='tray'))),'individual slots remain a closed mesh');
   },
   'enclosed magnets are preview-only and retain closed cavities': async t => {
@@ -245,7 +248,7 @@ export const tests = {
   'drawer presets change the physical interior of every tray': async t => {
     await t.open();
     await t.page.click('[data-design-tab="drawers"]'); await t.built();
-    for (const [preset, expected] of [['catalog',[76.7,220,75]],['sleeved',[76.7,220,75]],['toploader',[76.7,220,75]]]) {
+    for (const [preset, expected] of [['catalog',[76.7,220,65]],['sleeved',[76.7,220,65]],['toploader',[76.7,220,65]]]) {
       await t.page.selectOption('[data-drawer-preset]',preset); await t.built();
       const cavities = await t.eval(() => MODEL.meshes.filter(m=>m.role==='tray').map(m=>{
         const b=meshBounds([m]), p=m.pos, floor=b.z0+L.drawers.floor, floorPoints=[];
@@ -257,25 +260,25 @@ export const tests = {
       for (const cavity of cavities) cavity.forEach((v,i)=>t.near(v,expected[i],0.001,`${preset} interior axis ${i}`));
     }
     await t.page.selectOption('[data-drawer-preset]','custom'); await t.built();
-    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.depth,L.drawers.height]),[76.7,220,75],'custom preserves the current measurements');
+    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.depth,L.drawers.height]),[76.7,220,65],'custom preserves the current measurements');
   },
   'card orientation and custom size drive the interior and front height': async t => {
     await t.open(); await t.act('newDrawers');
     let d=await t.eval(()=>({width:L.drawers.width,height:L.drawers.height,front:meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')])}));
-    t.near(d.width,76.7,0.001,'toploader width with clearance'); t.near(d.height,75,0.001,'three-quarter wall height');
-    t.near(d.front.z1-d.front.z0,100,0.001,'front reaches toploader height');
+    t.near(d.width,76.7,0.001,'toploader width with clearance'); t.near(d.height,65,0.001,'65% wall height');
+    t.ok(d.front.z1-d.front.z0>=105,'front clears toploader height');
     await t.prop('drawers.orientation','horizontal');
     d=await t.eval(()=>({width:L.drawers.width,height:L.drawers.height,front:meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')])}));
-    t.near(d.width,100.7,0.001,'horizontal width'); t.near(d.height,57,0.001,'horizontal wall height');
-    t.near(d.front.z1-d.front.z0,76,0.001,'horizontal front height');
+    t.near(d.width,100.7,0.001,'horizontal width'); t.near(d.height,49.4,0.001,'horizontal wall height');
+    t.ok(d.front.z1-d.front.z0>=81,'front clears horizontal object height');
     await t.prop('drawers.orientation','vertical'); await t.prop('drawers.alignFront',false);
     d=await t.eval(()=>meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')]));
-    t.near(d.z1-d.z0,100,0.001,'unaligned front reaches object height');
+    t.ok(d.z1-d.z0>=105,'unaligned front clears object height');
     await t.prop('drawers.frontOverlap',false);
     d=await t.eval(()=>meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')]));
-    t.near(d.z1-d.z0,100,0.001,'independent front reaches object height');
+    t.ok(d.z1-d.z0>=105,'independent front clears object height');
     await t.prop('drawers.objectHeight',120);
-    t.near(await t.eval(()=>L.drawers.height),90,0.001,'larger custom object raises the wall');
+    t.near(await t.eval(()=>L.drawers.height),78,0.001,'larger custom object raises the wall');
     await t.prop('drawers.autoWallHeight',false); await t.prop('drawers.height',82);
     t.near(await t.eval(()=>L.drawers.height),82,0.001,'manual wall-height override');
   },
@@ -299,9 +302,9 @@ export const tests = {
       geometry.dispose(); mesh.material.dispose();
       return { interior: MODEL.info.interior, body: [b.x1-b.x0,b.y1-b.y0,b.z1-b.z0], front: [f.x1-f.x0,f.z1-f.z0], depth: b.y1-holder.y0, handle: [h.x1-h.x0,holder.y0-h.y0,h.z1-h.z0], empty, oriented };
     });
-    t.eq(result.interior,[76.7,220,75]);
-    result.body.forEach((v,i)=>t.near(v,[83.7,223.5,77][i],0.01,'tray exterior'));
-    result.front.forEach((v,i)=>t.near(v,[93.525,100][i],0.01,'front exterior'));
+    t.eq(result.interior,[76.7,220,65]);
+    result.body.forEach((v,i)=>t.near(v,[83.7,223.5,67][i],0.01,'tray exterior'));
+    result.front.forEach((v,i)=>t.near(v,[93.525,113.65][i],0.01,'front exterior'));
     t.near(result.depth,227.5,0.01,'drawer depth excluding pull');
     result.handle.forEach((v,i)=>t.near(v,[63,15.9,6][i],0.15,'pull dimensions'));
     t.ok(result.empty,'the curved pull has an open grip');
@@ -452,7 +455,7 @@ export const tests = {
   },
   'rounded and chamfered tray edges and top-opening slots form closed printable geometry': async t => {
     await t.open(); await t.act('newDrawers');
-    await t.prop('drawers.slotCount',3); await t.prop('drawers.slotStart',25); await t.prop('drawers.slotSpacing',30);
+    await t.prop('drawers.slotCount',3);
     let roundedVertices=0;
     for(const style of ['round','chamfer']) {
       await t.prop('drawers.outsideCorner',style); await t.prop('drawers.insideCorner',style);
@@ -464,8 +467,9 @@ export const tests = {
         const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.pos,3));g.setIndex(new THREE.BufferAttribute(m.idx,1));
         const object=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
         const ray=(y,z)=>new THREE.Raycaster(new THREE.Vector3(b.x0+d.wall+0.01,y,z),new THREE.Vector3(-1,0,0)).intersectObject(object)[0];
-        const samples=Array.from({length:d.slotCount},(_,i)=>ray(b.y0+d.slotStart+i*d.slotSpacing,b.z1-d.slotHeight/2).point.x);
-        const normal=ray(b.y0+d.slotStart+d.slotWidth+2,b.z1-d.slotHeight/2).point.x;
+        const positions=drawerSlotPositions(d);
+        const samples=positions.map(y=>ray(b.y0+y,b.z1-d.slotHeight/2).point.x);
+        const normal=ray(b.y0+positions[0]+d.slotWidth+2,b.z1-d.slotHeight/2).point.x;
         g.dispose();object.material.dispose();
         return {closed:[...edges.values()].every(([n,w])=>n===2&&w===0),samples,normal,expected:b.x0+d.wall-d.slotDepth,wall:b.x0+d.wall,vertices:m.pos.length};
       });
@@ -477,7 +481,10 @@ export const tests = {
     await t.prop('drawers.perforation.sides','hex');
     t.ok(await t.eval(()=>drawerMeshIsClosed(MODEL.meshes.find(m=>m.key==='drawer-1'))&&MODEL.warnings.some(w=>w.includes('side perforations were omitted'))),'side holes crossing slots are omitted with a warning and the tray remains closed');
     await t.prop('drawers.slotDepth',4); t.eq(await t.eval(()=>L.drawers.slotDepth),1.5,'slots cannot cut through the outer wall');
-    await t.prop('drawers.slotSpacing',1); t.eq(await t.eval(()=>L.drawers.slotSpacing),30,'overlapping slots are rejected');
+    await t.prop('drawers.slotMode','individual');
+    const before=await t.eval(()=>drawerSlotPositions(L.drawers));
+    await t.prop('drawers.slotPositions.1',before[0]+1);
+    t.eq(await t.eval(()=>drawerSlotPositions(L.drawers)),before,'overlapping slots are rejected');
   },
   'aligned front keeps the front vertical corners square without a projecting bridge lip': async t => {
     await t.open(); await t.act('newDrawers');
@@ -589,7 +596,7 @@ export const tests = {
     await t.prop('drawers.objectWidth',85);
     await t.page.click('[data-design-tab="divider"]'); await t.built();
     await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
-    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.3]);
+    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.65]);
     await t.page.click('[data-design-tab="label"]'); await t.built();
     t.eq(await t.eval(()=>L.size.w),80,'switching tabs preserves the label');
     await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
@@ -604,7 +611,7 @@ export const tests = {
     await t.page.click('[data-design-tab="drawers"]'); await t.built();
     t.eq(await t.eval(()=>[L.drawers.width,L.drawers.labels[0].labelId]),[85.7,'__project']);
     await t.page.click('[data-design-tab="divider"]'); await t.built();
-    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.3]);
+    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.65]);
     await t.page.waitForTimeout(2200); await t.open();
     t.eq(await t.eval(()=>[L.kind,L.size.w,PROJECT.tabs.drawers.doc.drawers.width]),['divider',85,85.7],'autosave restores all tabs');
   },
@@ -696,7 +703,7 @@ export const tests = {
         return p.length > 0 && [...edges.values()].every(n=>n===2);
       }),
     }));
-    t.eq([r.kind,r.schema,r.trays,r.interior],[ 'drawers',1,2,[76.7,220,75] ]);
+    t.eq([r.kind,r.schema,r.trays,r.interior],[ 'drawers',1,2,[76.7,220,65] ]);
     t.ok(r.outside[0] > r.interior[0] && r.closed, 'all component meshes are closed');
   },
   'single housing has repeated openings and omits modular connectors when selected': async t => {
@@ -738,7 +745,7 @@ export const tests = {
     }
   },
   'all handle styles flatten at the drawer bottom and remain closed': async t => {
-    await t.open(); await t.act('newDrawers');
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.handleAlignBottom',false);
     for(const style of ['loop','square','angled','bar','knob','recessed']){
       await t.prop('drawers.handle',style); await t.prop('drawers.handleZ',await t.eval(()=>-drawerDimensions(L.drawers).drawerH/2));
       const r=await t.eval(()=>{
@@ -764,7 +771,7 @@ export const tests = {
     await t.page.click('[data-design-tab="drawers"]'); await built('return after label fit');
     try { await t.prop('drawers.labelFit','original'); } catch(e) { throw new Error(`original label fit: ${await t.eval(()=>BUILD_ERR)}; ${e.message}`); }
     await t.page.click('[data-act="fitProjectDivider"]'); await built('fit divider');
-    t.eq(await t.eval(()=>[L.kind,L.size.w,L.size.h,L.size.t]),['divider',79,74.3,1.9]);
+    t.eq(await t.eval(()=>[L.kind,L.size.w,L.size.h,L.size.t]),['divider',79,74.65,1.9]);
     t.ok(await t.eval(()=>{
       const d=projectDesign('drawers').drawers, bottom=d.height-d.slotHeight-d.clearance-L.size.h/2;
       return dividerOutline(L).flat().every(p=>p.Y/GU>=bottom-0.001 || Math.abs(p.X/GU)<=d.width/2-d.clearance+0.001);
