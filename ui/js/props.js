@@ -165,5 +165,9 @@ propsEl.addEventListener('change', e => {
     return;
   }
 });
-propsEl.addEventListener('click', e => { rowsClick(e.target); });
+propsEl.addEventListener('click', e => {
+  const focus = e.target.closest('[data-drawer-focus]');
+  if (focus && L.kind === 'drawers') { focusDrawerLabel(Number(focus.dataset.drawerFocus)); return; }
+  rowsClick(e.target);
+});
 propsEl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });

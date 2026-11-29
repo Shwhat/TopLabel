@@ -25,8 +25,9 @@ function drawerDefaults(source = null) {
       frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4,
       perforation: { floor: 'hex', sides: 'solid', w: 8.28, h: 6.35, cx: 9.1, cy: 8.06, stagger: true, border: 2 },
       handle: 'loop', handleWidth: 63, handleHeight: 6, handleDepth: 15.9,
-      handleX: 0, handleZ: -51.5,
+      handleX: 0, handleZ: -51.5, handleCurve: 0, handleGrip: 0,
       labelMode: 'holder', labelFit: 'fit', labelWidth: 65, labelHeight: 99,
+      holderLipWidth: 0, holderLipThickness: 0.8,
       labels: Array(2).fill(null).map((_, i) => i === 0 ? firstLabel : null),
       connectors: true, pullOut: 8,
       printer: { width: 350, depth: 320, height: 340, margin: 5, mode: 'warn' },
@@ -61,6 +62,22 @@ function validateDrawerSystem(d) {
     if (!Number.isFinite(v) || v <= 0) throw new Error(`${k} must be a finite number greater than 0.`);
   }
   for(const k of ['handleX','handleZ'])if(!Number.isFinite(Number(d[k])))throw new Error(`${k} must be a finite number.`);
+  if (!Number.isFinite(Number(d.handleCurve)) || d.handleCurve < 0 || d.handleCurve > 0.5) throw new Error('Handle curve must be between 0 and 0.5.');
+  if (!Number.isFinite(Number(d.handleGrip)) || d.handleGrip < 0 || (d.handleGrip > 0 && d.handleGrip < 0.5)) throw new Error('Grip width must be 0 (automatic) or at least 0.5 mm.');
+  if (d.handle==='loop' && d.handleGrip > 0 && d.handleGrip > Math.min(d.handleWidth/3,d.handleDepth*2/3)) throw new Error('Grip width is too large for the handle width or projection.');
+  if (d.handle==='loop' && (d.handleCurve > 0 || d.handleGrip > 0)) {
+    const r=d.handleGrip ? d.handleGrip/2 : Math.min(d.handleHeight/2,d.handleWidth/6,d.handleDepth/3);
+    const a=d.handleWidth/2-r, b=d.handleDepth-r, curve=Number(d.handleCurve);
+    for (let i=0;i<=128;i++) {
+      const theta=Math.PI*i/128, s=Math.sin(theta), c=Math.cos(theta), s2=s*s;
+      const g=1+curve*(3*s2-5*s2*s2), gp=curve*(6*s-20*s*s2)*c;
+      const dx=-a*s, dy=-b*c*g, ddx=-a*c, ddy=b*s*g-b*c*gp;
+      if (r*Math.abs(dx*ddy-dy*ddx)/Math.pow(Math.hypot(dx,dy),3)>=0.8) throw new Error('Grip is too wide for this curve. Reduce grip width or adjust handle width and projection.');
+    }
+  }
+  if (!Number.isFinite(Number(d.holderLipWidth)) || d.holderLipWidth < 0 || (d.holderLipWidth > 0 && d.holderLipWidth < 0.2)) throw new Error('Holder lip width must be 0 (automatic) or at least 0.2 mm.');
+  if (d.labelMode==='holder' && d.holderLipWidth > Math.min(d.labelWidth,d.labelHeight)/4) throw new Error('Holder lip width must not exceed one quarter of the holder width or height.');
+  if (!Number.isFinite(Number(d.holderLipThickness)) || d.holderLipThickness < 0.2 || d.holderLipThickness > 5) throw new Error('Holder lip thickness must be between 0.2 and 5 mm.');
   for (const k of ['frontExtraWidth', 'frontExtraHeight']) if (!Number.isFinite(Number(d[k])) || Number(d[k]) < 0 || Number(d[k]) > 300) throw new Error(`${k} must be between 0 and 300 mm.`);
   const pattern = d.perforation;
   if (!pattern || !Object.prototype.hasOwnProperty.call(PATTERNS,pattern.floor) || !Object.prototype.hasOwnProperty.call(PATTERNS,pattern.sides)) throw new Error('Choose a supported drawer perforation pattern.');
@@ -100,10 +117,12 @@ function drawerProps() {
   const preset = `<div class="prow"><label>Starting preset</label><select data-drawer-preset>${DRAWER_PRESETS.map(x => `<option value="${x[0]}" ${d.preset === x[0] ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`;
   const labelSelects = Array.from({ length: d.columns * d.rows }, (_, i) => {
     const current = d.labels[i], opts = [['', 'None'], ['__project', 'Project label']];
-    if (current && current.label && !current.labelId) opts.push(['__current', current.labelName || 'Current open label']);
+    const savedAvailable = current && saved.some(x=>x.id===current.labelId);
+    if (current && current.label && !savedAvailable) opts.push(['__current', current.labelName || 'Current open label']);
     opts.push(...saved.map(x => [x.id, x.name]));
-    const selected = current ? current.labelId || '__current' : '';
-    return `<div class="prow"><label>Label ${i + 1}</label><select data-drawer-label="${i}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${selected === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
+    const selected = !current ? '' : (current.labelId==='__project' || savedAvailable ? current.labelId : '__current');
+    const position=`${Math.floor(i/d.columns)+1}-${i%d.columns+1}`;
+    return `<div class="prow"><label>Drawer ${position}</label><div class="pair"><select data-drawer-label="${i}" aria-label="Label for drawer ${position}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${selected === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button class="btn small" type="button" data-drawer-focus="${i}" title="View this drawer's label in its slot">View</button></div></div>`;
   }).join('');
   const dims = drawerDimensions(d);
   return `<div class="ident">${esc(L.name || 'Card drawer system')}</div><div class="sub">Interior measurements are the minimum clear space inside each drawer.</div><div id="propwarn"></div>
@@ -117,10 +136,11 @@ function drawerProps() {
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
     ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>
-  <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Vertical offset (mm)', 'handleZ')}</div>
+  <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Vertical offset (mm)', 'handleZ')}
+    ${d.handle==='loop'?`${field('Curve shape (0-0.5)', 'handleCurve')}${field('Grip width (mm, 0 = auto)', 'handleGrip')}`:''}</div>
   <div class="pgrp"><h4>Front labels</h4>${select('Attachment', 'labelMode', DRAWER_LABEL_MODES)}${select('Label sizing', 'labelFit', DRAWER_FIT_MODES)}
-    ${field('Holder width (mm)', 'labelWidth')}${field('Holder height (mm)', 'labelHeight')}${labelSelects}
-    <div class="note">The project label follows the Labels tab. Inserts scale uniformly to fit the holder's width, height and depth; original-size labels that do not fit are rejected.</div></div>
+    ${field('Holder width (mm)', 'labelWidth')}${field('Holder height (mm)', 'labelHeight')}${d.labelMode==='holder'?`${field('Lip width (mm, 0 = auto)', 'holderLipWidth')}${field('Lip thickness (mm)', 'holderLipThickness')}`:''}${labelSelects}
+    <div class="note">Choose a label for each drawer and use View to inspect it in its slot. The project label follows the Labels tab. Inserts scale uniformly to fit the holder's width, height and depth; original-size labels that do not fit are rejected.</div></div>
   <div class="pgrp"><h4>Connectors</h4>${field('External module connectors', 'connectors', 'bool')}${field('Connector clearance (mm)', 'connectorClearance', 'num')}
     <div class="note">Rear bridge clips join adjacent modules. Connector clearance sets the gap between modules. No connectors are used in a single housing.</div></div>
   <div class="pgrp"><h4>Printer and splitting</h4>${field('Build width (mm)', 'printer.width')}${field('Build depth (mm)', 'printer.depth')}${field('Build height (mm)', 'printer.height')}${field('Plate margin (mm)', 'printer.margin')}${select('Oversized parts', 'printer.mode', DRAWER_PRINT_MODES)}
@@ -270,23 +290,24 @@ function drawerCylinder(key, name, slot, cx, cy, cz, radius, length) {
   }
   return W.mesh();
 }
-function drawerCurvedPull(key, name, slot, cx, cy, cz, width, height, depth) {
+function drawerCurvedPull(key, name, slot, cx, cy, cz, width, height, depth, curve, grip) {
   const W = drawerWelder(key, name, slot), segments = 32, sides = 12;
-  const radius = Math.min(height / 2, width / 6, depth / 3), a = width / 2 - radius, b = depth - radius, rings = [];
+  const radius = grip ? grip/2 : Math.min(height / 2, width / 6, depth / 3), a = width / 2 - radius, b = depth - radius, rings = [];
+  const tangent = theta => { const sin=Math.sin(theta), s2=sin*sin; return [-a*sin,-b*Math.cos(theta)*(1+curve*(3*s2-5*s2*s2))]; };
   for (let i = 0; i <= segments; i++) {
-    const theta = Math.PI * i / segments, dx = -a * Math.sin(theta), dy = -b * Math.cos(theta), length = Math.hypot(dx, dy);
+    const theta = Math.PI * i / segments, sin=Math.sin(theta), [dx,dy]=tangent(theta), length = Math.hypot(dx, dy);
     const nx = -dy / length, ny = dx / length, ring = [];
     for (let j = 0; j < sides; j++) {
       const phi = 2 * Math.PI * j / sides;
       ring.push([cx + a * Math.cos(theta) + radius * Math.cos(phi) * nx,
-        cy - b * Math.sin(theta) + radius * Math.cos(phi) * ny, cz + height / 2 * Math.sin(phi)]);
+        cy - b * (sin+curve*sin*sin*sin*(1-sin*sin)) + radius * Math.cos(phi) * ny, cz + height / 2 * Math.sin(phi)]);
     }
     rings.push(ring);
   }
   W.face(rings[0], [0, 1, 0]); W.face(rings[segments], [0, 1, 0]);
   for (let i = 0; i < segments; i++) for (let j = 0; j < sides; j++) {
     const k = (j + 1) % sides, mid = (j + .5) * 2 * Math.PI / sides;
-    const theta = (i + .5) * Math.PI / segments, dx = -a * Math.sin(theta), dy = -b * Math.cos(theta), length = Math.hypot(dx, dy);
+    const theta = (i + .5) * Math.PI / segments, [dx,dy]=tangent(theta), length = Math.hypot(dx, dy);
     W.face([rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k]],
       [-dy / length * Math.cos(mid), dx / length * Math.cos(mid), Math.sin(mid)]);
   }
@@ -335,7 +356,7 @@ async function buildDrawerSystem(doc, projectLabel = null) {
     const frontY=oy-frontThickness+0.05, centerX=ox+trayW/2, centerZ=oz+dims.drawerH/2;
     const frontX0=ox-d.frontExtraWidth/2, frontX1=ox+trayW+d.frontExtraWidth/2, frontZ1=oz+dims.drawerH;
     const insetHolder=front&&d.labelMode==='holder', holderBack=insetHolder?0.5:0;
-    const holderLip=0.8, holderGap=0.1;
+    const holderLip=Number(d.holderLipThickness), holderGap=0.1;
     const slotDepth=insetHolder?frontThickness-holderBack-holderLip-2*holderGap:2.5;
     if(insetHolder&&slotDepth<0.5) throw new Error('Increase front plate thickness to leave room for the label holder.');
     if (front) {
@@ -346,7 +367,7 @@ async function buildDrawerSystem(doc, projectLabel = null) {
     if(d.handle!=='none'){
       const hx=centerX+d.handleX, hz=centerZ+d.handleZ, hw=d.handleWidth, hh=d.handleHeight, hd=d.handleDepth;
       if(Math.abs(d.handleX)+hw/2>dims.drawerW/2 || Math.abs(d.handleZ)+hh/2>dims.drawerH/2) throw new Error(`Handle on drawer ${suffix} extends beyond its front.`);
-      if(d.handle==='loop') drawerAddPart(model,drawerCurvedPull(`handle-${i+1}`,`Curved pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd));
+      if(d.handle==='loop') drawerAddPart(model,drawerCurvedPull(`handle-${i+1}`,`Curved pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleCurve,d.handleGrip));
       else if(d.handle==='knob') drawerAddPart(model,drawerCylinder(`handle-${i+1}`,`Knob ${suffix}`,1,hx,frontY,hz,Math.min(hw,hh)/2,hd));
       else if(d.handle==='recessed'){
         const t=Math.max(1.2,hh*.2);
@@ -404,9 +425,9 @@ async function buildDrawerSystem(doc, projectLabel = null) {
           m.assemblyName=d.labelMode==='integrated'?`Drawer assembly ${suffix}`:`Removable label ${suffix}`;
           drawerAddPart(model,m,1,d.labelMode);
         }
-        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),insetHolder?{x0:frontX0,x1:frontX1,z0:oz,backY:oy-holderBack}:null);
+        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),d.holderLipWidth,insetHolder?{x0:frontX0,x1:frontX1,z0:oz,backY:oy-holderBack}:null);
       }else if(d.labelMode==='holder'){
-        addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),insetHolder?{x0:frontX0,x1:frontX1,z0:oz,backY:oy-holderBack}:null);
+        addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),d.holderLipWidth,insetHolder?{x0:frontX0,x1:frontX1,z0:oz,backY:oy-holderBack}:null);
       }
       if(saved&&d.labelFit==='fit'&&Math.abs(scale-1)>1e-6) model.warnings.push(`Label ${i+1} scaled to ${Math.round(scale*100)}% to fit.`);
     }
@@ -414,8 +435,8 @@ async function buildDrawerSystem(doc, projectLabel = null) {
   validateDrawerPrintability(model,d);
   return model;
 }
-function addDrawerLabelHolder(model,index,suffix,x0,z0,w,h,frontY,slotDepth,lipDepth,gap,overlap,front) {
-  const lip=Math.min(1.2,w/4,h/4), key=`holder-${index}`, x1=x0+w, z1=z0+h;
+function addDrawerLabelHolder(model,index,suffix,x0,z0,w,h,frontY,slotDepth,lipDepth,gap,overlap,lipWidth,front) {
+  const lip=Number(lipWidth)||Math.min(1.2,w/4,h/4), key=`holder-${index}`, x1=x0+w, z1=z0+h;
   const backY=front?front.backY:frontY, faceY=front?frontY-0.05:backY-slotDepth-lipDepth-2*gap;
   const left=front?front.x0:x0-lip, right=front?front.x1:x1+lip, bottom=front?front.z0:z0-lip;
   const add=(name,a,b,c,d,e,f)=>drawerAddPart(model,drawerBox(key,`${name} ${suffix}`,1,a,b,c,d,e,f),1,'holder');

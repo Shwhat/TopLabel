@@ -2,6 +2,11 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.12.0 (2026-11-28): Custom drawer details and label views
+
+- Adjust curved-pull shape and grip width, and customize the retaining lip's width and thickness. Previous designs retain their original settings.
+- Choose a project or saved label for each drawer, then view that drawer's label in its slot from the front.
+
 ## 0.11.0 (2026-11-28): Attached drawer fronts and holders
 
 - Use the supplied STEP model as a guide for the default 65 x 99 mm top-loading label opening. The front and holder export with the drawer, while the label remains a separate insert.

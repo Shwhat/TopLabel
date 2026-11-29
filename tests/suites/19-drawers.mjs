@@ -60,6 +60,56 @@ export const tests = {
     t.ok(result.empty,'the curved pull has an open grip');
     t.ok(result.oriented,'the pull has consistent mesh winding');
   },
+  'curved pull shape and grip width change a closed handle and survive project saving': async t => {
+    await t.open(); await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    const before=await t.eval(()=>Array.from(MODEL.meshes.find(m=>m.key==='handle-1').pos));
+    await t.prop('drawers.handleCurve',0.5); await t.prop('drawers.handleGrip',4);
+    const r=await t.eval(()=>{
+      const m=MODEL.meshes.find(m=>m.key==='handle-1'), edges=new Map();
+      for(let i=0;i<m.idx.length;i+=3)for(const [a,b] of [[m.idx[i],m.idx[i+1]],[m.idx[i+1],m.idx[i+2]],[m.idx[i+2],m.idx[i]]]){
+        const k=a<b?`${a}:${b}`:`${b}:${a}`,v=edges.get(k)||[0,0];v[0]++;v[1]+=a<b?1:-1;edges.set(k,v);
+      }
+      const b=meshBounds([m]);
+      return {positions:Array.from(m.pos),size:[b.x1-b.x0,b.z1-b.z0],closed:[...edges.values()].every(([n,w])=>n===2&&w===0)};
+    });
+    t.ok(r.closed,'the customized grip is closed and consistently wound');
+    t.ok(r.positions.some((v,i)=>Math.abs(v-before[i])>0.1),'the adjustable shape changes the mesh');
+    t.near(r.size[0],63,0.02,'custom handle width'); t.near(r.size[1],6,0.02,'custom handle height');
+    await t.prop('drawers.handleCurve',1); t.eq(await t.eval(()=>L.drawers.handleCurve),0.5,'invalid curvature is rejected');
+    t.ok((await t.eval(()=>$('#st-msg').textContent)).includes('between 0 and 0.5'),'invalid curvature is explained');
+    await t.prop('drawers.handleGrip',10); t.eq(await t.eval(()=>L.drawers.handleGrip),4,'a grip that folds around the curve is rejected');
+    t.ok((await t.eval(()=>$('#st-msg').textContent)).includes('too wide for this curve'),'unsafe grip explains how to fix it');
+    await t.prop('drawers.handleGrip',30); t.eq(await t.eval(()=>L.drawers.handleGrip),4,'oversized grip is rejected');
+    await t.act('saveProject'); await t.page.fill('#dlg input[name="name"]','Custom handle'); await t.confirm();
+    await t.prop('drawers.handleCurve',0);
+    await t.act('openDlg');
+    const id=await t.eval(()=>SAVED.labels.find(x=>x.name==='Custom handle').id);
+    await t.page.selectOption('#dlg select[name="id"]',id); await t.confirm();
+    t.eq(await t.eval(()=>[L.drawers.handleCurve,L.drawers.handleGrip]),[0.5,4],'project restores customized handle');
+  },
+  'adjustable holder lips retain insertion clearance and limit label depth': async t => {
+    await t.open(); await t.prop('size.t',4);
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    const oldDepth=await t.eval(()=>{const b=meshBounds(MODEL.meshes.filter(m=>m.key.startsWith('label-1-')));return b.y1-b.y0;});
+    await t.prop('drawers.holderLipWidth',3); await t.prop('drawers.holderLipThickness',1.4);
+    const r=await t.eval(()=>{
+      const lip=meshBounds(MODEL.meshes.filter(m=>m.name==='Label holder left lip 1-1'));
+      const label=MODEL.meshes.filter(m=>m.key.startsWith('label-1-')), b=meshBounds(label);
+      const holder=MODEL.meshes.filter(m=>m.key==='holder-1');
+      const overlap=(a,b)=>{a=meshBounds([a]);b=meshBounds([b]);return ['x','y','z'].every(k=>Math.min(a[k+'1'],b[k+'1'])-Math.max(a[k+'0'],b[k+'0'])>0.001);};
+      return {width:lip.x1-lip.x0,thickness:lip.y1-lip.y0,depth:b.y1-b.y0,clear:label.every(m=>holder.every(h=>!overlap(m,h)))};
+    });
+    t.near(r.width,3.2,0.001,'lip includes the 0.2 mm attachment overlap');
+    t.near(r.thickness,1.4,0.001,'lip thickness');
+    t.ok(r.depth<=1.901&&r.depth<oldDepth-0.4&&r.clear,'insert scales to the shallower slot without intersecting the holder');
+    await t.prop('drawers.holderLipWidth',20); t.eq(await t.eval(()=>L.drawers.holderLipWidth),3,'lip wider than the holder permits is rejected');
+    await t.prop('drawers.holderLipThickness',6); t.eq(await t.eval(()=>L.drawers.holderLipThickness),1.4,'invalid lip thickness is rejected');
+    await t.act('saveProject'); await t.page.fill('#dlg input[name="name"]','Custom holder'); await t.confirm();
+    await t.prop('drawers.holderLipWidth',1);
+    await t.act('openDlg'); const id=await t.eval(()=>SAVED.labels.find(x=>x.name==='Custom holder').id);
+    await t.page.selectOption('#dlg select[name="id"]',id); await t.confirm();
+    t.eq(await t.eval(()=>[L.drawers.holderLipWidth,L.drawers.holderLipThickness]),[3,1.4],'project restores customized holder');
+  },
   'front and top-loading holder are attached to the drawer, not the label': async t => {
     await t.open(); await t.page.click('[data-design-tab="drawers"]'); await t.built();
     const r=await t.eval(()=>{
@@ -88,10 +138,11 @@ export const tests = {
       const old=drawerDefaults(); Object.assign(old.drawers,{preset:'sleeved',width:68,depth:93,height:18,wall:2,floor:2,handle:'bar',handleWidth:26,handleHeight:6,handleDepth:4,handleZ:-4,labelWidth:42,labelHeight:8});
       delete old.drawers.frontExtraWidth; delete old.drawers.frontExtraHeight; delete old.drawers.frontThickness;
       delete old.drawers.perforation;
+      delete old.drawers.handleCurve; delete old.drawers.handleGrip; delete old.drawers.holderLipWidth; delete old.drawers.holderLipThickness;
       const restored=normalizeDrawerSystem(old), dims=drawerDimensions(restored.drawers);
-      return [restored.drawers.handle,dims.drawerW,dims.drawerD,dims.drawerH,restored.drawers.perforation.floor,restored.drawers.perforation.sides,restored.drawers.labelWidth,restored.drawers.labelHeight];
+      return [restored.drawers.handle,dims.drawerW,dims.drawerD,dims.drawerH,restored.drawers.perforation.floor,restored.drawers.perforation.sides,restored.drawers.labelWidth,restored.drawers.labelHeight,restored.drawers.handleCurve,restored.drawers.handleGrip,restored.drawers.holderLipWidth,restored.drawers.holderLipThickness];
     });
-    t.eq(result,['bar',72,97,20,'solid','solid',42,8]);
+    t.eq(result,['bar',72,97,20,'solid','solid',42,8,0,0,0,0.8]);
   },
   'label fit accounts for insert depth as well as width and height': async t => {
     await t.open();
@@ -193,6 +244,39 @@ export const tests = {
     const after=await sizes();
     t.near(after.holder[0],65,0.001); t.near(after.holder[1],99,0.001);
     t.ok(after.label[1]<before.label[1]-20,'drawer uses the updated project label');
+  },
+  'each drawer views its assigned label in its own slot': async t => {
+    await t.open(); await t.act('saveAs'); await t.page.fill('#dlg input[name="name"]','Saved insert'); await t.confirm();
+    const id=await t.eval(()=>SAVED.labels.find(x=>x.name==='Saved insert').id);
+    await t.prop('size.w',40);
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    await t.page.selectOption('[data-drawer-label="1"]',id); await t.built();
+    await t.eval(()=>{for(const m of MESHES)if(m.key.startsWith('label-2-'))LAYERS_OFF.add(m.key);draw3D();});
+    await t.page.click('[data-drawer-focus="1"]');
+    const r=await t.eval(()=>{
+      const labels=MESHES.filter(m=>m.key.startsWith('label-2-')), bounds=meshBounds(labels), target=V3.controls.target;
+      let visible=false;
+      for(const x of [0.3,0.5,0.7])for(const z of [0.3,0.5,0.7]){
+        const ray=new THREE.Raycaster(new THREE.Vector3(bounds.x0+(bounds.x1-bounds.x0)*x,V3.camera.position.y,bounds.z0+(bounds.z1-bounds.z0)*z),new THREE.Vector3(0,1,0));
+        const hit=ray.intersectObjects(V3.group.children)[0];
+        if(hit&&hit.object.userData.key.startsWith('label-2-'))visible=true;
+      }
+      return {selected:L.drawers.labels.map(x=>x&&x.labelId),view:PREFS.view,visible,
+        targetX:target.x,slot:meshBounds(MESHES.filter(m=>m.key==='holder-2')),
+        orientation:[V3.camera.position.x-target.x,V3.camera.position.y<target.y,V3.camera.position.z-target.z],
+        separate:labels.every(m=>m.assemblyKey==='label-2'),assignedWidth:L.drawers.labels[1].label.size.w};
+    });
+    t.eq(r.selected,['__project',id]); t.eq(r.view,'3d');
+    t.ok(r.visible&&r.separate,'the chosen insert is visible in front of its slot and remains a separate export object');
+    t.near(r.targetX,(r.slot.x0+r.slot.x1)/2,0.001,'view targets the second drawer');
+    t.near(r.orientation[0],0,0.001); t.ok(r.orientation[1]); t.near(r.orientation[2],0,0.001);
+    t.eq(r.assignedWidth,76,'saved labels retain their selected snapshot');
+    await t.eval(id=>{SAVED.labels=SAVED.labels.filter(x=>x.id!==id);renderProps();},id);
+    t.eq(await t.page.inputValue('[data-drawer-label="1"]'),'__current','a deleted saved label remains visibly assigned as its copied snapshot');
+    await t.page.click('[data-drawer-focus="1"]');
+    await t.page.selectOption('[data-drawer-label="1"]',''); await t.built();
+    await t.page.click('[data-drawer-focus="1"]');
+    t.ok((await t.eval(()=>$('#st-msg').textContent)).includes('Choose a label'),'empty slots give actionable guidance');
   },
   'saving a standalone drawer captures its project label': async t => {
     await t.open(); await t.prop('size.w',52);
