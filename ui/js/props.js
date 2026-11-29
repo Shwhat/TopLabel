@@ -119,6 +119,10 @@ propsEl.addEventListener('change', e => {
         flash(type === 'int' ? 'Enter a whole number.' : 'Enter a finite number.'); renderProps(); return;
       }
       setP(candidate,p.replace(/^drawers\./,''),value);
+      if (p === 'drawers.perforation.floor' || p === 'drawers.perforation.sides') {
+        const def = PATTERNS[value];
+        if (def && def.w) Object.assign(candidate.perforation, { w:def.w, h:def.h, cx:def.cx, cy:def.cy, stagger:def.stagger });
+      }
       if(['drawers.width','drawers.depth','drawers.height'].includes(p))candidate.preset='custom';
     }
     try { validateDrawerSystem(candidate); }

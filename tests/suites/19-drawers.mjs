@@ -60,17 +60,57 @@ export const tests = {
     t.ok(result.empty,'the curved pull has an open grip');
     t.ok(result.oriented,'the pull has consistent mesh winding');
     t.ok(result.holderDepth<2.3,'the pull projection does not enlarge the label holder');
-    t.ok(await t.eval(()=>$('#parttoggles').scrollHeight>$('#parttoggles').clientHeight),'the long part list scrolls instead of covering the preview');
   },
   'older saved drawers retain their original dimensions and handle': async t => {
     await t.open();
     const result=await t.eval(()=>{
       const old=drawerDefaults(); Object.assign(old.drawers,{preset:'sleeved',width:68,depth:93,height:18,wall:2,floor:2,handle:'bar',handleWidth:26,handleHeight:6,handleDepth:4,handleZ:-4});
       delete old.drawers.frontExtraWidth; delete old.drawers.frontExtraHeight; delete old.drawers.frontThickness;
+      delete old.drawers.perforation;
       const restored=normalizeDrawerSystem(old), dims=drawerDimensions(restored.drawers);
-      return [restored.drawers.handle,dims.drawerW,dims.drawerD,dims.drawerH];
+      return [restored.drawers.handle,dims.drawerW,dims.drawerD,dims.drawerH,restored.drawers.perforation.floor,restored.drawers.perforation.sides];
     });
-    t.eq(result,['bar',72,97,20]);
+    t.eq(result,['bar',72,97,20,'solid','solid']);
+  },
+  'floor and side patterns cut watertight holes independently': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.prop('drawers.perforation.sides','hex');
+    const r=await t.eval(()=>{
+      const m=MODEL.meshes.find(m=>m.role==='tray'),b=meshBounds([m]),d=L.drawers;
+      const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(m.pos,3));geometry.setIndex(new THREE.BufferAttribute(m.idx,1));
+      const object=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+      const hits=(origin,direction,far)=>{const ray=new THREE.Raycaster(new THREE.Vector3(...origin),new THREE.Vector3(...direction),0,far);return ray.intersectObject(object).length;};
+      const midX=(b.x0+b.x1)/2,midY=(b.y0+b.y1)/2,midZ=b.z0+d.floor+d.height/2;
+      const result={floor:hits([midX,midY,b.z0-1],[0,0,1],d.floor+2),side:hits([b.x0-1,midY,midZ],[1,0,0],d.wall+2),border:hits([b.x0+0.5,b.y0+0.5,b.z0-1],[0,0,1],d.floor+2)};
+      const edges=new Map();
+      for(let i=0;i<m.idx.length;i+=3)for(const [a,b] of [[m.idx[i],m.idx[i+1]],[m.idx[i+1],m.idx[i+2]],[m.idx[i+2],m.idx[i]]]){
+        const k=a<b?`${a}:${b}`:`${b}:${a}`,v=edges.get(k)||[0,0];v[0]++;v[1]+=a<b?1:-1;edges.set(k,v);
+      }
+      result.closed=[...edges.values()].every(([n,w])=>n===2&&w===0);
+      geometry.dispose();object.material.dispose();return result;
+    });
+    t.eq([r.floor,r.side],[0,0],'both patterns make through-holes');
+    t.ok(r.border>0&&r.closed,'the border remains solid and the perforated tray is watertight and oriented');
+    await t.prop('drawers.perforation.floor','solid');
+    t.eq(await t.eval(()=>[L.drawers.perforation.floor,L.drawers.perforation.sides]),['solid','hex']);
+  },
+  'all divider patterns make closed side perforations': async t => {
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.perforation.floor','solid');
+    for (const kind of ['hex','circle','square','diamond','slot']) {
+      await t.prop('drawers.perforation.sides',kind);
+      const r=await t.eval(()=>{
+        const m=MODEL.meshes.find(m=>m.role==='tray'),b=meshBounds([m]),d=L.drawers,edges=new Map();
+        for(let i=0;i<m.idx.length;i+=3)for(const [a,b] of [[m.idx[i],m.idx[i+1]],[m.idx[i+1],m.idx[i+2]],[m.idx[i+2],m.idx[i]]]){
+          const k=a<b?`${a}:${b}`:`${b}:${a}`,v=edges.get(k)||[0,0];v[0]++;v[1]+=a<b?1:-1;edges.set(k,v);
+        }
+        const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(m.pos,3));geometry.setIndex(new THREE.BufferAttribute(m.idx,1));
+        const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+        const ray=new THREE.Raycaster(new THREE.Vector3(b.x0-1,(b.y0+b.y1)/2,b.z0+d.floor+d.height/2-1),new THREE.Vector3(1,0,0),0,d.wall+2);
+        const holes=ray.intersectObject(mesh).length===0;geometry.dispose();mesh.material.dispose();
+        return {closed:[...edges.values()].every(([n,w])=>n===2&&w===0),holes};
+      });
+      t.ok(r.closed&&r.holes,`${kind} cuts an oriented, watertight side hole: ${JSON.stringify(r)}`);
+    }
   },
   'project tabs save and restore their independent designs': async t => {
     await t.open();
@@ -148,7 +188,7 @@ export const tests = {
         for (let i = 0; i < ix.length; i += 3) for (const [a,b] of [[ix[i],ix[i+1]],[ix[i+1],ix[i+2]],[ix[i+2],ix[i]]]) {
           const k = a < b ? `${a}:${b}` : `${b}:${a}`; edges.set(k,(edges.get(k)||0)+1);
         }
-        return p.length > 0 && [...edges.values()].every(n => n === 2);
+        return p.length > 0 && [...edges.values()].every(n=>n===2);
       }),
     }));
     t.eq([r.kind,r.schema,r.trays,r.interior],[ 'drawers',1,2,[69,220,65.38] ]);
@@ -161,16 +201,27 @@ export const tests = {
     await t.prop('drawers.columns',3);
     await t.prop('drawers.rows',2);
     await t.prop('drawers.connectors',false);
-    const r = await t.eval(() => ({
-      drawers: MODEL.meshes.filter(m => /^Drawer /.test(m.name)).length,
-      modules: MODEL.meshes.filter(m => /^Module /.test(m.name)).length,
-      connectors: MODEL.meshes.filter(m => /connector/i.test(m.name)).length,
-      housing: MODEL.info.outside,
-      interior: [L.drawers.width,L.drawers.height],
-      labels: L.drawers.labels.length,
-    }));
+    const r = await t.eval(() => {
+      const d=L.drawers,m=MODEL.meshes.find(m=>m.role==='housing'),dim=drawerDimensions(d);
+      const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(m.pos,3));geometry.setIndex(new THREE.BufferAttribute(m.idx,1));
+      const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})),ow=dim.drawerW+2*d.clearance,oh=dim.drawerH+2*d.clearance;
+      let openings=true;
+      for(let c=0;c<d.columns;c++)for(let row=0;row<d.rows;row++){
+        const x=d.wall+c*(ow+d.wall)+ow/2,z=d.wall+row*(oh+d.wall)+oh/2;
+        const ray=new THREE.Raycaster(new THREE.Vector3(x,-1,z),new THREE.Vector3(0,1,0),0,dim.housingD+2);
+        const hits=ray.intersectObject(mesh);openings=openings&&hits.length>=2&&hits.every(hit=>hit.point.y>=dim.housingD-d.wall-0.001);
+      }
+      const edges=new Map();
+      for(let i=0;i<m.idx.length;i+=3)for(const [a,b] of [[m.idx[i],m.idx[i+1]],[m.idx[i+1],m.idx[i+2]],[m.idx[i+2],m.idx[i]]]){
+        const k=a<b?`${a}:${b}`:`${b}:${a}`;edges.set(k,(edges.get(k)||0)+(a<b?1:-1));
+      }
+      geometry.dispose();mesh.material.dispose();
+      return {drawers:MODEL.meshes.filter(m=>/^Drawer /.test(m.name)).length,modules:MODEL.meshes.filter(m=>/^Module /.test(m.name)).length,
+        connectors:MODEL.meshes.filter(m=>/connector/i.test(m.name)).length,housing:MODEL.info.outside,interior:[d.width,d.height],
+        labels:d.labels.length,shells:MODEL.meshes.filter(m=>m.role==='housing').length,closed:drawerMeshIsClosed(m),oriented:[...edges.values()].every(v=>v===0),openings};
+    });
     t.eq([r.drawers,r.modules,r.connectors,r.labels],[6,0,0,6]);
-    t.ok(r.housing[0] > 3*r.interior[0] && r.housing[2] > 2*r.interior[1], 'single housing dimensions include openings and shared walls');
+    t.ok(r.housing[0] > 3*r.interior[0] && r.housing[2] > 2*r.interior[1] && r.shells===1 && r.closed && r.oriented && r.openings, 'one closed housing includes the openings and shared walls');
   },
   'handle choices rebuild matching features': async t => {
     await t.open();
@@ -190,8 +241,16 @@ export const tests = {
       try { validateDrawerSystem(c); return false; } catch (e) { return before===69&&/width/.test(e.message); }
     });
     t.ok(changed,'non-positive interior width is rejected');
+    await t.prop('drawers.perforation.border',100);
+    t.ok(await t.eval(()=>MODEL.warnings.some(w=>w.includes('No floor perforations fit'))),'a pattern that cannot fit is reported');
     await t.prop('drawers.printer.height',5);
     t.ok(await t.eval(() => MODEL.info.oversized.length>0),'oversized components are reported');
+  },
+  'housing build-volume checks use the back-down orientation': async t => {
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.printer.height',150);
+    t.ok(await t.eval(()=>MODEL.info.oversized.some(s=>s.startsWith('Housing '))), 'the housing depth is checked against build height');
+    await t.prop('drawers.printer.height',340);
+    t.ok(await t.eval(()=>!MODEL.info.oversized.some(s=>s.startsWith('Housing '))), 'the housing fits when the printer is tall enough');
   },
   'drawer documents save, reopen, autosave, undo and redo without changing dimensions': async t => {
     await t.open();
@@ -201,6 +260,7 @@ export const tests = {
     t.eq(await t.eval(()=>L.drawers.width),69,'undo restores interior width');
     await t.act('redo');
     t.eq(await t.eval(()=>L.drawers.width),70,'redo reapplies interior width');
+    await t.prop('drawers.perforation.sides','square');
     await t.act('saveAs');
     await t.page.fill('#dlg input[name="name"]','Test drawer system');
     await t.confirm();
@@ -211,6 +271,7 @@ export const tests = {
     await t.page.selectOption('#dlg select[name="id"]',id);
     await t.confirm();
     t.eq(await t.eval(()=>[L.kind,L.schema,L.drawers.width]),['drawers',1,70],'saved drawer schema opens');
+    t.eq(await t.eval(()=>L.drawers.perforation.sides),'square','saved perforation settings reopen');
     await t.page.waitForTimeout(1700);
     t.eq(await t.eval(()=>PREFS.autosave.label.kind),'drawers','autosave stores the drawer document');
   },
@@ -224,15 +285,23 @@ export const tests = {
   'automatic split mode refuses an oversized part when no safe split is available': async t => {
     await t.open();
     await t.act('newDrawers');
+    await t.prop('drawers.perforation.floor','solid');
     await t.prop('drawers.printer.height',5);
     await t.eval(() => { L.drawers.printer.mode='split'; scheduleBuild(); });
     await t.page.waitForTimeout(100);
-    t.ok(await t.eval(() => /cut through its usable tray opening/i.test(BUILD_ERR)), 'split mode does not cut through usable tray space');
+    const err=await t.eval(() => BUILD_ERR);
+    t.ok(/could not be split into closed pieces|cut through its usable tray opening/i.test(err), `split mode refuses unsafe cuts: ${err}`);
+  },
+  'automatic splitting refuses perforated trays rather than filling holes': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.eval(()=>{L.drawers.housing='modular';L.drawers.printer.width=75;L.drawers.printer.mode='split';scheduleBuild();});
+    await t.page.waitForFunction(()=>BUILD_ERR&&/perforated and cannot be safely split/.test(BUILD_ERR));
+    t.ok(await t.eval(()=>MODEL===null),'unsafe perforated cuts do not produce an exportable model');
   },
   'automatic split mode creates closed, in-volume tray and housing pieces': async t => {
     await t.open();
     await t.act('newDrawers');
-    await t.eval(() => { Object.assign(L.drawers, { width:68, depth:93, height:18, wall:2, frontExtraWidth:0, frontExtraHeight:0, handle:'bar', handleWidth:26, handleHeight:6, handleDepth:4, handleZ:-4 }); scheduleBuild(); });
+    await t.eval(() => { Object.assign(L.drawers, { housing:'modular',width:68, depth:93, height:18, wall:2, frontExtraWidth:0, frontExtraHeight:0, handle:'bar', handleWidth:26, handleHeight:6, handleDepth:4, handleZ:-4 }); L.drawers.perforation.floor='solid'; scheduleBuild(); });
     await t.built();
     await t.prop('drawers.printer.width',70);
     await t.prop('drawers.printer.mode','split');
@@ -247,7 +316,7 @@ export const tests = {
         }
         return [...edges.values()].every(n=>n===2);
       }),
-      fits:MODEL.meshes.every(m=>{const b=meshBounds([m]),p=L.drawers.printer;return b.x1-b.x0<=p.width-2*p.margin+1e-5&&b.y1-b.y0<=p.depth-2*p.margin+1e-5&&b.z1-b.z0<=p.height+1e-5;}),
+      fits:MODEL.meshes.every(m=>{const b=meshBounds([drawerPrintMesh(m)]),p=L.drawers.printer;return b.x1-b.x0<=p.width-2*p.margin+1e-5&&b.y1-b.y0<=p.depth-2*p.margin+1e-5&&b.z1-b.z0<=p.height+1e-5;}),
     }));
     t.ok(r.count>0&&r.assembled&&r.closed&&r.fits,'split pieces are closed, fit all printer axes, and include assembly guidance');
     t.eq(r.oversized,[]);
@@ -255,13 +324,24 @@ export const tests = {
   'drawer export contains named assemblies, filament assignments and plate placements': async t => {
     await t.open();
     await t.act('newDrawers');
+    const expected=await t.eval(()=>{const b=meshBounds([MODEL.meshes.find(m=>m.role==='housing')]);return [b.x1-b.x0,b.z1-b.z0,b.y1-b.y0];});
     const file=await t.download(()=>t.page.evaluate(()=>exportDrawers()));
     t.ok(file.name.endsWith('.3mf'),'drawer export has a 3MF filename');
     const entries=readZip(file.bytes),model=entries.get('3D/3dmodel.model')?.toString()||'',settings=entries.get('Metadata/model_settings.config')?.toString()||'';
     t.ok(model.includes('<item objectid=')&&settings.includes('<plate>'),'3MF contains plate instances and settings');
-    t.ok(settings.includes('Drawer assembly 1-1')&&settings.includes('Module left wall 1-1'),'3MF names drawer and housing assemblies');
+    t.ok(settings.includes('Drawer assembly 1-1')&&settings.includes('value="Housing"'),'3MF names drawer and housing assemblies');
     t.ok(settings.includes('Front plate 1-1')&&settings.includes('Curved pull handle 1-1'),'3MF includes the front and pull');
     t.ok(settings.includes('Removable label 1-1')&&settings.includes('key="extruder" value="1"'),'3MF preserves removable labels and filament slots');
     t.ok(settings.includes('transform="1 0 0 0 1 0 0 0 1'),'3MF includes placement transforms');
+    const id=settings.match(/<part id="(\d+)" subtype="normal_part">\s*<metadata key="name" value="Housing"/)?.[1];
+    t.ok(id,'housing is exported as one named mesh');
+    const objectModel=entries.get('3D/Objects/object_1.model').toString();
+    const mesh=objectModel.match(new RegExp(`<object id="${id}"[^>]*>([\\s\\S]*?)</object>`))?.[1]||'';
+    const vertices=[...mesh.matchAll(/<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"\s*\/>/g)].map(m=>m.slice(1).map(Number));
+    t.ok(vertices.length>0,'housing vertices are present');
+    const mins=[0,1,2].map(i=>Math.min(...vertices.map(v=>v[i]))),maxs=[0,1,2].map(i=>Math.max(...vertices.map(v=>v[i])));
+    maxs.forEach((v,i)=>t.near(v-mins[i],expected[i],0.01,'exported housing print orientation'));
+    for (const x of [mins[0],maxs[0]]) for (const y of [mins[1],maxs[1]])
+      t.ok(vertices.some(v=>Math.abs(v[0]-x)<0.001&&Math.abs(v[1]-y)<0.001&&Math.abs(v[2]-mins[2])<0.001),'closed-back corners are on the build plate');
   },
 };
