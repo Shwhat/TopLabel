@@ -6,6 +6,8 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -297,9 +299,11 @@ func TestUploads(t *testing.T) {
 	if code, body := call(t, a, "POST", ts.URL+"/api/uploads?kind=svg&name=Bad", "not an image"); code != 400 || !strings.Contains(body, "not an SVG") {
 		t.Fatalf("bad svg: %d %s", code, body)
 	}
+
 	if code, body := call(t, a, "POST", ts.URL+"/api/uploads?kind=font&name=X", "wOF2xxxxxxxx"); code != 400 || !strings.Contains(body, "WOFF2") {
 		t.Fatalf("woff2: %d %s", code, body)
 	}
+
 	code, body := call(t, a, "POST", ts.URL+"/api/uploads?kind=svg&name=Star.svg", svgSym)
 	var up Upload
 	if code != 200 || json.Unmarshal([]byte(body), &up) != nil || up.Name != "Star" || up.By != "alice" {
@@ -319,5 +323,32 @@ func TestUploads(t *testing.T) {
 	}
 	if _, body := call(t, a, "GET", ts.URL+"/api/uploads", ""); strings.TrimSpace(body) != "[]" {
 		t.Fatalf("after delete: %s", body)
+	}
+}
+
+func TestCardImageUpload(t *testing.T) {
+	_, ts, _, _ := testServer(t, true)
+	a := client(t)
+	call(t, a, "POST", ts.URL+"/api/signup", `{"name":"alice","password":"password123"}`)
+	if code, _ := call(t, a, "POST", ts.URL+"/api/uploads?kind=image&name=Bad", "not an image"); code != 400 {
+		t.Fatalf("invalid image accepted: %d", code)
+	}
+	var data bytes.Buffer
+	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 3))); err != nil {
+		t.Fatal(err)
+	}
+	code, body := call(t, a, "POST", ts.URL+"/api/uploads?kind=image&name=Card", data.String())
+	var up Upload
+	if code != 200 || json.Unmarshal([]byte(body), &up) != nil || up.Kind != "image" {
+		t.Fatalf("image upload: %d %s", code, body)
+	}
+	res, err := a.Get(ts.URL + "/api/uploads/" + up.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	got, err := io.ReadAll(res.Body)
+	if err != nil || res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/png" || !bytes.Equal(got, data.Bytes()) {
+		t.Fatalf("image download: status %d, type %s, error %v", res.StatusCode, res.Header.Get("Content-Type"), err)
 	}
 }

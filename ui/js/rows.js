@@ -11,15 +11,20 @@ function styleRow(it) {
 function symBody(it) {
   const src = it.src || 'label';
   let h = `<div class="irow"><span>Source</span><select data-if="src">${SYMBOL_SOURCES.map(([k, n]) => opt(k, n, src)).join('')}</select></div>`;
-  if (src === 'label') return h + '<div class="note">Rarity, style and color are in the Symbol group.</div>';
-  if (src === 'set') { const st = SETS_BY_CODE.get(it.set); h += `<div class="irow"><span>Set code</span><input data-if="set" value="${esc(it.set || '')}" placeholder="NEO" style="width:70px"><span class="note" style="margin:0">${esc(st ? fixDashes(st.name) : it.set ? 'Not in the library' : '')}</span></div><div class="irow"><span>Rarity</span><select data-if="rarity">${RARITY_OPTS.map(([k, n]) => opt(k, n, it.rarity || 'C')).join('')}</select></div>`; }
+  if (src === 'label') {
+    const st=L.set, rs=st && st.src==='vectors' ? st.rarities || [] : [];
+    return h + (rs.length ? `<div class="irow"><span>Symbol variant</span><select data-if="variant">${opt('','Use design rarity',it.variant || '')}${rs.map(r=>opt(r,rarityName(r),it.variant)).join('')}</select></div>` : '') + '<div class="note">Style and color are in the Symbol group.</div>';
+  }
+  if (src === 'set') { const st = SETS_BY_CODE.get(it.set), variants=st && st.src==='vectors' && st.rarities && st.rarities.length ? st.rarities.map(r=>[r,rarityName(r)]) : RARITY_OPTS; h += `<div class="irow"><span>Set code</span><input data-if="set" value="${esc(it.set || '')}" placeholder="NEO" style="width:70px"><span class="note" style="margin:0">${esc(st ? fixDashes(st.name) : it.set ? 'Not in the library' : '')}</span></div><div class="irow"><span>Symbol variant</span><select data-if="rarity">${variants.map(([k, n]) => opt(k, n, it.rarity || 'C')).join('')}</select></div>`; }
   if (src === 'wm') h += `<div class="irow"><span>Symbol</span><select data-if="wm"><option value="">Choose...</option>${(LIB.watermarks || []).slice().sort(natCmp).map(n => opt(n, n.replace(/^./, c => c.toUpperCase()), it.wm)).join('')}</select></div>`;
   if (src === 'upload') { const ups = UPLOADS.filter(u => u.kind === 'svg'); h += `<div class="irow"><span>SVG</span><select data-if="up"><option value="">${ups.length ? 'Choose...' : 'No uploaded SVGs yet'}</option>${ups.map(u => opt(u.id, u.name, it.up)).join('')}</select><button class="lnk" data-act="uploadSvg">Upload...</button></div>`; }
   return h + styleRow(it);
 }
 function gridBody(it) {
+  const variants=[...new Set((it.codes||[]).flatMap(code=>(SETS_BY_CODE.get(code)||{}).rarities||[]))];
+  const opts=variants.length?variants.map(r=>[r,rarityName(r)]):RARITY_OPTS;
   return `<div class="irow"><span>Sets</span><input data-if="codes" value="${esc((it.codes || []).join(', '))}" placeholder="NEO, BLB, DSK" style="flex:1"></div>
-    <div class="irow"><span>Columns</span><input type="number" step="1" min="0" data-if="cols" value="${esc(it.cols || '')}" placeholder="Auto" style="width:60px"><span>Rarity</span><select data-if="rarity">${RARITY_OPTS.map(([k, n]) => opt(k, n, it.rarity || 'C')).join('')}</select></div>
+    <div class="irow"><span>Columns</span><input type="number" step="1" min="0" data-if="cols" value="${esc(it.cols || '')}" placeholder="Auto" style="width:60px"><span>Variant</span><select data-if="rarity">${opts.map(([k, n]) => opt(k, n, it.rarity || 'C')).join('')}</select></div>
     ${(it.codes || []).filter(c => !SETS_BY_CODE.has(c)).length ? `<div class="note">Not in the library: ${esc(it.codes.filter(c => !SETS_BY_CODE.has(c)).join(', '))}</div>` : ''}${styleRow(it)}`;
 }
 // the Position sections a person opened stay open while the panel is redrawn
@@ -85,7 +90,7 @@ function rowsChange(t) {
   else if (['x', 'y', 'scale', 'rot'].includes(t.dataset.if)) { const n = parseFloat(v), def = t.dataset.if === 'scale' ? 100 : 0; posCommit(() => { it[t.dataset.if] = Number.isFinite(n) ? (t.dataset.if === 'scale' ? clamp(n, 5, 1000) : Math.round(n * 1e4) / 1e4) : def; }); }
   else if (t.dataset.if === 'src') rowsCommit(() => { it.src = v; if (v !== 'label') { it.style = it.style || 'detail'; it.slot = it.slot || L.symbol.slot; it.slot2 = it.slot2 || L.symbol.slot2; it.rarity = it.rarity || 'C'; if (v === 'set' && !it.set) it.set = L.set ? L.set.code : ''; } });
   else if (t.dataset.if === 'set') rowsCommit(() => { it.set = v.trim().toUpperCase(); });
-  else if (['rarity', 'wm', 'up', 'style'].includes(t.dataset.if)) rowsCommit(() => { it[t.dataset.if] = v; });
+  else if (['rarity', 'variant', 'wm', 'up', 'style'].includes(t.dataset.if)) rowsCommit(() => { it[t.dataset.if] = v; });
   else if (t.dataset.if === 'codes') rowsCommit(() => { it.codes = v.toUpperCase().split(/[\s,;]+/).filter(Boolean); });
   else if (t.dataset.if === 'cols') rowsCommit(() => { const n = parseInt(v, 10); it.cols = n > 0 ? n : 0; });
   else if (t.dataset.if === 'size') { const n = parseFloat(v); if (!(n > 0)) { flash('Enter a number above 0'); renderProps(); return true; } rowsCommit(() => { it.size = Math.round(n * 1e4) / 1e4; }); }

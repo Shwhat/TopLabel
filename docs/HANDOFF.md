@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.14.0, 2026-11-29. This document is updated with every build.
+Version 0.15.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -27,7 +27,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `main.go` | Config from environment, page assembly, routes, accounts, data files, health check |
 | `auth.go` | Password hashing (PBKDF2), session token hashing, rate limiter (copied from OpenSchem) |
 | `store.go` | Users, sessions and the allow-listed data files (`labels.json`, `prefs.json` per user; `arrangements.json`, `presets.json` shared) |
-| `uploads.go` | Uploaded SVG symbols and fonts in `shared/uploads` with `uploads.json`; routes `/api/uploads` (list, POST with `?kind=svg|font&name=`, GET file, DELETE) |
+| `uploads.go` | Uploaded SVG symbols, fonts and card images in `shared/uploads` with `uploads.json`; routes `/api/uploads` (list, POST with `?kind=svg|font|image&name=`, GET file, DELETE) |
 | `library.go` | Symbol library: refresh (GitHub tarball, Scryfall sets, Scryfall mana symbols to `mana/` and `mana.json`, Scryfall icons), atomic swap, set index with alias and route matching |
 | `server_test.go` | Go tests with a fake GitHub and Scryfall |
 | `assets/fonts/` | 33 Fontsource font families (WOFF, latin) and `fonts.json`; rebuilt by `tools/fonts.mjs` |
@@ -77,7 +77,8 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - Curved-pull shape and grip width and holder lip width and thickness are stored in the drawer document; 0 selects the original automatic grip or lip width. Each drawer has a front-on label view. Project-label selections follow the Labels tab; saved-label selections are snapshots.
 - New drawers have thickness-driven three-sided housing overlap and configurable rounded or chamfered tray corners and rim. Adjustable divider grooves cut the side walls; conflicting side perforations are omitted with a warning. Square and angled pulls and bottom-flattened handles are supported. Drawer controls can resize both project designs to their slots.
 - New project creates all three designs; named project profiles are stored in shared presets. Automatic sizing updates project designs, and settings export captures all three documents and filament information.
-- Housing-aligned fronts use per-edge gaps; older documents keep their original alignment. Project dividers appear in the middle groove and are separate print objects. Rear magnet pockets use inward-wound void shells and preview-only magnet meshes; validate the sliced cavities and physical pause layers before use.
+- Housing-aligned fronts use per-edge gaps and optional recessed frames; older documents keep their original alignment and unrecessed fronts. Project dividers appear in the groove nearest quarter depth and are separate print objects. Rear magnet pockets use inward-wound void shells and preview-only magnet meshes; validate the sliced cavities and physical pause layers before use.
+- Drawer previews show one half-open drawer, adjustable sleeved cards with optional uploaded backs, and independently controlled visibility and opacity. These preview changes do not alter printed geometry.
 - Library refresh downloads into `library/new-<time>`, swaps it with `library/current` only when every step worked, and removes leftovers on start.
 
 ## Tests
@@ -89,6 +90,11 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 ## Open bugs
 
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
+
+## Resolved reports in 0.15.0
+
+- Housing faces were not recessed flush inside a frame, and the drawer preview did not initially show the full system with one half-open drawer.
+- Divider positioning, card previews, compact Properties groups, independent visibility and opacity, and per-item symbol variants needed improvement.
 
 ## Resolved reports in 0.14.0
 
@@ -116,8 +122,6 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.10.0 adds configurable floor and side perforations using divider patterns, and exports housings as one-piece meshes with their closed backs down. Existing saved drawers remain solid. New drawers retain the example-sized interior, front and curved pull introduced in 0.9.0. Divider grooves are not reproduced.
+0.15.0 adds flush recessed housing fronts and richer previews. The supplied reference images are not distributed with the application; users may upload card backs they have permission to use.
 
-0.11.0 uses the supplied STEP as a dimensional reference for a 65 x 99 mm top-loading label opening. Front and holder parts overlap and export in the drawer object; label inserts export separately. The STEP is not included in the repository. Physical fit and strength remain unverified.
-
-The test runner requires Go on PATH to build the embedded server. Physical test prints and slicer validation are still required before describing any fit or clearance as proven.
+The test runner requires Go on PATH to build the embedded server. Physical test prints, slicer validation, magnet pause layers, fit and strength remain unverified.

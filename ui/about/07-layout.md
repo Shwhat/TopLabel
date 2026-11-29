@@ -86,8 +86,8 @@ A set symbol item shows the label's own symbol unless its **Source** says otherw
 
 | Source | Shows | Settings |
 |---|---|---|
-| This label's symbol | The symbol of the label's set, land or watermark | Rarity, style and colors in the Symbol group |
-| Another set | The symbol of any set in the library | Set code, Rarity, Style and colors of its own |
+| This label's symbol | The symbol of the label's set, land or watermark | Optional per-item variant; style and colors in the Symbol group |
+| Another set | The symbol of any set in the library | Set code, variant, style and colors of its own |
 | Land or watermark | A basic land symbol or an mtg-vectors watermark | Symbol, Style and colors of its own |
 | Uploaded SVG | An SVG uploaded to the server (Library, Upload SVG symbol; see [Sets and the symbol library](/about/sets-and-library)) | SVG (Upload... adds one), Style and colors of its own |
 

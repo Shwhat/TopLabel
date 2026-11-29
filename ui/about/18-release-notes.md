@@ -2,6 +2,13 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.15.0 (2026-11-29): Recessed fronts and workspace previews
+
+- Add framed housing recesses for flush drawer faces, preserving earlier projects.
+- Preview one half-open drawer, a divider near quarter depth, card backs and magnet cavities.
+- Organize properties into collapsible groups and move preview visibility and per-part opacity into the panel.
+- Choose optimized set-symbol variants for individual symbol items.
+
 ## 0.14.0 (2026-11-29): Project and drawer refinements
 
 - Add shared project profiles, fresh three-design projects, settings exports, automatic sizing and adjustable label clearances.

@@ -21,6 +21,15 @@ const part = (t, key) => t.eval(k => { const p = MODEL.parts.find(x => x.key ===
 const openEdges = t => t.eval(() => MESHES.map(m => { const c = new Map(); for (let i = 0; i < m.idx.length; i += 3) for (const [a, b] of [[m.idx[i], m.idx[i + 1]], [m.idx[i + 1], m.idx[i + 2]], [m.idx[i + 2], m.idx[i]]]) { const k = a < b ? a + ',' + b : b + ',' + a; c.set(k, (c.get(k) || 0) + 1); } return [...c.values()].filter(v => v !== 2).length; }));
 
 export const tests = {
+  'each set symbol item can choose an optimized variant': async t => {
+    await t.open(); await t.pickSet('CON');
+    await field(t,0,0,'variant','80');
+    t.eq(await t.eval(()=>symbolURL(L,L.arr.rows[0].items[0])), '/api/library/set/CONF/80.svg');
+    await t.act('addRowSymbol'); await field(t,3,0,'src','set'); await field(t,3,0,'set','ECL');
+    await field(t,3,0,'rarity','RED');
+    t.eq(await t.eval(()=>symbolURL(L,L.arr.rows[3].items[0])), '/api/library/set/ECL/RED.svg');
+    t.ok(await part(t,'sym_3_0'),'variant produces printable symbol geometry');
+  },
   'symbol items from another set, a watermark and an uploaded SVG, each in its own color': async t => {
     await t.open(); await t.pickSet('NEO');
     await t.act('addRowSymbol');

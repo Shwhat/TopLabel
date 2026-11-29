@@ -40,19 +40,56 @@ export const tests = {
     await t.act('undo');
     t.ok(await t.eval(()=>L.drawers.autoFit&&!!projectDesign('label').drawerFitReference),'undo restores automatic fitting');
   },
-  'project divider appears in one center slot per drawer and prints separately': async t => {
+  'project divider appears in the slot nearest quarter depth and prints separately': async t => {
     await t.open(); await t.act('newProject'); await t.page.click('[data-design-tab="drawers"]'); await t.built();
     t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='divider').length),0);
     await t.prop('drawers.slotCount',3); await t.prop('drawers.autoFit',true);
     const r=await t.eval(()=>{
       const groups=MODEL.meshes.filter(m=>m.role==='divider'), drawer=MODEL.meshes.find(m=>m.role==='tray'), b=meshBounds(groups.filter(m=>m.assemblyKey==='divider-1')), tray=meshBounds([drawer]);
-      return {groups:[...new Set(groups.map(m=>m.assemblyKey))],y:(b.y0+b.y1)/2,expected:tray.y0+L.drawers.wall+drawerSlotPositions(L.drawers)[1],flat:meshBounds(groups.map(drawerPrintMesh))};
+      return {groups:[...new Set(groups.map(m=>m.assemblyKey))],y:(b.y0+b.y1)/2,expected:tray.y0+L.drawers.wall+drawerSlotPositions(L.drawers)[2],flat:meshBounds(groups.map(drawerPrintMesh))};
     });
     t.eq(r.groups,['divider-1','divider-2']);
-    t.near(r.y,r.expected,0.01,'divider is centered in the middle slot');
+    t.near(r.y,r.expected,0.01,'divider is centered in the nearest slot to quarter depth');
     t.ok(r.flat.z1-r.flat.z0<4,'divider is rotated flat for printing');
     await t.prop('drawers.slotCount',0);
     t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='divider').length),0);
+  },
+  'preview opens only the bottom-right drawer without changing exported parts': async t => {
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.rows',2);
+    const r=await t.eval(()=>{
+      const d=L.drawers, tray=i=>MODEL.meshes.find(m=>m.key===`drawer-${i}`), shown=i=>MESHES.find(m=>m.key===`drawer-${i}`);
+      return Array.from({length:4},(_,i)=>meshBounds([shown(i+1)]).y0-meshBounds([tray(i+1)]).y0);
+    });
+    const d=await t.eval(()=>L.drawers);
+    for(let i=0;i<4;i++) t.near(r[i],d.pullOut-(i===1?d.depth/2:0),0.001,'preview-only drawer offset');
+    t.ok(await t.eval(()=>MODEL.meshes.every(m=>m.role!=='card-preview'&&m.role!=='cavity-preview')),'preview aids are excluded from print exports');
+  },
+  'preview controls independently change opacity and cavity visibility': async t => {
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.magnetCount',1);
+    await t.page.locator('details.property-group', {hasText:'Model visibility and opacity'}).locator('summary').click();
+    await t.page.uncheck('#parttoggles input[data-layer="preview-cavities"]');
+    t.ok(await t.eval(()=>!V3.group.children.some(m=>m.userData.key.startsWith('cavity-preview-'))),'cavities can be hidden');
+    t.ok(await t.eval(()=>V3.group.children.some(m=>m.userData.key.startsWith('magnet-preview-'))),'magnets remain visible');
+    await t.page.locator('#parttoggles [data-opacity="housing"]').fill('40');
+    await t.page.locator('#parttoggles [data-opacity="housing"]').dispatchEvent('change');
+    t.near(await t.eval(()=>V3.group.children.find(m=>m.userData.key==='housing').material.opacity),0.4,0.001,'housing opacity');
+  },
+  'uploaded card backs and sleeve dimensions are preview only': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.prop('drawers.cardWidth',65); await t.prop('drawers.cardHeight',90);
+    await t.prop('drawers.slotStart',55); await t.prop('drawers.slotCount',1);
+    const chooser=t.page.waitForEvent('filechooser');
+    await t.page.click('[data-card-upload]');
+    await (await chooser).setFiles({name:'card.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC','base64')});
+    await t.page.waitForFunction(()=>L.drawers.cardImage && CARD_TEXTURES.get(L.drawers.cardImage),null,{timeout:20000}); await t.built();
+    const r=await t.eval(()=>{
+      const card=MESHES.find(m=>m.role==='card-preview'),b=meshBounds([card]);
+      const object=V3.group.children.find(m=>m.userData.key===card.key), tray=meshBounds([MESHES.find(m=>m.key==='drawer-1')]);
+      return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardY:b.y0,slotY:tray.y0+L.drawers.wall+L.drawers.slotStart+L.drawers.slotWidth/2};
+    });
+    t.near(r.width,65,0.001,'sleeve width');t.near(r.height,90,0.001,'sleeve height');
+    t.ok(r.texture&&r.uv&&!r.exported,'uploaded image and UV coordinates are shown only in preview');
+    t.ok(r.cardY>r.slotY,'card does not intersect the divider at quarter depth');
   },
   'new projects and shared profiles restore all three designs': async t => {
     await t.open(); await t.prop('size.w',88); await t.act('saveProjectProfile');
@@ -100,8 +137,11 @@ export const tests = {
     });
     t.ok(r.tray&&r.housing&&!r.exported&&r.preview===8,'each drawer and housing contains closed pockets, with preview-only magnets');
     t.ok(r.note.includes('drawer magnets before the roof')&&r.note.includes('housing magnets before the roof'),'the pause heights are reported');
-    await t.prop('drawers.showMagnets',false);
-    t.eq(await t.eval(()=>MESHES.filter(m=>m.role==='magnet-preview').length),0);
+    await t.page.locator('details.property-group', {hasText:'Model visibility and opacity'}).locator('summary').click();
+    const before=await t.eval(()=>JSON.stringify(L));
+    await t.page.uncheck('#parttoggles input[data-layer="preview-magnets"]');
+    t.ok(await t.eval(()=>!V3.group.children.some(m=>m.userData.key.startsWith('magnet-preview-'))),'magnets are hidden');
+    t.eq(await t.eval(()=>JSON.stringify(L)),before,'magnet visibility does not change the document');
   },
   'magnet cavity shells subtract the expected volume from the rear wall': async t => {
     await t.open(); await t.act('newDrawers');
@@ -175,7 +215,7 @@ export const tests = {
     });
     t.eq(result.interior,[69,220,65.38]);
     result.body.forEach((v,i)=>t.near(v,[76,227,67.38][i],0.01,'tray exterior'));
-    result.front.forEach((v,i)=>t.near(v,[88.825,113.15][i],0.01,'front exterior'));
+    result.front.forEach((v,i)=>t.near(v,[85.825,111.65][i],0.01,'front exterior'));
     t.near(result.depth,231,0.01,'drawer depth excluding pull');
     result.handle.forEach((v,i)=>t.near(v,[63,15.9,6][i],0.15,'pull dimensions'));
     t.ok(result.empty,'the curved pull has an open grip');
@@ -254,7 +294,7 @@ export const tests = {
     t.ok(r.separate&&r.labelTop<=r.slotTop+0.001,'the insert remains separate and fits the open-top slot');
   },
   'front overlaps each housing opening on three sides without colliding when closed': async t => {
-    await t.open(); await t.act('newDrawers'); await t.prop('drawers.rows',2); await t.prop('drawers.frontThickness',5);
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.recessFront',false); await t.prop('drawers.rows',2); await t.prop('drawers.frontThickness',5);
     await t.eval(()=>{L.drawers.pullOut=0.1;scheduleBuild();}); await t.built();
     for (const construction of ['single','modular']) {
       await t.prop('drawers.housing',construction);
@@ -286,6 +326,36 @@ export const tests = {
         }
       }
     }
+  },
+  'recessed fronts sit flush inside closed one-piece housing frames': async t => {
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.rows',2);
+    await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
+    for (const construction of ['single','modular']) {
+      await t.prop('drawers.housing',construction);
+      const r=await t.eval(construction=>{
+        const d=L.drawers,dim=drawerDimensions(d),gap=d.connectors?d.connectorClearance:0,results=[];
+        const housing=MODEL.meshes.filter(m=>m.role==='housing');
+        for(let i=0;i<d.columns*d.rows;i++){
+          const row=Math.floor(i/d.columns),col=i%d.columns;
+          const m=construction==='single'?housing[0]:housing[i];
+          const ox=construction==='single'?0:col*(dim.moduleW+gap),oz=construction==='single'?0:row*(dim.moduleH+gap);
+          const fb=drawerFrontBounds(construction==='single'?dim.housingW:dim.moduleW,construction==='single'?dim.housingH:dim.moduleH,dim.housingWall,construction==='single'?d.columns:1,construction==='single'?d.rows:1,construction==='single'?col:0,construction==='single'?row:0,d);
+          const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.BufferAttribute(m.pos,3));geom.setIndex(new THREE.BufferAttribute(m.idx,1));
+          const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),object=new THREE.Mesh(geom,material);
+          const ray=(x,z)=>new THREE.Raycaster(new THREE.Vector3(x,-1,z),new THREE.Vector3(0,1,0)).intersectObject(object)[0].point.y;
+          const z=oz+(fb.z0+fb.z1)/2;
+          const front=meshBounds(MODEL.meshes.filter(q=>q.key===`holder-${i+1}`));
+          results.push({lip:ray(ox+fb.x0-d.frontGap-d.frameWidth/2,z),back:ray(ox+fb.x0+0.1,z),frontY:front.y0});
+          geom.dispose();material.dispose();
+        }
+        return {closed:housing.every(drawerMeshIsClosed),count:housing.length,results,thickness:d.frontThickness};
+      },construction);
+      t.ok(r.closed,'recessed housings remain watertight');
+      t.eq(r.count,construction==='single'?1:4,'housing remains one piece per housing');
+      for(const q of r.results){t.near(q.lip,0,0.001,'frame at front plane');t.near(q.back,r.thickness,0.001,'recess ends at tray opening');t.near(q.frontY,0,0.001,'holder face is flush with frame');}
+    }
+    const old=await t.eval(()=>{const doc=drawerDefaults();delete doc.drawers.recessFront;return normalizeDrawerSystem(doc).drawers.recessFront;});
+    t.eq(old,false,'older projects retain their unrecessed fronts');
   },
   'rounded and chamfered tray edges and top-opening slots form closed printable geometry': async t => {
     await t.open(); await t.act('newDrawers');

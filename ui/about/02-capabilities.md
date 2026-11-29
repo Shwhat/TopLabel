@@ -25,6 +25,7 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Square, rounded or chamfered top edge of any size.
 - Layout rows from top to bottom, each with items side by side: set symbol, text, set code, mana symbols and symbol grid; rows and items can be added, moved and removed, and rows can have a fixed height.
 - Several symbols on one label, each from its own set, land, watermark or uploaded SVG, in its own style and colors.
+- Choose available optimized set-symbol variants for each symbol item.
 - Symbol grids of any number of sets in rows and columns, for symbol sheets.
 - Every item can be moved, scaled and turned, by typing values or by dragging it and its handles in the 2D layout.
 - Mana symbols from Scryfall, any number in a row, evenly spaced, each with its own color and its own style (pip or icon), with presets for single colors, the guilds, shards, wedges and all five colors.
@@ -48,6 +49,8 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 ### Drawer systems
 
+- Recess drawer faces flush inside adjustable housing frames; preview cards, magnet cavities and one half-open drawer.
+- Collapse Properties groups and adjust preview visibility and opacity per part.
 - New drawer system builds configurable card trays from independent interior width, depth and height measurements, with editable catalog, sleeved-card and toploader starting presets. The default catalog front and curved pull are sized from the supplied drawer example.
 - Set row and column counts and choose individual stackable modules or one housing with repeated openings. The panel reports drawer usable space and calculated outside dimensions.
 - Adjust wall and floor thickness, divider-style floor and side perforations, per-side drawer clearance, handle type and position, curved-pull shape and grip width, holder lip width and thickness, and optional module connectors.

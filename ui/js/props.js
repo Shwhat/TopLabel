@@ -13,15 +13,33 @@ function pSel(label, path, opts, type = 'str', after = '') {
   return `<div class="prow"><label>${label}</label><div class="pair"><select data-p="${path}" data-t="${type}">${opts.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === v ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select>${after}</div></div>`;
 }
 const slotSel = (label, path) => pSel(label, path, slotOpts(), 'int', `<span class="sw" style="background:${slotColor(getP(L, path))}"></span>`);
+const PROPERTY_OPEN = new Map();
+function rememberPropertyTree(el) {
+  for(const d of el.querySelectorAll('details.property-group')) PROPERTY_OPEN.set(d.dataset.group,d.open);
+}
+function propertyTree(el) {
+  for(const group of [...el.querySelectorAll(':scope > .pgrp')]) {
+    const heading=group.querySelector(':scope > h4'); if(!heading) continue;
+    const key=L.kind+':'+heading.childNodes[0].textContent.trim(), details=document.createElement('details'), summary=document.createElement('summary');
+    details.className='pgrp property-group'; details.dataset.group=key;
+    details.open=PROPERTY_OPEN.has(key)?PROPERTY_OPEN.get(key):true;
+    summary.innerHTML=heading.innerHTML; heading.remove(); details.append(summary,...group.childNodes); group.replaceWith(details);
+  }
+  const details=document.createElement('details'); details.className='pgrp property-group'; details.dataset.group=L.kind+':Model visibility';
+  details.open=PROPERTY_OPEN.get(details.dataset.group)||false;
+  details.innerHTML='<summary>Model visibility and opacity</summary><div id="parttoggles"></div>';
+  el.appendChild(details); renderPartToggles();
+}
 function fontOpts() {
   const cats = [...new Set(LIB.fonts.map(f => f.cat))];
   return cats.map(c => `<optgroup label="${esc(c)}">${LIB.fonts.filter(f => f.cat === c).map(f => `<option value="${f.id}" ${f.id === L.text.font ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>`).join('');
 }
 function renderProps() {
   const el = $('#props'); if (!el || !L) return;
+  rememberPropertyTree(el);
   if (L.kind === 'drawers') {
     const ae=document.activeElement,focus=ae&&el.contains(ae)?{p:ae.dataset.p,s:ae.selectionStart,e:ae.selectionEnd}:null;
-    el.innerHTML=drawerProps() + '<div class="btnrow"><button class="btn small" data-act="exportSettings">Export current settings</button><button class="btn small" data-act="exportAllSettings">Export all settings</button></div>';renderWarnings();
+    el.innerHTML=drawerProps() + '<div class="btnrow"><button class="btn small" data-act="exportSettings">Export current settings</button><button class="btn small" data-act="exportAllSettings">Export all settings</button></div>';propertyTree(el);renderWarnings();
     const f=focus&&focus.p?el.querySelector(`[data-p="${focus.p}"]`):null;
     if(f){f.focus();try{if(focus.s!=null)f.setSelectionRange(focus.s,focus.e);}catch(e){}}
     return;
@@ -60,7 +78,7 @@ function renderProps() {
     ${L.div.back.mode !== 'off' ? pIn('Sunk (mm)', 'div.back.sink') : ''}<div class="note">The back carries the same symbol and text, mirrored so they read from behind. It lies on the print bed, so it can be flush or engraved but not raised.</div></div>` : ''}
   <div class="pgrp"><h4>Colors <button class="lnk" data-act="paletteDlg">Filament colors...</button></h4>${slotSel('Base', 'base.slot')}
     <div class="note">Numbers are filament slots in the slicer.</div></div>`;
-  renderWarnings();
+  propertyTree(el); renderWarnings();
   if (focus) {
     const q = focus.p ? `[data-p="${focus.p}"]` : focus.ln !== undefined ? `[data-ln="${focus.ln}"][data-lf="${focus.lf}"]` : '';
     const f = q && el.querySelector(q); if (f) { f.focus(); try { if (focus.s != null) f.setSelectionRange(focus.s, focus.e); } catch (e) {} }
@@ -94,6 +112,13 @@ const EDGE_OPTS = [['none', 'Square'], ['round', 'Rounded'], ['chamfer', 'Chamfe
 const propsEl = $('#props');
 propsEl.addEventListener('change', e => {
   const t = e.target, p = t.dataset.p;
+  if(t.dataset.layer) {
+    const key=t.dataset.layer;
+    if(key==='preview-magnets') MAGNET_VISIBILITY=t.checked;
+    else t.checked?LAYERS_OFF.delete(key):LAYERS_OFF.add(key);
+    draw2D();draw3D();return;
+  }
+  if(t.dataset.opacity) { LAYER_OPACITY.set(t.dataset.opacity,Number(t.value)/100);draw3D();return; }
   if (L.kind === 'drawers') {
     const candidate = clone(L.drawers);
     if (t.hasAttribute('data-drawer-preset')) {
@@ -174,6 +199,17 @@ propsEl.addEventListener('change', e => {
   }
 });
 propsEl.addEventListener('click', e => {
+  if(e.target.closest('[data-card-upload]')) {
+    if(!host.has) { flash('Card image uploads require the server.'); return; }
+    const doc=L;
+    const input=document.createElement('input'); input.type='file';input.accept='image/png,image/jpeg';
+    input.onchange=async()=>{
+      const file=input.files[0];if(!file)return;
+      try { const up=await host.upload('image',file.name,file);if(L===doc && L.kind==='drawers') commit(()=>{L.drawers.cardImage=up.id;});else flash('Card image uploaded. Select it in the Drawers tab.'); }
+      catch(err) { flash('Could not upload card image: '+err.message); }
+    };
+    input.click();return;
+  }
   const focus = e.target.closest('[data-drawer-focus]');
   if (focus && L.kind === 'drawers') { focusDrawerLabel(Number(focus.dataset.drawerFocus)); return; }
   rowsClick(e.target);

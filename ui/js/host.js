@@ -94,7 +94,7 @@ function symbolURL(l, it) {
   if (s.src === 'wm') return s.wm ? `/api/library/watermark/${encodeURIComponent(s.wm)}.svg` : '';
   const st = s === l.symbol ? l.set : (s.set ? (SETS_BY_CODE.get(s.set) || null) : null); if (!st) return '';
   if (st.src === 'vectors') {
-    const rs = st.rarities || [], want = s.rarity || 'C', r = rs.length && !rs.includes(want) ? (rs.includes('C') ? 'C' : rs[0]) : want;
+    const rs = st.rarities || [], want = (s === l.symbol && it && it.variant) || s.rarity || 'C', r = rs.length && !rs.includes(want) ? (rs.includes('C') ? 'C' : rs[0]) : want;
     return `/api/library/set/${encodeURIComponent(st.folder)}/${encodeURIComponent(r)}.svg`;
   }
   if (st.src === 'scryfall') return `/api/library/icon/${encodeURIComponent(String(st.icon).toLowerCase())}.svg`;

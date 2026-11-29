@@ -22,6 +22,10 @@ async function runBuild() {
   if (L.kind === 'drawers') renderWarnings();
 }
 const LAYERS_OFF = new Set();
+const LAYER_OPACITY = new Map(), CARD_TEXTURES = new Map();
+let MAGNET_VISIBILITY = null;
+const layerVisible = key => key === 'preview-magnets' && L.kind === 'drawers' ? (MAGNET_VISIBILITY === null ? L.drawers.showMagnets : MAGNET_VISIBILITY) : !LAYERS_OFF.has(key);
+const previewLayerKey = m => m.role==='magnet-preview'?'preview-magnets':m.role==='cavity-preview'?'preview-cavities':m.role==='card-preview'?'preview-cards':m.key;
 const surfaceDark = () => PREFS.surface === 'dark';
 
 // ---------- 2D ----------
@@ -39,7 +43,7 @@ function draw2D() {
   if (MODEL.kind === 'drawers') {
     const b = meshBounds(MESHES), pad = 15;
     svg.setAttribute('viewBox',`${b.x0-pad} ${-b.z1-pad} ${b.x1-b.x0+pad*2} ${b.z1-b.z0+pad*2}`);
-    svg.innerHTML = MESHES.filter(m => !LAYERS_OFF.has(m.key)).map(m => {
+    svg.innerHTML = MESHES.filter(m => layerVisible(previewLayerKey(m))).map(m => {
       const b = meshBounds([m]);
       return `<rect x="${b.x0}" y="${-b.z1}" width="${b.x1-b.x0}" height="${Math.max(.5,b.z1-b.z0)}" fill="${slotColor(m.slot)}" fill-opacity=".3" stroke="${slotColor(m.slot)}" stroke-width=".5"><title>${esc(m.name)}</title></rect>`;
     }).join('');
@@ -136,11 +140,28 @@ function draw3D() {
   init3D(); if (!V3.renderer) return;
   for (const c of [...V3.group.children]) { V3.group.remove(c); c.geometry.dispose(); c.material.dispose(); }
   for (const m of MESHES) {
-    if (LAYERS_OFF.has(m.key)) continue;
+    const layer=previewLayerKey(m);
+    if (!layerVisible(layer)) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
     const ng = geo.toNonIndexed(); ng.computeVertexNormals(); geo.dispose();
-    const ghost = L.kind==='drawers' && L.drawers.magnetCount && L.drawers.showMagnets && ['tray','housing'].includes(m.role);
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview' ? '#b9c9d4' : slotColor(m.slot)), roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:!!ghost, opacity:ghost?0.35:1, depthWrite:!ghost });
+    const opacity=LAYER_OPACITY.has(layer)?LAYER_OPACITY.get(layer):1;
+    let texture=null;
+    if(m.role==='card-preview' && L.kind==='drawers' && L.drawers.cardImage) {
+      const upload=uploadById(L.drawers.cardImage);
+      if(upload && upload.kind==='image') {
+        if(!CARD_TEXTURES.has(upload.id)) {
+          CARD_TEXTURES.set(upload.id,null);
+          new THREE.TextureLoader().load(`/api/uploads/${encodeURIComponent(upload.file)}`,tex=>{CARD_TEXTURES.set(upload.id,tex);draw3D();},undefined,()=>{CARD_TEXTURES.delete(upload.id);flash('Could not load the card preview image.');});
+        }
+        texture=CARD_TEXTURES.get(upload.id);
+        if(texture) {
+          const b=meshBounds([m]), p=ng.getAttribute('position'), uv=[];
+          for(let i=0;i<p.count;i++) uv.push((p.getX(i)-b.x0)/(b.x1-b.x0),(p.getZ(i)-b.z0)/(b.z1-b.z0));
+          ng.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+        }
+      }
+    }
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?(texture?'#ffffff':'#bd9b67'):slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1 });
     const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; V3.group.add(mesh);
   }
   const key = L.kind;
@@ -179,8 +200,15 @@ function snapshotPNG(size = 512) {
   return new Promise(res => V3.renderer.domElement.toBlob(b => res(b), 'image/png'));
 }
 function renderPartToggles() {
-  const el = $('#parttoggles'); if (!el || !MODEL) return;
-  el.innerHTML = MODEL.parts.map(p => `<label title="Show or hide this part"><input type="checkbox" data-layer="${p.key}" ${LAYERS_OFF.has(p.key) ? '' : 'checked'}><i style="background:${slotColor(p.slot)}"></i>${esc(p.name)}</label>`).join('');
+  const el = $('#parttoggles'); if (!el) return;
+  if(!MODEL) { el.innerHTML=''; return; }
+  const items=new Map();
+  for(const p of MODEL.parts) if(!items.has(p.key)) items.set(p.key,{name:p.name,color:slotColor(p.slot)});
+  if(MODEL.kind==='drawers' && L.kind==='drawers') {
+    if(L.drawers.magnetCount) { items.set('preview-magnets',{name:'Preview magnets',color:'#b9c9d4'});items.set('preview-cavities',{name:'Magnet cavities',color:'#ff3030'}); }
+    items.set('preview-cards',{name:'Preview cards',color:'#bd9b67'});
+  }
+  el.innerHTML=[...items].map(([key,p])=>`<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key)?'checked':''}><i style="background:${p.color}"></i>${esc(p.name)}</label><label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.has(key)?LAYER_OPACITY.get(key):1)*100)}" aria-label="${esc(p.name)} opacity"></label></div>`).join('');
 }
 function setView(v) { PREFS.view = v; savePrefs(); applyView(); }
 function applyView() {

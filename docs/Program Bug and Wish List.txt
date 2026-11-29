@@ -1,0 +1,11 @@
+Feature Requests
+
+Done
+
+- DONE: Display the bottom-right drawer half pulled out, with the others closed, in the preview.
+- DONE: Place the preview divider in the existing slot nearest one-quarter depth.
+- DONE: Initially fit the full drawer system in view.
+- DONE: Preview a generic card with adjustable sleeve dimensions and optional user-uploaded card-back images.
+- DONE: Organize Properties into collapsible groups and move model visibility controls there.
+- DONE: Add per-part preview opacity, red magnet cavities, and separate magnet and cavity visibility controls.
+- DONE: Make available optimized set-symbol variants selectable per symbol item from https://github.com/Investigamer/mtg-vectors.
