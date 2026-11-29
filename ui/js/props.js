@@ -151,6 +151,8 @@ propsEl.addEventListener('change', e => {
         flash(type === 'int' ? 'Enter a whole number.' : 'Enter a finite number.'); renderProps(); return;
       }
       setP(candidate,p.replace(/^drawers\./,''),value);
+      if (p === 'drawers.aboveCardClearance') { candidate.objectSizing=true; candidate.clearanceSizing=true; }
+      if (p === 'drawers.dividerExposedHeight') candidate.dividerEdgeFit=true;
       if (['drawers.objectWidth','drawers.objectHeight','drawers.objectClearance','drawers.orientation','drawers.autoWallHeight'].includes(p)) candidate.objectSizing=true;
       if (candidate.magnetCount) {
         const minimum=candidate.magnetThickness+2*candidate.magnetTolerance+2*candidate.magnetSkin;
@@ -183,7 +185,7 @@ propsEl.addEventListener('change', e => {
         if(candidate.handle!=='none' && candidate.handleHeight<=frontHeight)
           candidate.handleZ=clamp(candidate.handleZ,-centerZ+candidate.handleHeight/2,frontHeight-centerZ-candidate.handleHeight/2);
         if(candidate.labelMode==='holder') {
-          const handleTop=candidate.handle==='none'?0:centerZ+candidate.handleZ+candidate.handleHeight/2;
+          const handleTop=candidate.handle==='none'?0:centerZ+drawerHandleOffset(candidate,dims)+candidate.handleHeight/2;
           candidate.labelHeight=Math.min(candidate.labelHeight,frontHeight-2*candidate.wall,frontHeight-handleTop-1);
         }
       }

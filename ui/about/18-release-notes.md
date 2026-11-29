@@ -2,6 +2,13 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.17.0 (2026-11-29): Drawer and project defaults
+
+- Space divider grooves with equal end and intermediate gaps, and set how far a fitted divider projects above the drawer.
+- Set above-card clearance independently, align handles to the front bottom, and retain front and holder dimensions when changing lip thickness.
+- Use the supplied label, divider and drawer settings as coordinated new-project defaults without replacing shared preferences or selecting a set or uploaded image.
+- Default new automatic wall heights to 65% of oriented object height; preserve saved older settings.
+
 ## 0.16.0 (2026-11-29): Drawer sizing and solid exports
 
 - Size drawers from oriented toploader or sleeved-card dimensions, with a toploader-sized minimum, adjustable clearance and automatic or manual wall height.

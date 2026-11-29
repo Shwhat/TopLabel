@@ -14,6 +14,32 @@ function makeProjectDesign(kind) {
   if (label) doc.drawers.labels[0] = { labelId: '__project', labelName: 'Project label' };
   return doc;
 }
+function applyNewProjectDefaults() {
+  const label=projectDesign('label'), divider=projectDesign('divider'), d=projectDesign('drawers').drawers;
+  const slot=n=>palette().length>=n?n:nearestSlot(DEFAULT_PALETTE[n-1].color);
+  Object.assign(label.size,{preset:'custom',w:76.59,h:92.49,t:1.1866,r:0,edge:'none',edgeR:0.2965});
+  label.arr=arrFrom(ARRANGEMENTS.find(x=>x.id==='stack'));
+  Object.assign(label.arr,{margin:6.48,gap:2.77});
+  label.depth={id:'custom',sync:true,symbol:{raise:0.5933,sink:0.2965,engrave:false},text:{raise:0.5933,sink:0.2965,engrave:false}};
+  label.base.slot=slot(5); Object.assign(label.text,{font:'comic-neue',bold:true,italic:false,upper:false,size:6.48,min:2.77,spacing:1.15,align:'center',slot:slot(2)});
+  Object.assign(divider.size,{preset:'custom',w:79,h:64.3,t:1.3,r:0.54,edge:'none',edgeR:0.3009});
+  divider.depth={id:'custom',sync:true,symbol:{raise:0,sink:0.3009,engrave:false},text:{raise:0,sink:0.3009,engrave:false}};
+  Object.assign(divider.text,{font:'comic-neue',bold:true,italic:false,upper:false,size:7,min:3,spacing:1.15,align:'center',slot:2});
+  Object.assign(divider.div,{shape:'custom',band:10.72,tabH:34.65,tabInset:1.5,pattern:{kind:'hex',border:2,...PATTERNS.hex},back:{mode:'flush',sink:0.5}});
+  for(const doc of [label,divider]) {
+    doc.symbol.slot=slot(2); doc.symbol.slot2=slot(3); doc.text.slot=slot(2);
+    for(const item of textItems(doc)) item.slot=slot(2);
+  }
+  Object.assign(d,{columns:1,rows:1,housing:'single',frontThickness:4.2,frontSurroundThickness:4.2,frontGap:1,frameWidth:0.4,
+    perforation:{floor:'square',sides:'solid',w:6,h:6,cx:8,cy:8,stagger:true,border:2},outsideRadius:1.5,
+    slotCount:26,slotWidth:2,slotDepth:1.5,slotHeight:30,magnetCount:2,
+    cardWidth:76,cardHeight:100,cardThickness:1.6,handleWidth:63,handleHeight:6,handleDepth:15.9,
+    labelWidth:77,labelHeight:92.9,autoFit:true,labelClearX:0.2,labelClearY:0.2,labelClearDepth:0.2,
+    holderLipWidth:3,holderLipThickness:1,holderBackThickness:1,holderSlotGap:2.2,holderThicknessLinked:true,
+    connectors:false,depthDriver:'housing',housingDepth:295,labels:[{labelId:'__project',labelName:'Project label'}]});
+  applyDrawerObjectSizing(d); syncDrawerDepth(d); validateDrawerSystem(d);
+  fitDocumentToDrawer(label,d,true); fitDocumentToDrawer(divider,d,true);
+}
 function projectDesign(kind) {
   if (!PROJECT.tabs[kind]) PROJECT.tabs[kind] = { doc: makeProjectDesign(kind), id: '', dirty: false, undo: [], redo: [] };
   return PROJECT.tabs[kind].doc;
@@ -123,6 +149,7 @@ function newProject(profile = null) {
     L=newLabel(); labelId=''; dirty=false; undoStack=[]; redoStack=[];
     initProject();
     for (const kind of DESIGN_KINDS) projectDesign(kind);
+    applyNewProjectDefaults();
   }
   V3.fitted=''; render(); scheduleAutosave(); flash('New project');
 }
@@ -205,7 +232,7 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
       doc.depth.id='custom';
     }
   } else {
-    const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = d.height - 2 * d.clearance;
+    const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = d.height - d.clearance + d.dividerExposedHeight - (d.dividerEdgeFit?0:d.clearance);
     const originalThickness=baseValue('thickness',doc.size.t);
     const originalSymbolRaise=baseValue('symbolRaise',doc.depth.symbol.raise);
     const originalTextRaise=baseValue('textRaise',doc.depth.text.raise);

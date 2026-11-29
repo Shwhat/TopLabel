@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.16.0, 2026-11-29. This document is updated with every build.
+Version 0.17.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -79,7 +79,9 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - New project creates all three designs; named project profiles are stored in shared presets. Automatic sizing updates project designs, and settings export captures all three documents and filament information.
 - Housing-aligned fronts use per-edge gaps and optional recessed frames; older documents keep their original alignment and unrecessed fronts. Project dividers appear in the groove nearest quarter depth and are separate print objects. Rear magnet pockets use inward-wound void shells and preview-only magnet meshes; validate the sliced cavities and physical pause layers before use.
 - Drawer previews show one half-open drawer, adjustable sleeved cards with optional uploaded backs, and independently controlled visibility and opacity. These preview changes do not alter printed geometry.
-- Drawer object sizing uses a toploader minimum, orientation, object clearance and automatic 75% or manual wall height. The housing or closed assembly drives depth. Magnet rear walls grow independently, and holder front and back thicknesses can be linked.
+- Drawer object sizing uses a toploader minimum, orientation, independent side and above-card clearance and automatic 65% or manual wall height. Saved older automatic heights retain their 75% ratio. The housing or closed assembly drives depth. Magnet rear walls grow independently, and holder front and back thicknesses can be linked without changing front or holder width and height.
+- New projects use coordinated label, divider and drawer settings with a 295 mm housing, 26 equal-gap slots, two magnet pairs and automatic design fitting. Shared filament and export preferences, set selection and uploaded images are not replaced. Existing default project profiles still take precedence.
+- Equal divider gaps include both ends; legacy evenly spaced positions migrate to individual positions. Fitted divider height above the drawer and bottom-aligned handles are adjustable, while older designs retain their former divider and handle placement.
 - The front replaces the tray front wall; the offline Manifold bundle trims the tray and unions its front and holder into one closed export body. Handles remain separately colorable. Rebuild the bundled engine with `npm run build:manifold` after dependency changes.
 - Library refresh downloads into `library/new-<time>`, swaps it with `library/current` only when every step worked, and removes leftovers on start.
 
@@ -92,6 +94,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 ## Open bugs
 
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
+
+## Resolved reports in 0.17.0
+
+- Divider grooves now use equal end and intermediate gaps, and fitted dividers can project an adjustable height above the drawer.
+- Above-card clearance and bottom handle alignment are adjustable. Changing holder thickness changes front and recess depth without changing front or holder width and height.
+- Coordinated new-project defaults use the supplied settings where applicable, with a 65% automatic wall height.
 
 ## Resolved reports in 0.16.0
 

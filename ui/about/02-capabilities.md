@@ -51,12 +51,12 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 - Recess drawer faces flush inside adjustable housing frames; preview cards, magnet cavities and one half-open drawer.
 - Collapse Properties groups and adjust preview visibility and opacity per part.
-- Size new drawers from the selected object and orientation, with a toploader-sized minimum, adjustable side clearance and automatic or manual interior wall height. Drive drawer depth from the outside housing or overall closed assembly including the handle.
+- Size new drawers from the selected object and orientation, with a toploader-sized minimum, independent side and above-card clearances and automatic or manual interior wall height. Drive drawer depth from the outside housing or overall closed assembly including the handle.
 - Set row and column counts and choose individual stackable modules or one housing with repeated openings. The panel reports drawer usable space and calculated outside dimensions.
 - Adjust wall and floor thickness, divider-style floor and side perforations, per-side drawer clearance, handle type and position, curved-pull shape and grip width, holder lip width and thickness, and optional module connectors.
 - Configure the front's three-sided housing overlap, rounded or chamfered tray corners and top rim, and positioned divider grooves. Choose square or angled pulls, and trim low handles flush with the tray bottom.
 - Drawer fronts and top-loading label holders fuse with their trays into one body for export; handles remain separately colorable and label inserts remain separate. Link or independently adjust holder front and back thickness and change the slot gap.
-- Align fronts to housing edges with an adjustable per-edge gap. Set divider groove positions individually or evenly, preview a project divider per drawer, and automatically resize the project designs with adjustable label clearances.
+- Align fronts to housing edges with an adjustable per-edge gap and handles to the bottom. Set divider groove positions individually or with equal gaps, adjust divider height above the drawer, preview a project divider per drawer, and automatically resize the project designs with adjustable label clearances.
 - Optional rear magnet pockets use independently adjustable drawer and housing rear walls and enclosed filament skin, with preview-only magnets and reported pause heights. Slicer and physical print verification are necessary.
 - Choose a project or saved label for each drawer and view it straight on in its slot. Resize the project label and divider for the holder and grooves from the Drawers tab. Unsupported label fits and handle collisions are rejected with an actionable message.
 - Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.
@@ -82,7 +82,7 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 - Labels saved under each account; preferences, panel sizes and the open label remembered between visits.
 - Labels, Dividers and Drawers tabs retain separate designs and undo histories. Save project stores all three together; individual design saves remain available.
-- New project creates all three designs. Named project profiles are shared, and current settings can be exported individually or together.
+- New project creates all three designs with coordinated holder and divider defaults. Named project profiles are shared, and current settings can be exported individually or together.
 - Autosave restores the project tabs between visits.
 
 ## Planned
