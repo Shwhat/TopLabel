@@ -151,7 +151,7 @@ async function buildLabel(l) {
   const warnOnce = m => { if (!warned.has(m)) { warned.add(m); warnings.push(m); } };
   const symURL = it => {
     if (ownSym(it)) {
-      const url = symbolURL(l);
+      const url = symbolURL(l,it);
       if (!url && l.symbol.src === 'set' && l.set && l.set.src === 'none') warnOnce('This set has no symbol in the library.');
       return url;
     }

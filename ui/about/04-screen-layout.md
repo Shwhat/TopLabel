@@ -30,11 +30,11 @@ The Labels, Dividers and Drawers tabs above the work area switch between the pro
 | View | Shows |
 |---|---|
 | 2D layout | The label from above in its filament colors, with its width and height. Layout guides show the margin (white), the symbol area (blue), the text area (orange) and, on dividers, the pattern area (green). Engraved parts are shown darker. Items can be picked, moved, scaled and turned here (see [Layout rows and auto-fit](/about/layout)). For a divider, Back shows the back face as seen from behind. |
-| 3D preview | The label as it will print. Drag to turn it, right drag or Shift drag to move it, and use the wheel to zoom. The boxes at the bottom left show or hide each part. |
+| 3D preview | The label as it will print. Drag to turn it, right drag or Shift drag to move it, and use the wheel to zoom. Model visibility and opacity in Properties controls the preview. |
 
 ## Properties panel
 
-The Properties panel shows the open label: its name and set at the top, warnings in amber boxes, then the groups Label, Layout (with the rows), Symbol, Text, Depth and Colors. For a divider, the Label group is replaced by Divider and Pattern, and a Back face group follows Depth (see [Dividers](/about/dividers)). Every change applies at once and can be undone. In number fields, the Up and Down arrow keys and the small arrow buttons change millimetre values by 0.1, percentages by 1 and line spacing by 0.05. The fields are described in [Labels and elements](/about/labels-and-elements).
+The Properties panel shows the open label: its name and set at the top, warnings in amber boxes, then collapsible groups for Label, Layout, Symbol, Text, Depth and Colors. For a divider, the Label group is replaced by Divider and Pattern, and a Back face group follows Depth (see [Dividers](/about/dividers)). The Model visibility and opacity group changes the preview, not printable exports. Every design change applies at once and can be undone. In number fields, the Up and Down arrow keys and the small arrow buttons change millimetre values by 0.1, percentages by 1 and line spacing by 0.05. The fields are described in [Labels and elements](/about/labels-and-elements).
 
 ## Saved labels panel
 

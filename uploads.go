@@ -1,12 +1,16 @@
 package main
 
-// Uploaded symbols (SVG) and fonts (TTF, OTF, WOFF), shared by every account on the server.
+// Uploaded symbols, fonts and card-preview images, shared by every account on the server.
 // Files live in <data>/shared/uploads/<id>.<ext>; the list is <data>/shared/uploads/uploads.json.
 
 import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,13 +21,14 @@ import (
 )
 
 const (
-	maxSVGUpload  = 2 << 20
-	maxFontUpload = 8 << 20
+	maxSVGUpload   = 2 << 20
+	maxFontUpload  = 8 << 20
+	maxImageUpload = 24 << 20
 )
 
 type Upload struct {
 	ID    string    `json:"id"`
-	Kind  string    `json:"kind"` // svg or font
+	Kind  string    `json:"kind"` // svg, font or image
 	Name  string    `json:"name"`
 	File  string    `json:"file"`
 	Size  int       `json:"size"`
@@ -113,6 +118,22 @@ func (s *Store) AddUpload(kind, name, by string, b []byte) (Upload, error) {
 			return Upload{}, err
 		}
 		ext = e
+	case "image":
+		if len(b) > maxImageUpload {
+			return Upload{}, errors.New("The image is larger than 24 MB.")
+		}
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(b))
+		if err != nil || (format != "png" && format != "jpeg") || cfg.Width > 10000 || cfg.Height > 10000 || int64(cfg.Width)*int64(cfg.Height) > 40000000 {
+			return Upload{}, errors.New("Upload a PNG or JPEG image no larger than 10000 pixels per side and 40 megapixels.")
+		}
+		if _, _, err := image.Decode(bytes.NewReader(b)); err != nil {
+			return Upload{}, errors.New("The image could not be decoded.")
+		}
+		if format == "png" {
+			ext = ".png"
+		} else {
+			ext = ".jpg"
+		}
 	default:
 		return Upload{}, errors.New("Unknown upload kind.")
 	}
@@ -157,8 +178,18 @@ func (s *Store) DeleteUpload(id string) error {
 func (s *server) uploadRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/uploads", s.auth(func(w http.ResponseWriter, r *http.Request, u *User) { sendJSON(w, s.st.Uploads()) }))
 	m.HandleFunc("POST /api/uploads", s.auth(func(w http.ResponseWriter, r *http.Request, u *User) {
-		b, ok := readBody(w, r)
-		if !ok {
+		limit := int64(maxBody)
+		if r.URL.Query().Get("kind") == "image" {
+			limit = maxImageUpload
+		}
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				sendErr(w, http.StatusRequestEntityTooLarge, "Upload is too large.")
+			} else {
+				sendErr(w, http.StatusBadRequest, "Could not read the upload.")
+			}
 			return
 		}
 		up, err := s.st.AddUpload(r.URL.Query().Get("kind"), r.URL.Query().Get("name"), u.Name, b)
@@ -169,7 +200,7 @@ func (s *server) uploadRoutes(m *http.ServeMux) {
 		sendJSON(w, up)
 	}))
 	m.HandleFunc("GET /api/uploads/{id}", s.auth(func(w http.ResponseWriter, r *http.Request, u *User) {
-		id := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(r.PathValue("id"), ".svg"), ".ttf"), ".otf"), ".woff")
+		id := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(r.PathValue("id"), ".svg"), ".ttf"), ".otf"), ".woff"), ".png"), ".jpg")
 		if !uploadID.MatchString(id) {
 			sendErr(w, http.StatusNotFound, "not found")
 			return
@@ -179,7 +210,7 @@ func (s *server) uploadRoutes(m *http.ServeMux) {
 			sendErr(w, http.StatusNotFound, "not found")
 			return
 		}
-		ct := map[string]string{".svg": "image/svg+xml", ".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff"}[filepath.Ext(up.File)]
+		ct := map[string]string{".svg": "image/svg+xml", ".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".png": "image/png", ".jpg": "image/jpeg"}[filepath.Ext(up.File)]
 		w.Header().Set("Content-Type", ct)
 		w.Header().Set("Cache-Control", "private, max-age=300")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")

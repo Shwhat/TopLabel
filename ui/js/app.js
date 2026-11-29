@@ -145,7 +145,6 @@ function manageWorkspaces() {
     savePrefs(); $('#dlg').close('cancel'); manageWorkspaces();
   };
 }
-$('#pane3d').addEventListener('change', e => { const k = e.target.dataset.layer; if (!k) return; e.target.checked ? LAYERS_OFF.delete(k) : LAYERS_OFF.add(k); draw2D(); draw3D(); });
 $('#st-warn').addEventListener('click', () => { showPanel('right'); const w = $('#propwarn'); if (w) w.scrollIntoView({ block: 'nearest' }); });
 
 function renderStatus() {

@@ -331,7 +331,7 @@ function uploadDlg(kind) {
 }
 function manageUploads() {
   if (!host.has) { flash('Uploads need the TopLabel server'); return; }
-  const list = () => UPLOADS.length ? `<table class="dtab"><tr><th>Name</th><th>Kind</th><th>Size</th><th>Uploaded by</th><th></th></tr>${UPLOADS.map(u => `<tr><td>${esc(u.name)}</td><td>${u.kind === 'svg' ? 'SVG symbol' : 'Font'}</td><td>${Math.max(1, Math.round(u.size / 1024))} KB</td><td>${esc(u.by)}</td><td><button type="button" class="lnk" data-delup="${u.id}">Delete</button></td></tr>`).join('')}</table>` : '<div class="note">Nothing uploaded yet. Use Library, Upload SVG symbol or Upload font.</div>';
+  const list = () => UPLOADS.length ? `<table class="dtab"><tr><th>Name</th><th>Kind</th><th>Size</th><th>Uploaded by</th><th></th></tr>${UPLOADS.map(u => `<tr><td>${esc(u.name)}</td><td>${u.kind === 'svg' ? 'SVG symbol' : u.kind === 'image' ? 'Card image' : 'Font'}</td><td>${Math.max(1, Math.round(u.size / 1024))} KB</td><td>${esc(u.by)}</td><td><button type="button" class="lnk" data-delup="${u.id}">Delete</button></td></tr>`).join('')}</table>` : '<div class="note">Nothing uploaded yet. Use Library, Upload SVG symbol or Upload font, or upload a card image in Drawers.</div>';
   dialog('Uploads', [], null, 'OK', `<div id="uplist">${list()}</div><div class="btnrow" style="margin-top:8px"><button type="button" class="btn small" data-act="uploadSvg">Upload SVG symbol...</button><button type="button" class="btn small" data-act="uploadFont">Upload font...</button></div>`);
   $('#dlg').style.width = '620px';
   $('#dlgbody').onclick = e => {
