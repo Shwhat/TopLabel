@@ -19,7 +19,6 @@ input,textarea{user-select:text}
 .menu.account{border-left:1px solid #46526a;gap:6px}
 
 /* project view tabs */
-#design-tabs{align-self:flex-start;margin:5px 8px;flex:none}
 
 /* buttons and inputs */
 .btn{padding:4px 9px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);cursor:pointer;white-space:nowrap}
@@ -225,11 +224,11 @@ dialog::backdrop{background:rgba(20,28,40,.35)}
 :root[data-theme=dark] #parttoggles{background:rgba(34,39,46,.88)}
 
 /* ---------- dark work surface (screen only; exports never change) ---------- */
-:root[data-surface=dark] #work{background:#14171c}
+:root[data-surface=dark] #work{background:var(--work-color)}
 :root[data-surface=dark] .v2edge{stroke:#aab4c0}
 :root[data-surface=dark] .v2dim line{stroke:#aab4c0}
 :root[data-surface=dark] .v2dim text{fill:#c9d0d8}
-:root[data-surface=light] #work{background:#c9ced6}
+:root[data-surface=light] #work{background:var(--work-color)}
 .wmcard.active{border-color:var(--accent);background:var(--accent-soft)}
 .v2guide.pat{stroke:#7bd389}
 .v2guide.mana{stroke:#c77dff}

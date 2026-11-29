@@ -3,14 +3,74 @@ const getP = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
 const setP = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
 // arrow keys and spinner buttons: 0.1 per step for millimetres, 1 for percentages, 0.05 for line spacing
 const stepFor = path => /^arr\.symPct$/.test(path) ? 1 : path === 'text.spacing' ? 0.05 : 0.1;
+function propertyLimits(path) {
+  const d=L.kind==='drawers'?L.drawers:null;
+  const limits={
+    'size.w':'At least 5 mm','size.h':'At least 5 mm','size.t':'At least 0.2 mm',
+    'text.size':'At least 0.5 mm','text.min':'At least 0.5 mm','text.spacing':'0.7 to 3',
+    'arr.symPct':'5 to 100%',
+    'drawers.objectWidth':'Greater than 0 mm; toploader minimum 76 mm',
+    'drawers.objectHeight':'Greater than 0 mm; toploader minimum 100 mm',
+    'drawers.objectClearance':'0 mm or more','drawers.aboveCardClearance':'0 mm or more',
+    'drawers.height':'3 to 300 mm; additional limits depend on other settings',
+    'drawers.columns':'1 to 6','drawers.rows':'1 to 6',
+    'drawers.wall':'Greater than 0 and at most 10 mm','drawers.floor':'Greater than 0 and at most 10 mm',
+    'drawers.clearance':'Greater than 0 and at most 5 mm',
+    'drawers.drawerRearWall':'Greater than 0 and at most 30 mm',
+    'drawers.housingRearWall':'Greater than 0 and at most 30 mm',
+    'drawers.frontGap':d?`0 mm or more and less than ${r2(d.frontThickness)} mm`:'',
+    'drawers.frameWidth':'At least 0.4 mm and must fit within the housing wall',
+    'drawers.frontExtraWidth':'0 to 300 mm','drawers.frontExtraHeight':'0 to 300 mm',
+    'drawers.outsideRadius':'0 to wall thickness; must leave at least 0.4 mm at rim',
+    'drawers.insideRadius':'0 to wall thickness; must leave at least 0.4 mm at rim',
+    'drawers.slotCount':'0 or more; limited by drawer depth and slot width',
+    'drawers.slotWidth':d && d.slotCount ? 'At least 0.5 mm; must fit within drawer depth' : 'Greater than 0 mm',
+    'drawers.slotDepth':d && d.slotCount ? 'Greater than inside corner size; must leave 0.4 mm of wall' : 'Greater than 0 mm',
+    'drawers.slotHeight':d && d.slotCount ? 'Greater than corner sizes; must leave 0.5 mm above the floor' : 'Greater than 0 mm',
+    'drawers.dividerExposedHeight':'0 to 300 mm',
+    'drawers.handleX':'Must fit across the front','drawers.handleZ':'Must fit on the front',
+    'drawers.handleCurve':'0 to 0.5','drawers.handleGrip':'0 for automatic, otherwise at least 0.5 mm; maximum depends on the handle',
+    'drawers.holderLipWidth':d && d.labelMode==='holder' ? `0 for automatic, otherwise 0.2 to ${r2(Math.min(d.labelWidth,d.labelHeight)/4)} mm` : '0 for automatic, otherwise at least 0.2 mm',
+    'drawers.holderLipThickness':'0.2 to 5 mm','drawers.holderBackThickness':'0.2 to 5 mm',
+    'drawers.holderSlotGap':'At least 0.7 mm',
+    'drawers.magnetCount':'0 or more whole pairs; limited by drawer width',
+    'drawers.magnetTolerance':'0 mm or more','drawers.magnetSkin':'At least 0.2 mm',
+    'drawers.cardWidth':'Greater than 0 and at most 500 mm','drawers.cardHeight':'Greater than 0 and at most 500 mm','drawers.cardThickness':'Greater than 0 and at most 500 mm',
+    'drawers.connectorClearance':'0 to 2 mm','drawers.printer.margin':'0 or more and less than half the build width or depth',
+    'drawers.perforation.border':'At least 1 mm'
+  };
+  if(limits[path]) return limits[path];
+  if(path.startsWith('drawers.perforation.')) return 'At least 2 mm; pattern must fit the drawer';
+  if(path.startsWith('drawers.labelClear')) return '0 mm or more; must fit the holder';
+  if(path.startsWith('drawers.slotPositions.')) return 'Must fit within the drawer and leave material between slots';
+  if(path.startsWith('drawers.')) return 'Greater than 0; additional limits may depend on other settings';
+  return '0 or more; additional limits may depend on other settings';
+}
+function drivenProperty(path) {
+  const drawer=PROJECT && PROJECT.tabs.drawers && PROJECT.tabs.drawers.doc.drawers;
+  if (!drawer || !drawer.autoFit || PROJECT.active!==L.kind) return false;
+  if (L.kind==='label') {
+    if(drawer.labelMode!=='holder') return false;
+    const thickness=L.drawerFitReference && L.drawerFitReference.values && L.drawerFitReference.values.thickness;
+    return ['size.w','size.h','size.preset'].includes(path) ||
+      !!(thickness && thickness.factor<1-1e-8 && ['size.t','size.edgeR','depth.symbol.sink','depth.text.sink'].includes(path));
+  }
+  if(L.kind!=='divider') return false;
+  const ref=L.drawerFitReference, thickness=ref && ref.values && ref.values.thickness;
+  const depthDriven=thickness && thickness.factor<1-1e-8 && ['size.t','size.edgeR','depth.symbol.raise','depth.symbol.sink','depth.text.raise','depth.text.sink'].includes(path);
+  return !!depthDriven || ['size.w','size.h','div.shape'].includes(path) || (drawer.slotCount>0 && ['div.tabH','div.tabInset'].includes(path));
+}
 function pIn(label, path, type = 'num', extra = '') {
   const v = getP(L, path);
-  if (type === 'bool') return `<div class="prow"><label>${label}</label><input type="checkbox" data-p="${path}" data-t="bool" ${v ? 'checked' : ''} ${extra}></div>`;
-  return `<div class="prow"><label>${label}</label><input ${type === 'num' || type === 'int' ? `type="number" step="${type === 'int' ? 1 : stepFor(path)}"` : ''} data-p="${path}" data-t="${type}" value="${esc(v)}" ${extra}></div>`;
+  if (type === 'bool') return `<div class="prow" title="On or off"><label>${label}</label><input type="checkbox" data-p="${path}" data-t="bool" ${v ? 'checked' : ''} ${extra}></div>`;
+  const numeric=type==='num'||type==='int', driven=drivenProperty(path)||extra.includes('readonly');
+  const hint=numeric ? propertyLimits(path)+(driven?'; read-only while driven':'') : '';
+  return `<div class="prow" ${hint?`title="${esc(hint)}"`:''}><label>${label}</label><input ${numeric ? `type="number" step="${type === 'int' ? 1 : stepFor(path)}" title="${esc(hint)}"` : ''} data-p="${path}" data-t="${type}" value="${esc(v)}" ${drivenProperty(path) ? 'readonly' : ''} ${extra}></div>`;
 }
 function pSel(label, path, opts, type = 'str', after = '') {
   const v = String(getP(L, path));
-  return `<div class="prow"><label>${label}</label><div class="pair"><select data-p="${path}" data-t="${type}">${opts.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === v ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select>${after}</div></div>`;
+  const hint='Choices: '+opts.map(([,name])=>name).join(', ')+(drivenProperty(path)?'; read-only while driven':'');
+  return `<div class="prow" title="${esc(hint)}"><label>${label}</label><div class="pair"><select data-p="${path}" data-t="${type}" title="${esc(hint)}" ${drivenProperty(path) ? 'disabled' : ''}>${opts.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === v ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select>${after}</div></div>`;
 }
 const slotSel = (label, path) => pSel(label, path, slotOpts(), 'int', `<span class="sw" style="background:${slotColor(getP(L, path))}"></span>`);
 const PROPERTY_OPEN = new Map();
@@ -29,6 +89,19 @@ function propertyTree(el) {
   details.open=PROPERTY_OPEN.get(details.dataset.group)||false;
   details.innerHTML='<summary>Model visibility and opacity</summary><div id="parttoggles"></div>';
   el.appendChild(details); renderPartToggles();
+  const content=document.createElement('div'); content.append(...el.childNodes);
+  for(const [kind,name] of [['drawers','Drawers'],['label','Labels'],['divider','Dividers']]) {
+    const section=document.createElement('details'), summary=document.createElement('summary');
+    section.className='pgrp design-group'; section.dataset.designKind=kind;
+    section.open=PROJECT && PROJECT.active===kind;
+    summary.textContent=name; section.appendChild(summary);
+    if(section.open) section.appendChild(content);
+    el.appendChild(section);
+  }
+  for(const input of el.querySelectorAll('#rows input[type=number]')) {
+    const key=input.dataset.if;
+    input.title=input.dataset.rf==='h'?'Auto or 1 to 100%':key==='scale'?'5 to 1000%':key==='cols'?'Auto or a positive whole number':key==='size'?'Greater than 0 mm':'Any finite number';
+  }
 }
 function fontOpts() {
   const cats = [...new Set(LIB.fonts.map(f => f.cat))];
@@ -110,6 +183,12 @@ function matchDepth() {
 function matchSize() { if (L.kind === 'divider') return; const m = SIZE_PRESETS.concat(SAVED.presets.sizes || []).find(q => q.w === L.size.w && q.h === L.size.h && q.t === L.size.t); L.size.preset = m ? m.id : 'custom'; }
 const EDGE_OPTS = [['none', 'Square'], ['round', 'Rounded'], ['chamfer', 'Chamfered']];
 const propsEl = $('#props');
+propsEl.addEventListener('click', e => {
+  const summary=e.target.closest('details.design-group > summary');
+  if(!summary) return;
+  const kind=summary.parentElement.dataset.designKind;
+  if(PROJECT && PROJECT.active!==kind) { e.preventDefault(); switchDesign(kind); }
+});
 propsEl.addEventListener('change', e => {
   const t = e.target, p = t.dataset.p;
   if(t.dataset.layer) {
@@ -156,8 +235,8 @@ propsEl.addEventListener('change', e => {
       if (['drawers.objectWidth','drawers.objectHeight','drawers.objectClearance','drawers.orientation','drawers.autoWallHeight'].includes(p)) candidate.objectSizing=true;
       if (candidate.magnetCount) {
         const minimum=candidate.magnetThickness+2*candidate.magnetTolerance+2*candidate.magnetSkin;
-        candidate.drawerRearWall=Math.max(candidate.drawerRearWall,minimum);
-        candidate.housingRearWall=Math.max(candidate.housingRearWall,minimum);
+        candidate.drawerRearWall=minimum;
+        candidate.housingRearWall=minimum;
       }
       if (p === 'drawers.holderThicknessLinked' && value) candidate.holderBackThickness = candidate.holderLipThickness;
       if (p === 'drawers.holderLipThickness' && candidate.holderThicknessLinked) candidate.holderBackThickness = value;
@@ -237,7 +316,7 @@ propsEl.addEventListener('click', e => {
     const input=document.createElement('input'); input.type='file';input.accept='image/png,image/jpeg';
     input.onchange=async()=>{
       const file=input.files[0];if(!file)return;
-      try { const up=await host.upload('image',file.name,file);if(L===doc && L.kind==='drawers') commit(()=>{L.drawers.cardImage=up.id;});else flash('Card image uploaded. Select it in the Drawers tab.'); }
+      try { const up=await host.upload('image',file.name,file);if(L===doc && L.kind==='drawers') commit(()=>{L.drawers.cardImage=up.id;});else flash('Card image uploaded. Select it in the Drawers settings.'); }
       catch(err) { flash('Could not upload card image: '+err.message); }
     };
     input.click();return;

@@ -1,17 +1,17 @@
 # Screen layout
 
-TopLabel has a menu bar and design tabs at the top, the Sets panel on the left, the work area in the middle with the Saved labels panel under it, the Properties panel on the right and the status bar at the bottom. Panels can be moved or floated.
+TopLabel has a menu bar, the Sets panel on the left, the work area in the middle with the Saved labels panel under it, the Properties panel on the right and the status bar at the bottom. Panels can be moved or floated.
 
 ## Menu bar
 
 | Menu | Items |
 |---|---|
-| File | New label, New divider, New drawer system, Open saved design or project, Save, Save as, Save project, Rename label, Delete saved label |
+| File | New label, New divider, New drawer system, Open saved design or project, Open project file, Save, Save as, Save project, Rename label, Delete saved label |
 | Edit | Undo, Redo, Add a set symbol row, Add a text row, Add a set code row, Add a mana symbols row, Add a symbol grid row, Reset label to defaults |
 | Label | Size, Layout, Save layout, Make layout the default, Manage layouts, Depth, Save depth profile, Save size preset, Save divider shape, Manage presets, Filament colors, Two-tone symbol on or off |
 | Library | Refresh library, Library information, Fonts, Upload SVG symbol, Upload font, Uploads, Show sets, Show lands and watermarks |
 | Export | Export (the dialog), Export drawer 3MF, Export many, and one item per format |
-| View | 2D layout, 3D preview, Both views, Fit the label in the view, Front of the divider (2D), Back of the divider (2D), Layout guides on or off, Dark theme on or off, Dark work surface on or off, show or hide each panel |
+| View | 2D layout, 3D preview, Both views, Fit the label in the view, Front of the divider (2D), Back of the divider (2D), Layout guides on or off, Dark theme on or off, Preview background colors, show or hide each panel |
 | Workspace | Manage workspaces, Save workspace, Reset panel layout |
 | Help | Keyboard shortcuts, Open demo labels, About TopLabel |
 
@@ -25,7 +25,7 @@ The Sets panel has two views, chosen at its top: **Sets** and **Lands and waterm
 
 ## Work area
 
-The Labels, Dividers and Drawers tabs above the work area switch between the project's designs. The header shows the active design and, for a label or divider, its set and layout. On the right, the view switch chooses **2D layout**, **3D preview** or **Both**, **Front** and **Back** (dividers only) choose which face the 2D layout shows, and **Fit** brings the whole design back into view.
+The Drawers, Labels and Dividers headings in the Properties tree switch between the project's designs. The header shows the active design and, for a label or divider, its set and layout. On the right, the view switch chooses **2D layout**, **3D preview** or **Both**, **Front** and **Back** (dividers only) choose which face the 2D layout shows, and **Fit** brings the whole design back into view.
 
 | View | Shows |
 |---|---|
@@ -34,7 +34,7 @@ The Labels, Dividers and Drawers tabs above the work area switch between the pro
 
 ## Properties panel
 
-The Properties panel shows the open label: its name and set at the top, warnings in amber boxes, then collapsible groups for Label, Layout, Symbol, Text, Depth and Colors. For a divider, the Label group is replaced by Divider and Pattern, and a Back face group follows Depth (see [Dividers](/about/dividers)). The Model visibility and opacity group changes the preview, not printable exports. Every design change applies at once and can be undone. In number fields, the Up and Down arrow keys and the small arrow buttons change millimetre values by 0.1, percentages by 1 and line spacing by 0.05. The fields are described in [Labels and elements](/about/labels-and-elements).
+The Properties panel groups each project's designs in a tree. The active design has collapsible groups for its settings; drawer construction, housing construction and label holder are separate groups. Hover over numeric settings to see their limits. Automatically driven values are read-only while their driver is active. The Model visibility and opacity group changes the preview, not printable exports. Every design change applies at once and can be undone. In number fields, the Up and Down arrow keys and the small arrow buttons change millimetre values by 0.1, percentages by 1 and line spacing by 0.05. The fields are described in [Labels and elements](/about/labels-and-elements).
 
 ## Saved labels panel
 

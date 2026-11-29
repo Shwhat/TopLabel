@@ -43,9 +43,9 @@ export const tests = {
     const ver = fs.readFileSync(path.join(t.root, 'ui', 'js', 'core.js'), 'utf8').match(/APP_VERSION = '([^']+)'/)[1];
     t.eq(pages[pages.length - 1].body.match(/^## (\S+) /m)[1], ver, 'newest release note');
   },
-  'app starts with design tabs, panels and a built label': async t => {
+  'app starts with the design tree, panels and a built label': async t => {
     await t.open();
-    t.eq(await t.eval(() => [...document.querySelectorAll('[data-design-tab]')].map(x => x.textContent)), ['Labels', 'Dividers', 'Drawers']);
+    t.eq(await t.eval(() => [...document.querySelectorAll('[data-design-kind] > summary')].map(x => x.textContent)), ['Drawers', 'Labels', 'Dividers']);
     t.ok(await t.eval(() => !document.querySelector('#toolbar')), 'no ribbon');
     t.ok(await t.eval(() => MODEL.parts.length >= 2 && MESHES.length >= 2), 'parts built');
     t.ok(await t.eval(() => LIB.ready && LIB.sets.length > 5 && LIB.fonts.length === 33), 'library and fonts');

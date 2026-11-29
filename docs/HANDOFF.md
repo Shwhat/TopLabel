@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.17.0, 2026-11-29. This document is updated with every build.
+Version 0.18.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -73,14 +73,17 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - Dividers: `L.kind = 'divider'` with `L.div` (shape id, band, tabH, tabInset, pattern, back). Rows are placed inside the top band (Divider band layout by default). Saved divider shapes are in `presets.json` under `dividers`.
 - Export many: `PREFS.batchBuild` is 'open', 'l:<saved label id>' or 'd:<divider shape id>' (falls back to 'open' when gone); checklist values are 'set:<code>', 'land:<id>', 'wm:<name>'. A divider shape on an open label makes a new divider (Divider band layout) carrying the label's depth, base, symbol and text settings. `PREFS.batchTab` remembers the tab.
 - The open label autosaves into `prefs.json` (`autosave`) 1.5 s after each change.
-- A versioned project stores label, divider and drawer tab documents together in the existing saved-design store. Individual saves remain separate. Autosave restores all tabs.
+- A versioned project stores label, divider and drawer documents together in server storage or a chosen local JSON file. Individual saves remain separate. Autosave restores all designs.
 - Curved-pull shape and grip width and holder lip width and thickness are stored in the drawer document; 0 selects the original automatic grip or lip width. Each drawer has a front-on label view. Project-label selections follow the Labels tab; saved-label selections are snapshots.
 - New drawers have thickness-driven three-sided housing overlap and configurable rounded or chamfered tray corners and rim. Adjustable divider grooves cut the side walls; conflicting side perforations are omitted with a warning. Square and angled pulls and bottom-flattened handles are supported. Drawer controls can resize both project designs to their slots.
 - New project creates all three designs; named project profiles are stored in shared presets. Automatic sizing updates project designs, and settings export captures all three documents and filament information.
 - Housing-aligned fronts use per-edge gaps and optional recessed frames; older documents keep their original alignment and unrecessed fronts. Project dividers appear in the groove nearest quarter depth and are separate print objects. Rear magnet pockets use inward-wound void shells and preview-only magnet meshes; validate the sliced cavities and physical pause layers before use.
 - Drawer previews show one half-open drawer, adjustable sleeved cards with optional uploaded backs, and independently controlled visibility and opacity. These preview changes do not alter printed geometry.
-- Drawer object sizing uses a toploader minimum, orientation, independent side and above-card clearance and automatic 65% or manual wall height. Saved older automatic heights retain their 75% ratio. The housing or closed assembly drives depth. Magnet rear walls grow independently, and holder front and back thicknesses can be linked without changing front or holder width and height.
-- New projects use coordinated label, divider and drawer settings with a 295 mm housing, 26 equal-gap slots, two magnet pairs and automatic design fitting. Shared filament and export preferences, set selection and uploaded images are not replaced. Existing default project profiles still take precedence.
+- Drawer object sizing uses a toploader minimum, orientation, independent side and above-card clearance and automatic 65% or manual wall height. Saved older automatic heights retain their 75% ratio. The housing or closed assembly drives depth. With magnets enabled, rear wall thickness follows magnet dimensions and skin; otherwise each wall is editable. Holder front and back thicknesses can be linked without changing front or holder width and height.
+- New projects use coordinated label, divider and drawer settings with a 295 mm housing, 27 equal-gap slots, two magnet pairs and automatic design fitting. Shared filament and export preferences, set selection and uploaded images are not replaced. Existing default project profiles still take precedence.
+- Label holder depth fitting counts the base but excludes raised text and symbols. It preserves raised height when depth fitting shrinks the base, and the drawer preview warns if the complete insert exceeds the slot.
+- The Properties tree selects the active project design, groups drawer and housing construction and label holder controls, and shows numeric limits and driven read-only values. Preview background colors follow the theme; drawer and housing filament slots are separately selectable and used for exports.
+- New drawer card previews use the bundled `assets/Back-WUBRG.png`; older selections remain unchanged. The server serves the image and the standalone HTML embeds it. The user confirmed they own it or have permission to redistribute it.
 - Equal divider gaps include both ends; legacy evenly spaced positions migrate to individual positions. Fitted divider height above the drawer and bottom-aligned handles are adjustable, while older designs retain their former divider and handle placement.
 - The front replaces the tray front wall; the offline Manifold bundle trims the tray and unions its front and holder into one closed export body. Handles remain separately colorable. Rebuild the bundled engine with `npm run build:manifold` after dependency changes.
 - Library refresh downloads into `library/new-<time>`, swaps it with `library/current` only when every step worked, and removes leftovers on start.
@@ -94,6 +97,17 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 ## Open bugs
 
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
+
+## Resolved reports in 0.18.0
+
+- Raised label text no longer drives holder depth fitting; physical-depth warnings include raised text and symbols.
+- Magnet walls, component colors, theme-matched backgrounds, card backs and project saving now follow the requested settings.
+- Project design selection is in the Properties tree; driven fields are read-only and numeric limits are shown on hover.
+- The divider front faces the open drawer front, and the supplied vertical toploader settings update new-project defaults.
+
+## Resolved reports in 0.17.1
+
+- Label holder sizing counted raised symbols as part of the insert thickness and reduced them to fit the slot.
 
 ## Resolved reports in 0.17.0
 
@@ -138,6 +152,6 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.15.0 adds flush recessed housing fronts and richer previews. The supplied reference images are not distributed with the application; users may upload card backs they have permission to use.
+0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; users may also upload card backs they have permission to use.
 
 The test runner requires Go on PATH to build the embedded server. Physical test prints, slicer validation, magnet pause layers, fit and strength remain unverified.

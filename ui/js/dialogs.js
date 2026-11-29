@@ -8,9 +8,18 @@ function dialog(title, fields, onOk, okLabel = 'OK', extraHTML = '') {
   for (const [k, label, v, type, opt] of fields) {
     if (type === 'check') s += `<div class="prow"><label for="f_${k}">${label}</label><input id="f_${k}" type="checkbox" name="${k}" ${v ? 'checked' : ''}></div>`;
     else if (type === 'select') s += `<div class="prow"><label for="f_${k}">${label}</label><select id="f_${k}" name="${k}">${opt.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === String(v) ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select></div>`;
-    else s += `<div class="prow"><label for="f_${k}">${label}</label><input id="f_${k}" name="${k}" value="${esc(v)}" ${type === 'number' ? `type="number" step="${/%/.test(label) ? 1 : 0.1}"` : type === 'password' ? 'type="password" autocomplete="off"' : ''}></div>`;
+    else s += `<div class="prow"><label for="f_${k}">${label}</label><input id="f_${k}" name="${k}" value="${esc(v)}" ${type === 'number' ? `type="number" step="${/%/.test(label) ? 1 : 0.1}"` : type === 'password' ? 'type="password" autocomplete="off"' : type === 'color' ? 'type="color"' : ''}></div>`;
   }
   $('#dlgbody').innerHTML = s + extraHTML;
+  if ((title==='Label size' || title==='Divider size') && drivenProperty('size.w')) {
+    for (const key of ['w','h','scale']) {
+      const input=$(`#dlgbody [name="${key}"]`);
+      if(input) { input.readOnly=true; input.title='Driven by automatic project sizing'; }
+    }
+    if(drivenProperty('size.t')) { const input=$('#dlgbody [name="t"]'); input.readOnly=true; input.title='Driven by automatic project sizing'; }
+    const preset=$('#dlgbody [name="preset"]');
+    if(preset) { preset.disabled=true; preset.title='Driven by automatic project sizing'; }
+  }
   $('#dlgbtns').innerHTML = onOk ? `<button type="button" class="btn" onclick="document.getElementById('dlg').close('cancel')">Cancel</button><button class="btn primary" value="ok">${okLabel}</button>` : `<button class="btn primary" value="cancel">${okLabel === 'OK' ? 'Close' : okLabel}</button>`;
   dlg.onclose = () => {
     if (dlg.returnValue !== 'ok' || !onOk) return;
@@ -39,7 +48,7 @@ const slotOpts = () => palette().map((s, i) => [String(i + 1), `${i + 1} ${s.nam
 const posNum = (v, min = 0) => { const n = parseFloat(v); return Number.isFinite(n) && n >= min ? n : null; };
 
 function confirmDiscard() {
-  const unsaved = PROJECT && PROJECT.id ? PROJECT.dirty : dirty || (PROJECT && PROJECT.dirty);
+  const unsaved = PROJECT && (PROJECT.id || PROJECT.fileSaved) ? PROJECT.dirty : dirty || (PROJECT && PROJECT.dirty);
   return !unsaved || confirm('This design or project has changes that are not saved. Continue without saving?');
 }
 

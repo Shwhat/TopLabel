@@ -1,12 +1,15 @@
 // Themes, views, panels, menus, shortcuts and the demo labels.
 export const tests = {
-  'dark theme and dark work surface are separate and remembered': async t => {
+  'preview background follows the theme and can be customized': async t => {
     await t.open();
     await t.menu('view', 'toggleTheme');
-    t.eq(await t.eval(() => [document.documentElement.dataset.theme, document.documentElement.dataset.surface, PREFS.theme]), ['dark', 'light', 'dark']);
-    await t.menu('view', 'toggleSurface');
-    t.eq(await t.eval(() => document.documentElement.dataset.surface), 'dark');
-    t.eq(await t.eval(() => getComputedStyle($('#work')).backgroundColor), 'rgb(20, 23, 28)');
+    t.eq(await t.eval(() => [document.documentElement.dataset.theme, document.documentElement.dataset.surface, PREFS.theme]), ['dark', 'dark', 'dark']);
+    t.eq(await t.eval(() => getComputedStyle($('#work')).backgroundColor), 'rgb(56, 59, 64)');
+    await t.menu('view', 'surfaceColors');
+    await t.page.fill('#dlg input[name="dark"]','#456789'); await t.confirm();
+    t.eq(await t.eval(() => [getComputedStyle($('#work')).backgroundColor,V3.scene.background.getHexString()]), ['rgb(69, 103, 137)','456789']);
+    await t.menu('view', 'toggleTheme');
+    t.eq(await t.eval(() => document.documentElement.dataset.surface), 'light');
   },
   'views, fit and guides by keyboard': async t => {
     await t.open(); await t.page.click('#workhead .whname');
@@ -35,7 +38,7 @@ export const tests = {
   },
   'floating panels and named workspaces survive reload without replacing designs': async t => {
     await t.open(); await t.prop('size.w', 88);
-    await t.page.click('[data-design-tab="divider"]'); await t.built();
+    await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     await t.page.click('#dock-right [data-pmove="right"]'); await t.page.click('#dropdown [data-dockto="float"]');
     const win = t.page.locator('[data-float="right"]');
     t.ok(await win.isVisible(), 'properties floats');
@@ -44,7 +47,7 @@ export const tests = {
     t.near(await t.eval(() => PREFS.floats.right.w), 390, 2, 'floating width');
     await t.menu('workspace', 'workspaceSave');
     await t.page.fill('#f_name', 'My layout'); await t.confirm();
-    await t.page.click('[data-design-tab="label"]'); await t.built();
+    await t.page.click('[data-design-kind="label"] > summary'); await t.built();
     await t.page.click('[data-float="right"] [data-pmove="right"]'); await t.page.click('#dropdown [data-dockto="right"]');
     await t.page.click('.menu[data-menu="workspace"]'); await t.page.click('#dropdown [data-ws-use="3"]'); await t.built();
     t.eq(await t.eval(() => [PROJECT.active, PREFS.dock.right, Math.round(PREFS.floats.right.w), PROJECT.tabs.label.doc.size.w]), ['divider', 'float', 390, 88]);
@@ -70,7 +73,7 @@ export const tests = {
   },
   'design tab closes About and returns to the selected design': async t => {
     await t.open(); await t.menu('help', 'about');
-    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     t.eq(await t.eval(() => [L.kind, $('#aboutview').classList.contains('hidden')]), ['drawers', true]);
   },
   'arrow keys step millimetres by 0.1': async t => {

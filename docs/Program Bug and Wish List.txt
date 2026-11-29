@@ -2,8 +2,19 @@ Feature Requests
 
 Open
 
+- Verify the reported front lip preview scaling visually. Geometry tests confirm that holder, tray, and housing width and height and housing depth remain unchanged when lip thickness changes.
+
 Done
 
+- DONE: Exclude raised text and symbols from label holder depth fitting, restore the base thickness when the holder deepens, and warn when the complete insert exceeds the slot.
+- DONE: With magnets enabled, drive and lock both rear walls from magnet dimensions, clearance, and enclosing skin.
+- DONE: Add theme-matched configurable preview backgrounds and separately selectable drawer and housing colors for preview and color exports.
+- DONE: Bundle the permitted WUBRG card back and use it for new drawers while preserving existing selections.
+- DONE: Organize settings by component and place project design selection in the Properties tree. Show limits on hover and lock driven settings while they are driven.
+- DONE: Correct the divider preview orientation while retaining its print orientation.
+- DONE: Apply applicable supplied vertical toploader settings as new-project defaults.
+- DONE: Prompt for a project save destination and support reopening a chosen project file.
+- DONE: Exclude raised symbols from label holder depth scaling, retain raised text in the calculation, and warn if the complete label exceeds the slot depth.
 - DONE: Automatically space divider slots with equal gaps, including at the front and back of the drawer, when Evenly spaced is selected. Show the calculated spacing as read-only.
 - DONE: Add an adjustable divider height above the drawer edge, defaulting to 10 mm. Extend the divider upward while keeping its bottom fitted inside the drawer.
 - DONE: Add an above-card clearance separate from side clearance, measured from the card top to the housing interior above it, defaulting to 5 mm.

@@ -2,6 +2,18 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.18.0 (2026-11-29): Project settings and previews
+
+- Group project designs in the Properties tree, show numeric limits on hover and make driven values read-only.
+- Fit labels using base thickness without counting raised symbols or text, and warn when the complete insert exceeds the holder slot.
+- Drive magnet-bearing rear walls from magnet dimensions, correct divider preview orientation and retain housing width and height when changing holder thickness.
+- Use the supplied vertical toploader project settings, a bundled WUBRG card back and separate drawer and housing filament colors.
+- Match preview backgrounds to the theme with configurable colors. Save projects to server storage or a chosen computer location.
+
+## 0.17.1 (2026-11-29): Label holder depth fitting
+
+- Exclude raised symbols from label holder depth scaling and warn if the complete label is too deep for the slot.
+
 ## 0.17.0 (2026-11-29): Drawer and project defaults
 
 - Space divider grooves with equal end and intermediate gaps, and set how far a fitted divider projects above the drawer.

@@ -17,26 +17,27 @@ function makeProjectDesign(kind) {
 function applyNewProjectDefaults() {
   const label=projectDesign('label'), divider=projectDesign('divider'), d=projectDesign('drawers').drawers;
   const slot=n=>palette().length>=n?n:nearestSlot(DEFAULT_PALETTE[n-1].color);
-  Object.assign(label.size,{preset:'custom',w:76.59,h:92.49,t:1.1866,r:0,edge:'none',edgeR:0.2965});
+  Object.assign(label.size,{preset:'custom',w:76.59,h:99.59,t:1.4906,r:0,edge:'none',edgeR:0.0035});
   label.arr=arrFrom(ARRANGEMENTS.find(x=>x.id==='stack'));
   Object.assign(label.arr,{margin:6.48,gap:2.77});
-  label.depth={id:'custom',sync:true,symbol:{raise:0.5933,sink:0.2965,engrave:false},text:{raise:0.5933,sink:0.2965,engrave:false}};
+  label.depth={id:'custom',sync:true,symbol:{raise:0.3993,sink:0.1996,engrave:false},text:{raise:0.3993,sink:0.1996,engrave:false}};
   label.base.slot=slot(5); Object.assign(label.text,{font:'comic-neue',bold:true,italic:false,upper:false,size:6.48,min:2.77,spacing:1.15,align:'center',slot:slot(2)});
-  Object.assign(divider.size,{preset:'custom',w:79,h:64.3,t:1.3,r:0.54,edge:'none',edgeR:0.3009});
+  Object.assign(divider.size,{preset:'custom',w:78.4,h:74.65,t:1.3,r:0.54,edge:'none',edgeR:0.3009});
   divider.depth={id:'custom',sync:true,symbol:{raise:0,sink:0.3009,engrave:false},text:{raise:0,sink:0.3009,engrave:false}};
   Object.assign(divider.text,{font:'comic-neue',bold:true,italic:false,upper:false,size:7,min:3,spacing:1.15,align:'center',slot:2});
-  Object.assign(divider.div,{shape:'custom',band:10.72,tabH:34.65,tabInset:1.5,pattern:{kind:'hex',border:2,...PATTERNS.hex},back:{mode:'flush',sink:0.5}});
+  Object.assign(divider.div,{shape:'custom',band:12.45,tabH:34.65,tabInset:1.2,pattern:{kind:'slot',border:2,w:3,h:16,cx:5.5,cy:18,stagger:false},back:{mode:'flush',sink:0.5}});
   for(const doc of [label,divider]) {
     doc.symbol.slot=slot(2); doc.symbol.slot2=slot(3); doc.text.slot=slot(2);
     for(const item of textItems(doc)) item.slot=slot(2);
   }
-  Object.assign(d,{columns:1,rows:1,housing:'single',frontThickness:4.2,frontSurroundThickness:4.2,frontGap:1,frameWidth:0.4,
+  Object.assign(d,{columns:1,rows:1,housing:'single',wall:3.1,frontThickness:4.3,frontSurroundThickness:4.2,frontGap:1,frameWidth:0.8,
     perforation:{floor:'square',sides:'solid',w:6,h:6,cx:8,cy:8,stagger:true,border:2},outsideRadius:1.5,
-    slotCount:26,slotWidth:2,slotDepth:1.5,slotHeight:30,magnetCount:2,
+    slotCount:27,slotWidth:2,slotDepth:1.2,slotHeight:30,magnetCount:2,
     cardWidth:76,cardHeight:100,cardThickness:1.6,handleWidth:63,handleHeight:6,handleDepth:15.9,
-    labelWidth:77,labelHeight:92.9,autoFit:true,labelClearX:0.2,labelClearY:0.2,labelClearDepth:0.2,
-    holderLipWidth:3,holderLipThickness:1,holderBackThickness:1,holderSlotGap:2.2,holderThicknessLinked:true,
+    labelWidth:77,labelHeight:100,autoFit:true,labelClearX:0.2,labelClearY:0.2,labelClearDepth:0.2,
+    holderLipWidth:3,holderLipThickness:1,holderBackThickness:1,holderSlotGap:2.3,holderThicknessLinked:true,
     connectors:false,depthDriver:'housing',housingDepth:295,labels:[{labelId:'__project',labelName:'Project label'}]});
+  d.drawerRearWall=d.housingRearWall=d.magnetThickness+2*d.magnetTolerance+2*d.magnetSkin;
   applyDrawerObjectSizing(d); syncDrawerDepth(d); validateDrawerSystem(d);
   fitDocumentToDrawer(label,d,true); fitDocumentToDrawer(divider,d,true);
 }
@@ -45,10 +46,11 @@ function projectDesign(kind) {
   return PROJECT.tabs[kind].doc;
 }
 function initProject(saved = null) {
-  const project = { active: L.kind, tabs: {}, id: '', dirty: false, revision: 0 };
+  const project = { active: L.kind, tabs: {}, id: '', fileSaved: false, dirty: false, revision: 0 };
   if (saved) {
     if (saved.schema !== 1 || !DESIGN_KINDS.includes(saved.active) || !saved.tabs) throw new Error('Unsupported or invalid project.');
     project.id = saved.id || '';
+    project.fileSaved = !!saved.fileSaved;
     project.dirty = !!saved.dirty;
     for (const kind of DESIGN_KINDS) {
       const tab = saved.tabs[kind];
@@ -73,7 +75,7 @@ function projectAutosave() {
     const tab = PROJECT.tabs[kind];
     if (tab) tabs[kind] = { doc: clone(tab.doc), id: tab.id, dirty: tab.dirty };
   }
-  return { schema: 1, active: PROJECT.active, id: PROJECT.id, dirty: PROJECT.dirty, tabs };
+  return { schema: 1, active: PROJECT.active, id: PROJECT.id, fileSaved: PROJECT.fileSaved, dirty: PROJECT.dirty, tabs };
 }
 function standaloneDesign() {
   const doc = clone(L);
@@ -97,17 +99,6 @@ function switchDesign(kind) {
   L = tab.doc; labelId = tab.id; dirty = tab.dirty; undoStack = tab.undo; redoStack = tab.redo;
   V3.fitted = ''; render(); scheduleAutosave();
 }
-function renderDesignTabs() {
-  if (!PROJECT) return;
-  $$('[data-design-tab]').forEach(button => {
-    const active = button.dataset.designTab === PROJECT.active;
-    button.classList.toggle('on', active); button.setAttribute('aria-selected', String(active));
-  });
-}
-$('#design-tabs').addEventListener('click', e => {
-  const button = e.target.closest('[data-design-tab]');
-  if (button) switchDesign(button.dataset.designTab);
-});
 function saveProject() {
   rememberDesign();
   for (const kind of DESIGN_KINDS) projectDesign(kind);
@@ -121,15 +112,45 @@ function saveProject() {
     try {
       await host.write('labels.json', saved);
       SAVED.labels = saved;
-      if (PROJECT === currentProject) { PROJECT.id = item.id; PROJECT.dirty = PROJECT.revision !== revision; }
+      if (PROJECT === currentProject) { PROJECT.id = item.id; PROJECT.fileSaved=false; PROJECT.dirty = PROJECT.revision !== revision; }
       renderLabels(); scheduleAutosave(); flash('Project saved as ' + name);
     } catch (e) { console.error(e); flash('Could not save project: ' + e.message); }
   };
-  if (existing) { persist(existing.name); return; }
-  dialog('Save project', [['name', 'Project name', 'Card storage project', 'text']], v => {
+  const saveFile = async name => {
+    if (!window.showSaveFilePicker) {
+      flash('Saving to a chosen location requires a supported browser in a secure context. Choose server storage instead.');
+      return;
+    }
+    const currentProject=PROJECT, revision=PROJECT.revision, snapshot=projectAutosave();
+    const project={format:'TopLabel project',version:APP_VERSION,project:{kind:'project',schema:1,active:snapshot.active,tabs:snapshot.tabs}};
+    try {
+      const handle=await window.showSaveFilePicker({suggestedName:safeFile(name)+'.toplabel.json',types:[{description:'TopLabel project',accept:{'application/json':['.json']}}]});
+      const writable=await handle.createWritable();
+      await writable.write(JSON.stringify(project,null,2)); await writable.close();
+      if(PROJECT===currentProject) { PROJECT.id=''; PROJECT.fileSaved=true; PROJECT.dirty=PROJECT.revision!==revision; }
+      scheduleAutosave(); flash('Project saved to ' + handle.name);
+    } catch(e) {
+      if(e.name==='AbortError') { flash('Project save cancelled.'); return; }
+      console.error(e); flash('Could not save project: '+e.message);
+    }
+  };
+  dialog('Save project', [['name', 'Project name', existing ? existing.name : 'Card storage project', 'text'],
+    ['location','Save location','computer','select',[['computer','Choose a file on this computer'],['server','Saved projects on this server']]]], v => {
     if (!v.name) { alert('Enter a project name.'); return false; }
-    persist(v.name);
-  }, 'Save', '<div class="note">Saves the Labels, Dividers and Drawers tabs together.</div>');
+    if(v.location==='computer') saveFile(v.name); else persist(v.name);
+  }, 'Save', '<div class="note">Saves the label, divider and drawer designs together.</div>');
+}
+function openProjectFile() {
+  const input=document.createElement('input'); input.type='file'; input.accept='.json,application/json';
+  input.onchange=async()=>{
+    const file=input.files[0]; if(!file || !confirmDiscard()) return;
+    try {
+      const data=JSON.parse(await file.text());
+      if(data.format!=='TopLabel project' || !data.project || data.project.kind!=='project') throw new Error('This is not a TopLabel project file.');
+      openProject(data.project,''); PROJECT.fileSaved=true; scheduleAutosave(); flash('Opened project ' + file.name);
+    } catch(e) { console.error(e); flash('Could not open project: ' + e.message); }
+  };
+  input.click();
 }
 function openProject(doc, id) {
   initProject({ schema: doc.schema, active: doc.active, tabs: doc.tabs, id, dirty: false });
@@ -140,7 +161,7 @@ function newProject(profile = null) {
   if (profile) {
     try { initProject(clone(profile.project)); }
     catch(e) { flash('Could not open project profile: ' + e.message); return; }
-    PROJECT.id=''; PROJECT.dirty=false;
+    PROJECT.id=''; PROJECT.fileSaved=false; PROJECT.dirty=false;
     for (const kind of DESIGN_KINDS) {
       const tab=PROJECT.tabs[kind]; if(tab) { tab.id=''; tab.dirty=false; }
     }
@@ -158,7 +179,7 @@ function saveProjectProfile() {
   dialog('Save project profile', [['name','Profile name','','text'],['default','Use for new projects',true,'check']], v=>{
     if(!v.name) { alert('Enter a profile name.'); return false; }
     const snapshot=projectAutosave();
-    snapshot.id=''; snapshot.dirty=false;
+    snapshot.id=''; snapshot.fileSaved=false; snapshot.dirty=false;
     for(const tab of Object.values(snapshot.tabs)) { tab.id=''; tab.dirty=false; }
     const profiles=(SAVED.presets.projectProfiles||[]).filter(p=>p.name!==v.name);
     profiles.push({name:v.name,project:snapshot});
@@ -212,23 +233,25 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
     return prev ? (value===prev.last ? prev.base : value/prev.factor) : value;
   };
   if (kind === 'label') {
-    if(d.labelMode!=='holder') throw new Error('Choose a removable label holder in the Drawers tab first.');
+    if(d.labelMode!=='holder') throw new Error('Choose a removable label holder in the Drawers settings first.');
     const front=d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0;
     const w=Math.floor((d.labelWidth-2*d.labelClearX-0.001)*100)/100;
     const h=Math.floor((d.labelHeight-2*d.labelClearY-0.001)*100)/100;
     const slotDepth=front?d.frontThickness-d.holderBackThickness-d.holderLipThickness-0.2:2.5;
-    const depth=doc.size.t+Math.max(0,doc.depth.symbol.raise,doc.depth.text.raise);
+    const depth=baseValue('thickness',doc.size.t);
     const zs=Math.min(1,(slotDepth-d.labelClearDepth-0.01)/depth);
-    if(w<5||h<5||zs<=0||doc.size.t*zs<0.2) throw new Error('The holder is too small or shallow for this label. Increase its size or front thickness.');
+    if(w<5||h<5||zs<=0||depth*zs<0.2) throw new Error('The holder is too small or shallow for this label. Increase its size or front thickness.');
     const scale = ref ? Math.min(w/ref.width,h/ref.height) : Math.min(w / doc.size.w, h / doc.size.h);
     doc.size.w = w; doc.size.h = h; doc.size.preset = 'custom';
     doc.size.r = scaleValue('radius',doc.size.r,scale); doc.arr.margin = scaleValue('margin',doc.arr.margin,scale);
     doc.arr.gap = scaleValue('gap',doc.arr.gap,scale); doc.text.size = scaleValue('textSize',doc.text.size,scale);
     doc.text.min = scaleValue('textMin',doc.text.min,scale);
-    if(zs<1) {
-      const down=v=>Math.floor(v*zs*10000)/10000;
-      doc.size.t=down(doc.size.t); doc.size.edgeR=down(doc.size.edgeR);
-      for(const part of ['symbol','text']) { doc.depth[part].raise=down(doc.depth[part].raise); doc.depth[part].sink=down(doc.depth[part].sink); }
+    const fitDepth=(key,value)=>fixedValue(key,value,Math.floor((baseValue(key,value)*zs+1e-8)*10000)/10000,zs);
+    doc.size.t=fitDepth('thickness',doc.size.t); doc.size.edgeR=fitDepth('edgeRadius',doc.size.edgeR);
+    doc.depth.symbol.sink=fitDepth('symbolSink',doc.depth.symbol.sink);
+    doc.depth.text.sink=fitDepth('textSink',doc.depth.text.sink);
+    if(zs<1-1e-8) {
+      if(doc.depth.symbol.raise!==doc.depth.text.raise || doc.depth.symbol.sink!==doc.depth.text.sink || doc.depth.symbol.engrave!==doc.depth.text.engrave) doc.depth.sync=false;
       doc.depth.id='custom';
     }
   } else {

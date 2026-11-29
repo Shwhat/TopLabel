@@ -27,7 +27,7 @@ The library feeds the Sets panel. Picking a set fills the open label with that s
 |---|---|
 | [Capabilities](/about/capabilities) | What TopLabel can do today, and what is planned |
 | [Getting started](/about/getting-started) | First sign-in and the first label |
-| [Screen layout](/about/screen-layout) | Menus, design tabs, workspaces, panels, views and the status bar |
+| [Screen layout](/about/screen-layout) | Menus, the design tree, workspaces, panels, views and the status bar |
 | [Sets and the symbol library](/about/sets-and-library) | Where symbols and sets come from, refreshing, the Sets panel |
 | [Labels and elements](/about/labels-and-elements) | What a label is made of and every label field |
 | [Layout rows and auto-fit](/about/layout) | Rows of set symbols, text, set codes and mana symbols, and how they are sized |

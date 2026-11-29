@@ -23,10 +23,11 @@ async function runBuild() {
 }
 const LAYERS_OFF = new Set();
 const LAYER_OPACITY = new Map(), CARD_TEXTURES = new Map();
+const BUILTIN_CARD_BACK_URL = '/card-back.png';
 let MAGNET_VISIBILITY = null;
 const layerVisible = key => key === 'preview-magnets' && L.kind === 'drawers' ? (MAGNET_VISIBILITY === null ? L.drawers.showMagnets : MAGNET_VISIBILITY) : !LAYERS_OFF.has(key);
 const previewLayerKey = m => m.role==='magnet-preview'?'preview-magnets':m.role==='cavity-preview'?'preview-cavities':m.role==='card-preview'?'preview-cards':m.key;
-const surfaceDark = () => PREFS.surface === 'dark';
+const surfaceDark = () => document.documentElement.dataset.surface === 'dark';
 
 // ---------- 2D ----------
 // The 2D layout is the top view. Items can be picked, dragged to move them, and scaled or turned with the two
@@ -135,7 +136,7 @@ function init3D() {
   size3D();
 }
 function size3D() { const host = $('#view3d'); if (!V3.renderer || !host) return; const w = host.clientWidth || 10, h = host.clientHeight || 10; V3.renderer.setSize(w, h); V3.camera.aspect = w / h; V3.camera.updateProjectionMatrix(); }
-function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.Color(surfaceDark() ? 0x15181d : 0xdfe3e8); V3.renderer.render(V3.scene, V3.camera); }
+function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.Color(surfaceDark() ? PREFS.surfaceDark : PREFS.surfaceLight); V3.renderer.render(V3.scene, V3.camera); }
 function draw3D() {
   init3D(); if (!V3.renderer) return;
   for (const c of [...V3.group.children]) { V3.group.remove(c); c.geometry.dispose(); c.material.dispose(); }
@@ -148,12 +149,13 @@ function draw3D() {
     let texture=null;
     if(m.role==='card-preview' && L.kind==='drawers' && L.drawers.cardImage) {
       const upload=uploadById(L.drawers.cardImage);
-      if(upload && upload.kind==='image') {
-        if(!CARD_TEXTURES.has(upload.id)) {
-          CARD_TEXTURES.set(upload.id,null);
-          new THREE.TextureLoader().load(`/api/uploads/${encodeURIComponent(upload.file)}`,tex=>{CARD_TEXTURES.set(upload.id,tex);draw3D();},undefined,()=>{CARD_TEXTURES.delete(upload.id);flash('Could not load the card preview image.');});
+      const image=L.drawers.cardImage==='__builtin_wubrg'?{id:'__builtin_wubrg',url:BUILTIN_CARD_BACK_URL}:upload && upload.kind==='image'?{id:upload.id,url:`/api/uploads/${encodeURIComponent(upload.file)}`}:null;
+      if(image) {
+        if(!CARD_TEXTURES.has(image.id)) {
+          CARD_TEXTURES.set(image.id,null);
+          new THREE.TextureLoader().load(image.url,tex=>{CARD_TEXTURES.set(image.id,tex);draw3D();},undefined,()=>{CARD_TEXTURES.delete(image.id);flash('Could not load the card preview image.');});
         }
-        texture=CARD_TEXTURES.get(upload.id);
+        texture=CARD_TEXTURES.get(image.id);
         if(texture) {
           const b=meshBounds([m]), p=ng.getAttribute('position'), uv=[];
           for(let i=0;i<p.count;i++) uv.push((p.getX(i)-b.x0)/(b.x1-b.x0),(p.getZ(i)-b.z0)/(b.z1-b.z0));

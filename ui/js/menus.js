@@ -1,11 +1,11 @@
 // ---------- menus, actions and keyboard shortcuts ----------
 const MENUS = {
-  file: () => [['New project', 'newProject'], ['Save project profile...', 'saveProjectProfile'], ['Manage project profiles...', 'manageProjectProfiles'], '-', ['New label', 'newLabel', 'Ctrl+N'], ['New divider', 'newDivider', 'Ctrl+Shift+N'], ['New drawer system', 'newDrawers'], ['Open saved design or project...', 'openDlg', 'Ctrl+O'], ['Save', 'save', 'Ctrl+S'], ['Save as...', 'saveAs', 'Ctrl+Shift+S'], ['Save project...', 'saveProject'], ['Rename label...', 'renameLabel'], ['Delete saved label...', 'deleteLabel']],
+  file: () => [['New project', 'newProject'], ['Save project profile...', 'saveProjectProfile'], ['Manage project profiles...', 'manageProjectProfiles'], '-', ['New label', 'newLabel', 'Ctrl+N'], ['New divider', 'newDivider', 'Ctrl+Shift+N'], ['New drawer system', 'newDrawers'], ['Open saved design or project...', 'openDlg', 'Ctrl+O'], ['Open project file...', 'openProjectFile'], ['Save', 'save', 'Ctrl+S'], ['Save as...', 'saveAs', 'Ctrl+Shift+S'], ['Save project...', 'saveProject'], ['Rename label...', 'renameLabel'], ['Delete saved label...', 'deleteLabel']],
   edit: () => [['Undo', 'undo', 'Ctrl+Z'], ['Redo', 'redo', 'Ctrl+Y'], '-', ['Add a set symbol row', 'addRowSymbol'], ['Add a text row', 'addRowText', 'Ctrl+L'], ['Add a set code row', 'addRowCode'], ['Add a mana symbols row', 'addRowMana'], ['Add a symbol grid row', 'addRowGrid'], '-', ['Reset label to defaults', 'resetLabel']],
   label: () => [['Size...', 'sizeDlg'], ['Layout...', 'arrangementDlg'], ['Save layout...', 'saveArrangement'], ['Make layout the default', 'setDefaultArr'], ['Manage layouts...', 'manageArrangements'], '-', ['Depth...', 'depthDlg'], ['Save depth profile...', 'saveDepth'], ['Save size preset...', 'saveSize'], ['Save divider shape...', 'saveDivider'], ['Manage presets...', 'managePresets'], '-', ['Filament colors...', 'paletteDlg'], ['Two-tone symbol on or off', 'toggleTwoTone']],
   library: () => [['Refresh library', 'refreshLibrary'], ['Library information...', 'libraryInfo'], ['Fonts...', 'fontsDlg'], '-', ['Upload SVG symbol...', 'uploadSvg'], ['Upload font...', 'uploadFont'], ['Uploads...', 'manageUploads'], '-', ['Show sets', 'showSets'], ['Show lands and watermarks', 'showWatermarks']],
   export: () => [['Export...', 'exportDlg', 'Ctrl+E'], ['Export many...', 'batchDlg', 'Ctrl+Shift+E']],
-  view: () => [['2D layout', 'view2d', '2'], ['3D preview', 'view3d', '3'], ['Both views', 'viewBoth', 'B'], ['Fit the label in the view', 'fitView', 'F'], ['Front of the divider (2D)', 'side2dFront'], ['Back of the divider (2D)', 'side2dBack'], '-', ['Layout guides on or off', 'toggleGuides', 'G'], ['Dark theme on or off', 'toggleTheme'], ['Dark work surface on or off', 'toggleSurface'], '-', [(PREFS.panels.left ? 'Hide' : 'Show') + ' the Sets panel', 'panelLeft'], [(PREFS.panels.right ? 'Hide' : 'Show') + ' the Properties panel', 'panelRight'], [(PREFS.panels.bottom ? 'Hide' : 'Show') + ' the Saved labels panel', 'panelBottom']],
+  view: () => [['2D layout', 'view2d', '2'], ['3D preview', 'view3d', '3'], ['Both views', 'viewBoth', 'B'], ['Fit the label in the view', 'fitView', 'F'], ['Front of the divider (2D)', 'side2dFront'], ['Back of the divider (2D)', 'side2dBack'], '-', ['Layout guides on or off', 'toggleGuides', 'G'], ['Dark theme on or off', 'toggleTheme'], ['Preview background colors...', 'surfaceColors'], '-', [(PREFS.panels.left ? 'Hide' : 'Show') + ' the Sets panel', 'panelLeft'], [(PREFS.panels.right ? 'Hide' : 'Show') + ' the Properties panel', 'panelRight'], [(PREFS.panels.bottom ? 'Hide' : 'Show') + ' the Saved labels panel', 'panelBottom']],
   workspace: () => [['Manage workspaces...', 'workspaceManage'], ['Save workspace...', 'workspaceSave'], ['Reset panel layout', 'resetDock']],
   help: () => [['Keyboard shortcuts', 'shortcuts', 'F1'], ['Open demo labels', 'demo'], '-', ['About TopLabel', 'about']],
   account: () => [['About TopLabel', 'about'], '-', ['Change password...', 'changePassword'], ['Sign out', 'signOut']],
@@ -51,7 +51,8 @@ const ACTIONS = {
   newDivider: () => { if (!confirmDiscard()) return; openLabel(keepSet(newDivider()), ''); flash('New divider'); },
   saveDivider: () => { if (L.kind !== 'divider') { flash('Open a divider first'); return; } saveDividerDlg(); },
   saveProject: () => saveProject(),
-  fitDrawer: () => { if (L.kind === 'drawers') { flash('Open the Labels or Dividers tab first.'); return; } fitDesignToDrawer(L.kind); },
+  openProjectFile: () => openProjectFile(),
+  fitDrawer: () => { if (L.kind === 'drawers') { flash('Open Labels or Dividers in the Properties tree first.'); return; } fitDesignToDrawer(L.kind); },
   fitProjectLabel: () => { if (L.kind==='drawers' && L.drawers.labelMode!=='holder') { flash('Choose a removable label holder first.'); return; } switchDesign('label'); fitDesignToDrawer('label'); },
   fitProjectDivider: () => { switchDesign('divider'); fitDesignToDrawer('divider'); },
   openDlg: () => openDlg(), save: () => saveLabel(false), saveAs: () => saveLabel(true), renameLabel: () => renameLabel(), deleteLabel: () => deleteLabelDlg(),
@@ -71,7 +72,7 @@ const ACTIONS = {
   view2d: () => setView('2d'), view3d: () => setView('3d'), viewBoth: () => setView('both'),
   fitView: () => { fit3D(); draw2D(); flash('Fit to view'); },
   toggleGuides: () => { PREFS.guides = !PREFS.guides; savePrefs(); draw2D(); flash(PREFS.guides ? 'Layout guides on' : 'Layout guides off'); },
-  toggleTheme, toggleSurface,
+  toggleTheme, surfaceColors,
   togglePanels: () => { const all = PREFS.panels.left && PREFS.panels.right && PREFS.panels.bottom; PREFS.panels = { left: !all, right: !all, bottom: !all }; savePrefs(); applyPanels(); },
   panelLeft: () => togglePanel('left'), panelRight: () => togglePanel('right'), panelBottom: () => togglePanel('bottom'),
   workspaceManage: () => manageWorkspaces(), workspaceSave: () => saveWorkspaceDlg(),
@@ -82,7 +83,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a && ACTIONS[a.dataset.act] && !a.disabled) {
     e.preventDefault(); closeMenus();
-    if (L.kind === 'drawers' && !/^(newProject|saveProjectProfile|manageProjectProfiles|exportSettings|exportAllSettings|newDrawers|exportDlg|exportDrawers|newLabel|newDivider|openDlg|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|fitProjectLabel|fitProjectDivider|toggleGuides|toggleTheme|toggleSurface|togglePanels|panel|resetDock|workspace|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
+    if (L.kind === 'drawers' && !/^(newProject|saveProjectProfile|manageProjectProfiles|exportSettings|exportAllSettings|newDrawers|exportDlg|exportDrawers|newLabel|newDivider|openDlg|openProjectFile|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|fitProjectLabel|fitProjectDivider|toggleGuides|toggleTheme|surfaceColors|togglePanels|panel|resetDock|workspace|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
       flash('Open a label or divider to use this command. Drawer export uses Export drawer 3MF.'); return;
     }
     ACTIONS[a.dataset.act]();

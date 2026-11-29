@@ -32,6 +32,10 @@ When TopLabel opens, it reopens the label that was open last, with its unsaved c
 - Delete (Saved labels panel, or File, Delete saved label) removes a saved label after asking. The open label stays open as an unsaved label.
 - New label, opening another label and signing out ask before discarding unsaved changes.
 
+## Saving projects
+
+File, **Save project** asks for a name and a destination. Choose server storage or a location on your computer. Choosing a computer location uses the browser's save picker, which requires a supported browser and secure context. File, **Open project file** reopens a saved project file. Server-saved projects remain available in the saved designs list. Both options save the label, divider and drawer designs together.
+
 ## On the server
 
 All data lives in the server's data folder (`/opt/toplabel/data` on the Docker host by default):

@@ -161,6 +161,16 @@ func (s *server) routes() http.Handler {
 		s.serveLib(w, "icons", r.PathValue("file"))
 	}))
 	m.HandleFunc("GET /fonts/{family}/{file}", s.serveFont)
+	m.HandleFunc("GET /card-back.png", func(w http.ResponseWriter, r *http.Request) {
+		b, err := assets.ReadFile("assets/Back-WUBRG.png")
+		if err != nil {
+			http.Error(w, "The bundled card back is unavailable.", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		w.Write(b)
+	})
 	s.uploadRoutes(m)
 	return securityHeaders(csrfGuard(m))
 }
