@@ -3,7 +3,7 @@ export const tests = {
   'Refresh library downloads symbols, sets and icons and shows the new set': async t => {
     await t.open();
     t.ok(!(await t.eval(() => SETS_BY_CODE.has('NEW'))), 'not there before');
-    await t.page.click('.rtab[data-rtab="library"]'); await t.page.click('.rb[data-act="refreshLibrary"]');
+    await t.menu('library', 'refreshLibrary');
     await t.page.waitForFunction(() => /^Done\./.test($('#rfstep').textContent), null, { timeout: 30000 });
     t.ok(await t.eval(() => $('#rfstep').textContent.includes('sets')), 'summary');
     await t.page.click('#dlgbtns .primary');

@@ -1,6 +1,6 @@
 # Export
 
-Export turns the open label into a file for the slicer, a drawing program or a picture. The Bambu 3MF and STL buttons on the Home tab export straight away; File, Export (Ctrl+E) opens the Export dialog, and the Export menu has one item per format. Export many (Ctrl+Shift+E) makes one design for many sets, basic lands and watermarks at once.
+Export turns the open label into a file for the slicer, a drawing program or a picture. Export, Export (Ctrl+E) opens the Export dialog, and the Export menu has one item per format. Export many (Ctrl+Shift+E) makes one design for many sets, basic lands and watermarks at once.
 
 ## Formats
 

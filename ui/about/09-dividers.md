@@ -2,7 +2,7 @@
 
 ## Drawer systems
 
-Select **New drawer system** on the Home tab or in File to create printable card trays and a matching housing. These are separate from drawer dividers.
+Select **New drawer system** in File to create printable card trays and a matching housing. These are separate from drawer dividers.
 
 ### Interior and outside dimensions
 
@@ -31,7 +31,7 @@ A divider is a plate that stands in a card drawer between groups of cards. Its s
 ## Making a divider
 
 1. Pick a set (or a land or watermark) in the Sets panel.
-2. Select **New divider** (Home tab, or File, New divider, Ctrl+Shift+N). The divider starts with the set, land or watermark of the open label.
+2. Select **New divider** (File, New divider, Ctrl+Shift+N). The divider starts with the set, land or watermark of the open label.
 3. Adjust it in the Properties panel and export it like a label.
 
 Picking another set in the Sets panel changes the open divider. Dividers are saved, opened and deleted with the saved labels; the Saved labels panel marks them "divider".
@@ -52,7 +52,7 @@ The default shape, **Card catalog divider**, is a 71.92 x 72 x 2.16 mm plate. It
 | Tab height (mm) | 20.4 | Height of the narrower lower part; 0 for no tab |
 | Tab inset (mm) | 2.5 | How much narrower the tab is on each side; 0 for no tab |
 
-Changing any value makes the shape Custom. **Save shape** (Properties panel, Label, Save divider shape, or the Label tab) keeps the outline and the pattern under a name, shared with everyone on the server. Choosing a shape fills in all its values. Label, Manage presets lists and deletes saved divider shapes. Scale in the Size dialog changes the width, height, corners, top band, tab, margins and text size together; the thickness and the pattern stay.
+Changing any value makes the shape Custom. **Save shape** (Properties panel or Label, Save divider shape) keeps the outline and the pattern under a name, shared with everyone on the server. Choosing a shape fills in all its values. Label, Manage presets lists and deletes saved divider shapes. Scale in the Size dialog changes the width, height, corners, top band, tab, margins and text size together; the thickness and the pattern stay.
 
 **Size to drawer interior** sets the divider width and height to the drawer interior minus the configured clearance on each side. The thickness must fit within the drawer depth. Fit is a starting point and needs physical testing.
 

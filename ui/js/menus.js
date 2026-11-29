@@ -1,17 +1,19 @@
 // ---------- menus, actions and keyboard shortcuts ----------
 const MENUS = {
-  file: () => [['New label', 'newLabel', 'Ctrl+N'], ['New divider', 'newDivider', 'Ctrl+Shift+N'], ['New drawer system', 'newDrawers'], ['Open saved design or project...', 'openDlg', 'Ctrl+O'], ['Save', 'save', 'Ctrl+S'], ['Save as...', 'saveAs', 'Ctrl+Shift+S'], ['Save project...', 'saveProject'], ['Rename label...', 'renameLabel'], ['Delete saved label...', 'deleteLabel'], '-', ['Export...', 'exportDlg', 'Ctrl+E'], ['Export Bambu Studio 3MF', 'exportBambu'], ['Export STL', 'exportStl'], ['Export drawer 3MF', 'exportDrawers'], ['Export many...', 'batchDlg'], ...(host.has ? ['-', ['Change password...', 'changePassword'], ['Sign out', 'signOut']] : [])],
+  file: () => [['New label', 'newLabel', 'Ctrl+N'], ['New divider', 'newDivider', 'Ctrl+Shift+N'], ['New drawer system', 'newDrawers'], ['Open saved design or project...', 'openDlg', 'Ctrl+O'], ['Save', 'save', 'Ctrl+S'], ['Save as...', 'saveAs', 'Ctrl+Shift+S'], ['Save project...', 'saveProject'], ['Rename label...', 'renameLabel'], ['Delete saved label...', 'deleteLabel']],
   edit: () => [['Undo', 'undo', 'Ctrl+Z'], ['Redo', 'redo', 'Ctrl+Y'], '-', ['Add a set symbol row', 'addRowSymbol'], ['Add a text row', 'addRowText', 'Ctrl+L'], ['Add a set code row', 'addRowCode'], ['Add a mana symbols row', 'addRowMana'], ['Add a symbol grid row', 'addRowGrid'], '-', ['Reset label to defaults', 'resetLabel']],
   label: () => [['Size...', 'sizeDlg'], ['Layout...', 'arrangementDlg'], ['Save layout...', 'saveArrangement'], ['Make layout the default', 'setDefaultArr'], ['Manage layouts...', 'manageArrangements'], '-', ['Depth...', 'depthDlg'], ['Save depth profile...', 'saveDepth'], ['Save size preset...', 'saveSize'], ['Save divider shape...', 'saveDivider'], ['Manage presets...', 'managePresets'], '-', ['Filament colors...', 'paletteDlg'], ['Two-tone symbol on or off', 'toggleTwoTone']],
   library: () => [['Refresh library', 'refreshLibrary'], ['Library information...', 'libraryInfo'], ['Fonts...', 'fontsDlg'], '-', ['Upload SVG symbol...', 'uploadSvg'], ['Upload font...', 'uploadFont'], ['Uploads...', 'manageUploads'], '-', ['Show sets', 'showSets'], ['Show lands and watermarks', 'showWatermarks']],
   export: () => [['Export...', 'exportDlg', 'Ctrl+E'], ['Export drawer 3MF', 'exportDrawers'], ['Export many...', 'batchDlg', 'Ctrl+Shift+E'], '-', ...EXPORT_FORMATS.map(([k, n]) => [n, 'exp_' + k])],
-  view: () => [['2D layout', 'view2d', '2'], ['3D preview', 'view3d', '3'], ['Both views', 'viewBoth', 'B'], ['Fit the label in the view', 'fitView', 'F'], ['Front of the divider (2D)', 'side2dFront'], ['Back of the divider (2D)', 'side2dBack'], '-', ['Layout guides on or off', 'toggleGuides', 'G'], ['Dark theme on or off', 'toggleTheme'], ['Dark work surface on or off', 'toggleSurface'], '-', [(PREFS.panels.left ? 'Hide' : 'Show') + ' the Sets panel', 'panelLeft'], [(PREFS.panels.right ? 'Hide' : 'Show') + ' the Properties panel', 'panelRight'], [(PREFS.panels.bottom ? 'Hide' : 'Show') + ' the Saved labels panel', 'panelBottom'], ['Reset panel layout', 'resetDock']],
+  view: () => [['2D layout', 'view2d', '2'], ['3D preview', 'view3d', '3'], ['Both views', 'viewBoth', 'B'], ['Fit the label in the view', 'fitView', 'F'], ['Front of the divider (2D)', 'side2dFront'], ['Back of the divider (2D)', 'side2dBack'], '-', ['Layout guides on or off', 'toggleGuides', 'G'], ['Dark theme on or off', 'toggleTheme'], ['Dark work surface on or off', 'toggleSurface'], '-', [(PREFS.panels.left ? 'Hide' : 'Show') + ' the Sets panel', 'panelLeft'], [(PREFS.panels.right ? 'Hide' : 'Show') + ' the Properties panel', 'panelRight'], [(PREFS.panels.bottom ? 'Hide' : 'Show') + ' the Saved labels panel', 'panelBottom']],
+  workspace: () => [['Manage workspaces...', 'workspaceManage'], ['Save workspace...', 'workspaceSave'], ['Reset panel layout', 'resetDock']],
   help: () => [['Keyboard shortcuts', 'shortcuts', 'F1'], ['Open demo labels', 'demo'], '-', ['About TopLabel', 'about']],
   account: () => [['About TopLabel', 'about'], '-', ['Change password...', 'changePassword'], ['Sign out', 'signOut']],
 };
 function openMenu(el) {
   const items = MENUS[el.dataset.menu](); const dd = $('#dropdown');
-  dd.innerHTML = items.map(i => i === '-' ? '<div class="ddsep"></div>' : `<div class="dd" data-act="${i[1]}"><span>${esc(i[0])}</span><span class="k">${i[2] || ''}</span></div>`).join('');
+  const choices = el.dataset.menu === 'workspace' ? workspaceEntries().map((w, i) => `<div class="dd" data-ws-use="${i}"><span>${esc(w.name)}</span><span class="k">${w.name === PREFS.workspace ? '&#10003;' : ''}</span></div>`).join('') + '<div class="ddsep"></div>' : '';
+  dd.innerHTML = choices + items.map(i => i === '-' ? '<div class="ddsep"></div>' : `<div class="dd" data-act="${i[1]}"><span>${esc(i[0])}</span><span class="k">${i[2] || ''}</span></div>`).join('');
   const r = el.getBoundingClientRect(); dd.classList.remove('hidden');
   dd.style.left = Math.min(r.left, window.innerWidth - dd.offsetWidth - 4) + 'px'; dd.style.top = r.bottom + 'px';
   $$('.menu').forEach(m => m.classList.toggle('open', m === el));
@@ -28,7 +30,7 @@ function addRow(type) {
   showPanel('right');
   flash('Added a ' + ITEM_TYPES.find(x => x[0] === type)[1].toLowerCase() + ' row');
 }
-function setSide(v) { if (L.kind !== 'divider') { flash('The back is shown for dividers'); return; } PREFS.side2d = v; savePrefs(); if (PREFS.view === '3d') setView('2d'); draw2D(); renderRibbon(); flash(v === 'back' ? 'Back of the divider' : 'Front of the divider'); }
+function setSide(v) { if (L.kind !== 'divider') { flash('The back is shown for dividers'); return; } PREFS.side2d = v; savePrefs(); if (PREFS.view === '3d') setView('2d'); draw2D(); flash(v === 'back' ? 'Back of the divider' : 'Front of the divider'); }
 function togglePanel(k) { PREFS.panels[k] = !PREFS.panels[k]; savePrefs(); applyPanels(); }
 // a new divider starts with the set (or land and watermark) of the label that is open
 function keepSet(l) {
@@ -57,14 +59,15 @@ const ACTIONS = {
   depthDlg: () => depthDlg(), saveDepth: () => saveDepthDlg(), saveSize: () => saveSizeDlg(), managePresets: () => managePresets(),
   paletteDlg: () => paletteDlg(), toggleTwoTone: () => { commit(() => { L.symbol.style = L.symbol.style === 'twotone' ? 'detail' : 'twotone'; }); flash(L.symbol.style === 'twotone' ? 'Two-tone symbol' : 'Detailed symbol'); },
   refreshLibrary: () => refreshDlg(), libraryInfo: () => libraryInfo(), fontsDlg: () => fontsDlg(),
-  showSets: () => { PREFS.setsView = 'sets'; savePrefs(); showPanel('left'); renderSets(true); renderRibbon(); },
-  showWatermarks: () => { PREFS.setsView = 'wm'; savePrefs(); showPanel('left'); renderSets(true); renderRibbon(); },
-  view2d: () => { setView('2d'); renderRibbon(); }, view3d: () => { setView('3d'); renderRibbon(); }, viewBoth: () => { setView('both'); renderRibbon(); },
+  showSets: () => { PREFS.setsView = 'sets'; savePrefs(); showPanel('left'); renderSets(true); },
+  showWatermarks: () => { PREFS.setsView = 'wm'; savePrefs(); showPanel('left'); renderSets(true); },
+  view2d: () => setView('2d'), view3d: () => setView('3d'), viewBoth: () => setView('both'),
   fitView: () => { fit3D(); draw2D(); flash('Fit to view'); },
-  toggleGuides: () => { PREFS.guides = !PREFS.guides; savePrefs(); draw2D(); renderRibbon(); flash(PREFS.guides ? 'Layout guides on' : 'Layout guides off'); },
+  toggleGuides: () => { PREFS.guides = !PREFS.guides; savePrefs(); draw2D(); flash(PREFS.guides ? 'Layout guides on' : 'Layout guides off'); },
   toggleTheme, toggleSurface,
   togglePanels: () => { const all = PREFS.panels.left && PREFS.panels.right && PREFS.panels.bottom; PREFS.panels = { left: !all, right: !all, bottom: !all }; savePrefs(); applyPanels(); },
   panelLeft: () => togglePanel('left'), panelRight: () => togglePanel('right'), panelBottom: () => togglePanel('bottom'),
+  workspaceManage: () => manageWorkspaces(), workspaceSave: () => saveWorkspaceDlg(),
   shortcuts: () => shortcuts(), demo: () => demoDlg(), about: () => openAbout(),
   changePassword: () => changePasswordDlg(), signOut: () => { if (confirmDiscard()) host.signOut(); },
 };
@@ -72,7 +75,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a && ACTIONS[a.dataset.act] && !a.disabled) {
     e.preventDefault(); closeMenus();
-    if (L.kind === 'drawers' && !/^(newDrawers|exportDrawers|newLabel|newDivider|openDlg|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|toggleGuides|toggleTheme|toggleSurface|togglePanels|panel|resetDock|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
+    if (L.kind === 'drawers' && !/^(newDrawers|exportDrawers|newLabel|newDivider|openDlg|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|toggleGuides|toggleTheme|toggleSurface|togglePanels|panel|resetDock|workspace|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
       flash('Open a label or divider to use this command. Drawer export uses Export drawer 3MF.'); return;
     }
     ACTIONS[a.dataset.act]();

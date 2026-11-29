@@ -61,7 +61,9 @@ function standaloneDesign() {
   return doc;
 }
 function switchDesign(kind) {
-  if (!PROJECT || !DESIGN_KINDS.includes(kind) || PROJECT.active === kind) return;
+  if (!PROJECT || !DESIGN_KINDS.includes(kind)) return;
+  if (!$('#aboutview').classList.contains('hidden')) closeAbout();
+  if (PROJECT.active === kind) return;
   rememberDesign();
   projectDesign(kind);
   PROJECT.active = kind;

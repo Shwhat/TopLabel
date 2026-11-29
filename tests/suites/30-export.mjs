@@ -38,12 +38,12 @@ print(json.dumps(out))
 `;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-exp-'));
 fs.writeFileSync(path.join(tmp, 'check.py'), check);
-const inspect = (t, d) => { const f = path.join(tmp, d.name); fs.writeFileSync(f, d.bytes); return JSON.parse(execFileSync('python3', [path.join(tmp, 'check.py'), f]).toString()); };
+const inspect = (t, d) => { const f = path.join(tmp, d.name); fs.writeFileSync(f, d.bytes); return JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(tmp, 'check.py'), f]).toString()); };
 
 export const tests = {
   'Bambu 3MF: parts on their filament slots, closed meshes, placed on the bed': async t => {
     await t.open(); await t.pickSet('TLA');
-    const d = await t.download(() => t.page.click('.rb[data-act="exportBambu"]'));
+    const d = await t.download(() => t.menu('export', 'exp_bambu'));
     t.eq(d.name, 'TLA - Avatar - The Last Airbender.3mf'.replace(' - The', ': The').replace(':', ''), 'file name');
     const r = inspect(t, d);
     t.eq(r.files, ['3D/3dmodel.model', '3D/Objects/object_1.model', '3D/_rels/3dmodel.model.rels', 'Metadata/model_settings.config', 'Metadata/plate_1.png', 'Metadata/project_settings.config', '[Content_Types].xml', '_rels/.rels']);
@@ -75,7 +75,7 @@ export const tests = {
   'STL combined and STL per color': async t => {
     await t.open(); await t.pickSet('FDN'); await t.page.selectOption('#rows .lrow2:nth-child(3) [data-if="slot"]', '3'); await t.built();
     const tris = await t.eval(() => MESHES.reduce((s, m) => s + m.idx.length / 3, 0));
-    const d = await t.download(() => t.page.click('.rb[data-act="exportStl"]'));
+    const d = await t.download(() => t.menu('export', 'exp_stl'));
     t.eq(inspect(t, d), { tris, size_ok: true });
     const z = await t.download(() => t.eval(() => exportLabel('stlcolors')));
     t.eq(z.name, 'FDN - Foundations (STL per color).zip');

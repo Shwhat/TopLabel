@@ -44,7 +44,6 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `ui/js/projects.js` | Independent design tabs, project save and restore, and sizing label and divider designs to the drawer |
 | `ui/js/views.js` | Build scheduling, 2D layout (SVG) with picking, dragging, scale and turn handles, arrow keys and the divider back, 3D preview (three.js), part toggles, view switching |
 | `ui/js/export.js` | Zip writer, binary STL, Bambu project with many objects and plates (`bambuProject`), standard 3MF, OBJ, AMF, SVG, DXF, PNG, `exportFile()`, `exportLabel()`, batch export with plate packing (`packPlates`, `batchTemplate` for the Build choice, `batchItem` for sets, lands and watermarks, `batchExport`) |
-| `ui/js/ribbon.js` | Icons, ribbon tabs and groups |
 | `ui/js/menus.js` | Menus, the ACTIONS map, keyboard shortcuts |
 | `ui/js/dialogs.js` | `dialog()` helper and every dialog (size, layout, depth, presets, palette, refresh, library, fonts, export, save, account, uploads, Export many with its Build choice and Sets, Basic lands and Watermarks tabs) |
 | `ui/js/about.js`, `ui/js/about-pages.js`, `ui/about/*.md` | About screen, generated page bundle (`python3 tools/about.py`), guide pages |
@@ -54,7 +53,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `ui/js/labels.js` | Saved labels panel |
 | `ui/js/theme.js` | Light, dark and system theme; dark work surface |
 | `ui/js/demo.js` | Demo labels (one per feature) |
-| `ui/js/app.js` | Startup (last in the manifest), docking panels (`PREFS.dock`, `PREFS.dockTab`), status bar |
+| `ui/js/app.js` | Startup (last in the manifest), docked and floating panels, named workspaces, status bar |
 | `tests/run.mjs` | Builds the server, starts it with the fixture library and a fake GitHub and Scryfall, runs the Playwright suites |
 | `tests/suites/` | 00-static, 10-label, 15-divider, 17-design (0.4.0 features), 18-batch (Export many: Build, tabs), 19-drawers, 20-sets, 30-export, 40-save, 50-library, 54-about, 60-ui, 91-server |
 | `tests/fixtures/library/current/` | A small real library (9 symbol folders, watermarks, code lists in `vectors/data`, 13 sets) |
@@ -95,19 +94,18 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Open ideas
 
-- Floating panels and saved workspaces (OpenSchem style).
 - Several styles (bold, italic) of one uploaded font; WOFF2 support.
 - A picker for a symbol item's set instead of typing the code.
 
 ## Known limits
 
-- Panels dock left, right or bottom (as tabs); no floating panels or workspaces.
+- Floating panels are individual windows; panels share tabs in the left, right and bottom docks.
 - Uploads need the server (not available when the page is opened from disk).
 - The Bambu 3MF writes a minimal project settings file (filament colors and types only). It has not yet been opened in Bambu Studio by Devon; if the slicer complains, export with "Include filament colors" off.
 - GitHub limits anonymous downloads to 60 per hour per address, which only matters for repeated refreshes.
 
 ## Where work stopped
 
-0.7.0 adds Labels, Dividers and Drawers project tabs and project saving. The project label can follow edits in the Labels tab and fit the configured holder; dividers can be sized to the tray's interior with clearance. Geometry checks verify that the sleeved and toploader presets produce the requested tray cavity dimensions.
+0.8.0 replaces the ribbon with project view tabs, contextual controls, floating panels and named per-user workspaces. Workspace snapshots do not contain project designs.
 
 The test runner requires Go on PATH to build the embedded server. Physical test prints and slicer validation are still required before describing any fit or clearance as proven.

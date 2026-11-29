@@ -6,7 +6,7 @@ import os from 'os';
 import path from 'path';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-batch-'));
-const py = (code, file) => JSON.parse(execFileSync('python3', ['-c', code, file]).toString());
+const py = (code, file) => JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code, file]).toString());
 const save = d => { const f = path.join(tmp, d.name); fs.writeFileSync(f, d.bytes); return f; };
 // object names in a Bambu project
 const NAMES = `import sys,zipfile,json

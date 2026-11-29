@@ -60,7 +60,7 @@ This page lists what TopLabel does in the current version, followed by what is p
 - 2D layout with dimensions and layout guides, 3D preview with orbit, pan and zoom, or both side by side.
 - Parts can be hidden in the views one by one.
 - Light and dark theme, and a separate dark work surface.
-- Panels can be moved to the left, right or bottom dock, by dragging or from a menu, and share a dock as tabs.
+- Panels can be moved to the left, right or bottom dock or floated, by dragging or from a menu, and share a dock as tabs. Named workspaces save panel arrangements and the selected view.
 
 ### Export
 
@@ -83,4 +83,4 @@ These are ideas for later versions and are not available yet.
 
 | Version | Planned features |
 |---|---|
-| Later | Floating panels and saved workspaces; several styles of one uploaded font; WOFF2 fonts |
+| Later | Several styles of one uploaded font; WOFF2 fonts |

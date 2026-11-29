@@ -19,7 +19,7 @@ On a new server the symbol library downloads by itself when the server starts. T
 1. In the Sets panel, type part of a set name or code in the search box, for example `neo`.
 2. Click the set. The label is built in the work area: the symbol in the upper part and the set name and code below it.
 3. Adjust the label in the Properties panel, for example the rarity of the symbol or the size.
-4. Select **Bambu 3MF** on the Home tab to download the label as a Bambu Studio project, or **STL** for a single mesh.
+4. Use the **Export** menu to download a Bambu 3MF project or an STL mesh.
 5. Select **Save** (Ctrl+S) and give the label a name to keep it in the Saved labels panel.
 
 ## Where things are
@@ -29,13 +29,13 @@ On a new server the symbol library downloads by itself when the server starts. T
 | Pick a set | Sets panel, Sets view |
 | Make a basic land or watermark label | Sets panel, Lands and watermarks view |
 | Change size, layout, symbol, text, depth or colors | Properties panel |
-| Change the filament colors | Label tab, Filament colors |
-| Export | Home tab or the Export menu |
+| Change the filament colors | Label menu, Filament colors |
+| Export | Export menu |
 | Open a saved design or project | Saved labels panel, or File, Open saved design or project |
-| Save the three project tabs together | Home tab or File, Save project |
+| Save the three project tabs together | File, Save project |
 | Add mana symbols | Layout group, Add a row, Mana symbols, then a preset such as Rakdos |
 | Add a second symbol | Layout group, Add a row, Set symbol, then Source: Another set and its set code |
 | Move or turn an item | 2D layout: click it and drag it, or use its square and round handles |
 | Label many sets, lands or watermarks at once | Export, Export many, choose what to build, then tick the items on the Sets, Basic lands and Watermarks tabs |
-| Make a drawer divider | Pick a set, then New divider on the Home tab |
+| Make a drawer divider | Pick a set, then File, New divider |
 | See demo labels | Help, Open demo labels |
