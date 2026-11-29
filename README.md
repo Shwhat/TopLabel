@@ -20,6 +20,7 @@ The full user guide is built into the program: Help, About TopLabel.
 - Depth profiles: standard (2 mm base, symbol and text 0.5 mm sunk and 1 mm above, 3 mm in all), low, bold, flush inlay, engraved; the symbol and text share one depth unless Same depth is turned off; save profiles by name.
 - Dividers: Card catalog divider shape (71.92 x 72 x 2.16 mm with a narrower tab), hexagon, circle, square, diamond, slot or solid patterns, symbol and text in the top band on one or both faces (flush by default), front or back in the 2D layout, saved divider shapes.
 - Drawer systems: size card trays from usable interior dimensions, configure modular or single housings, construction, handles, optional connectors and saved front labels; preview and export named pieces as a multi-plate 3MF.
+- Labels, Dividers and Drawers have separate design tabs. Save project stores all three together; size a label to the holder or a divider to the drawer interior from Properties.
 - Symbol styles: detailed (symbol without its border), silhouette, two-tone.
 - Text lines from the set name, short set name (automatic or saved per set), code, year, date, type, rarity, card count or custom text; 33 built-in free fonts with bold, italic and capitals.
 - Filament palette of up to 16 slots with saved color sets.

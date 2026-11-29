@@ -8,7 +8,8 @@ async function runBuild() {
   renderStatus();
   try {
     const doc = clone(L);
-    const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc) : await buildLabel(doc);
+    const projectLabel = doc.kind === 'drawers' && doc.drawers.labels.some(x => x && x.labelId === '__project') ? clone(projectDesign('label')) : null;
+    const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, projectLabel) : await buildLabel(doc);
     if (seq !== BUILD_SEQ) return;
     MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers) : partMeshes(model); BUILD_ERR = '';
   } catch (e) {

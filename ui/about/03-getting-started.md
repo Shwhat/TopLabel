@@ -31,7 +31,8 @@ On a new server the symbol library downloads by itself when the server starts. T
 | Change size, layout, symbol, text, depth or colors | Properties panel |
 | Change the filament colors | Label tab, Filament colors |
 | Export | Home tab or the Export menu |
-| Open a saved label | Saved labels panel, or File, Open saved label |
+| Open a saved design or project | Saved labels panel, or File, Open saved design or project |
+| Save the three project tabs together | Home tab or File, Save project |
 | Add mana symbols | Layout group, Add a row, Mana symbols, then a preset such as Rakdos |
 | Add a second symbol | Layout group, Add a row, Set symbol, then Source: Another set and its set code |
 | Move or turn an item | 2D layout: click it and drag it, or use its square and round handles |

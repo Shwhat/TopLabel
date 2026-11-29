@@ -34,7 +34,7 @@ export const tests = {
     const src = fs.readFileSync(path.join(t.root, 'ui', 'js', 'about-pages.js'), 'utf8');
     const pages = JSON.parse(src.slice(src.indexOf('['), src.lastIndexOf(']') + 1));
     t.eq(pages.map(p => p.slug), files.map(f => f.replace(/^\d+-/, '').replace(/\.md$/, '')), 'pages in order (run python3 tools/about.py)');
-    files.forEach((f, i) => { t.eq(f.slice(0, 2), String(i + 1).padStart(2, '0'), 'numbering of ' + f); const body = fs.readFileSync(path.join(dir, f), 'utf8'); t.ok(pages[i].body === body, f + ' bundled (run python3 tools/about.py)'); t.ok(/^# .+/.test(body), f + ' starts with a heading'); });
+    files.forEach((f, i) => { t.eq(f.slice(0, 2), String(i + 1).padStart(2, '0'), 'numbering of ' + f); const body = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n'); t.ok(pages[i].body === body, f + ' bundled (run python3 tools/about.py)'); t.ok(/^# .+/.test(body), f + ' starts with a heading'); });
     const slugs = new Set(pages.map(p => p.slug)), links = pages.flatMap(p => [...p.body.matchAll(/\(\/about\/([a-z0-9-]+)\)/g)].map(m => m[1]));
     t.eq(links.filter(l => !slugs.has(l)), [], 'links to missing pages');
     const overview = pages[0].body; t.eq(pages.slice(1).filter(p => !overview.includes(`(/about/${p.slug})`)).map(p => p.slug), [], 'pages missing from the Overview');

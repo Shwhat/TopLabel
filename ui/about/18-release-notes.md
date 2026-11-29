@@ -2,6 +2,12 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.7.0 (2026-11-28): Storage projects and sizing
+
+- Labels, Dividers and Drawers have separate tabs with independent undo histories; Save project stores the three designs together.
+- Project labels can be sized to the configured holder and follow edits to the Labels tab. Dividers can be sized to the drawer interior with per-side clearance.
+- Drawer presets set the physical tray cavity dimensions. Choosing Custom retains the current dimensions.
+
 ## 0.6.0 (2026-11-28): Configurable card drawer systems
 
 - New drawer system builds trays from usable interior width, depth and height, with editable sleeved-card and toploader starting presets.

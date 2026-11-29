@@ -43,6 +43,7 @@ function normalizeDrawerSystem(doc) {
   out.drawers.labels = Array.from({ length: count }, (_, i) => {
     const item = out.drawers.labels && out.drawers.labels[i];
     if (!item || typeof item !== 'object') return null;
+    if (item.labelId === '__project') return { labelId: '__project', labelName: 'Project label' };
     return item.label && typeof item.label === 'object' ? item : { label: item, labelId: '', labelName: 'Saved label' };
   });
   return out;
@@ -78,13 +79,13 @@ function validateDrawerSystem(d) {
   if (!['warn', 'split'].includes(p.mode)) throw new Error('Choose warning-only or automatic splitting mode.');
 }
 function drawerProps() {
-  const d = L.drawers, saved = SAVED.labels.slice().sort((a, b) => natCmp(a.name, b.name));
+  const d = L.drawers, saved = SAVED.labels.filter(x => x.label && (!x.label.kind || x.label.kind === 'label')).sort((a, b) => natCmp(a.name, b.name));
   const opts = xs => xs.map(([v, n]) => [v, n]);
   const field = (label, path, type = 'num') => pIn(label, 'drawers.' + path, type);
   const select = (label, path, values) => pSel(label, 'drawers.' + path, opts(values));
   const preset = `<div class="prow"><label>Starting preset</label><select data-drawer-preset>${DRAWER_PRESETS.map(x => `<option value="${x[0]}" ${d.preset === x[0] ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`;
   const labelSelects = Array.from({ length: d.columns * d.rows }, (_, i) => {
-    const current = d.labels[i], opts = [['', 'None']];
+    const current = d.labels[i], opts = [['', 'None'], ['__project', 'Project label']];
     if (current && current.label && !current.labelId) opts.push(['__current', current.labelName || 'Current open label']);
     opts.push(...saved.map(x => [x.id, x.name]));
     const selected = current ? current.labelId || '__current' : '';
@@ -100,9 +101,9 @@ function drawerProps() {
   <div class="pgrp"><h4>Construction</h4>${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Drawer clearance per side (mm)', 'clearance')}
     <div class="note">Clearance is applied on each side of the drawer, not as a total. Dimensions recalculate together.</div></div>
   <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Vertical offset (mm)', 'handleZ')}</div>
-  <div class="pgrp"><h4>Front labels</h4>${select('Attachment', 'labelMode', DRAWER_LABEL_MODES)}${select('Oversized label', 'labelFit', DRAWER_FIT_MODES)}
-    ${field('Blank holder width (mm)', 'labelWidth')}${field('Blank holder height (mm)', 'labelHeight')}${labelSelects}
-    <div class="note">Saved labels keep their filament colors. An oversized original-size label is rejected rather than clipped.</div></div>
+  <div class="pgrp"><h4>Front labels</h4>${select('Attachment', 'labelMode', DRAWER_LABEL_MODES)}${select('Label sizing', 'labelFit', DRAWER_FIT_MODES)}
+    ${field('Holder width (mm)', 'labelWidth')}${field('Holder height (mm)', 'labelHeight')}${labelSelects}
+    <div class="note">The project label follows the Labels tab. Labels scale uniformly to fit the configured holder; original-size labels that do not fit are rejected.</div></div>
   <div class="pgrp"><h4>Connectors</h4>${field('External module connectors', 'connectors', 'bool')}${field('Connector clearance (mm)', 'connectorClearance', 'num')}
     <div class="note">Rear bridge clips join adjacent modules. Connector clearance sets the gap between modules. No connectors are used in a single housing.</div></div>
   <div class="pgrp"><h4>Printer and splitting</h4>${field('Build width (mm)', 'printer.width')}${field('Build depth (mm)', 'printer.depth')}${field('Build height (mm)', 'printer.height')}${field('Plate margin (mm)', 'printer.margin')}${select('Oversized parts', 'printer.mode', DRAWER_PRINT_MODES)}
@@ -207,7 +208,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.parts.push({ key: mesh.key, name: mesh.name, slot: mesh.slot, quantity, role });
   model.meshes.push(mesh);
 }
-async function buildDrawerSystem(doc) {
+async function buildDrawerSystem(doc, projectLabel = null) {
   const d = doc.drawers; validateDrawerSystem(d);
   const dims = drawerDimensions(d), model = { kind: 'drawers', parts: [], meshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.housingH],
     assembly:d.housing==='single'?'Bond the separately printed housing panels at their matching edges. Slide the drawers into the openings after the housing adhesive has cured.':
@@ -265,7 +266,9 @@ async function buildDrawerSystem(doc) {
         if(row>0) for(const xc of [x+mw*.3,x+mw*.7]) drawerAddPart(model,drawerBox(`connector-${i+1}`,`Module back-bridge connector ${suffix}`,1,xc-clipH/2,md,z-wall-cc/2-1,xc+clipH/2,md+clipT,z+wall+cc/2+1));
       }
     }
-    const saved=d.labels[i]&&d.labels[i].label;
+    const selection=d.labels[i];
+    const saved=selection && (selection.labelId==='__project'?projectLabel:selection.label);
+    if(selection && selection.labelId==='__project' && !saved) throw new Error('The project label is unavailable. Open the Labels tab first.');
     if(d.labelMode!=='none'){
       let labelW=d.labelWidth,labelH=d.labelHeight, meshes=[];
       if(saved){
@@ -273,17 +276,22 @@ async function buildDrawerSystem(doc) {
         meshes=partMeshes(labelModel);
         labelW=Number(labelDoc.size.w); labelH=Number(labelDoc.size.h);
       }
-      const availW=trayW-2*d.wall-2, availH=Math.max(2,trayH-2*d.wall-(d.handle==='none'?0:d.handleHeight+2));
-      const fitScale=Math.min(1,availW/labelW,availH/labelH);
+      const frontW=trayW-2*d.wall-2, frontH=trayH-2*d.wall;
+      const availW=d.labelMode==='holder'?d.labelWidth:frontW;
+      const availH=d.labelMode==='holder'?d.labelHeight:frontH-(d.handle==='none'?0:d.handleHeight+2);
+      if(availW>frontW || availH>frontH || availH<=0) throw new Error(`The label area on drawer ${suffix} exceeds the available front area. Reduce its size or adjust the handle.`);
+      const fitScale=Math.min(availW/labelW,availH/labelH);
       if(fitScale<1&&d.labelFit==='original') throw new Error(`Label ${i+1} is ${r2(labelW)} x ${r2(labelH)} mm and does not fit the ${r2(availW)} x ${r2(availH)} mm front area.`);
       const scale=d.labelFit==='fit'?fitScale:1;
-      const labelCenterZ=oz+trayH-d.wall-labelH*scale/2;
+      const labelCenterZ=oz+trayH-d.wall-availH/2;
+      const areaW=d.labelMode==='holder'?availW:labelW*scale, areaH=d.labelMode==='holder'?availH:labelH*scale;
+      const handleX0=centerX+d.handleX-d.handleWidth/2, handleX1=centerX+d.handleX+d.handleWidth/2;
+      const handleZ0=centerZ+d.handleZ-d.handleHeight/2, handleZ1=centerZ+d.handleZ+d.handleHeight/2;
+      if((saved||d.labelMode==='holder') && d.handle!=='none' && centerX-areaW/2<handleX1 && centerX+areaW/2>handleX0 &&
+          labelCenterZ-areaH/2<handleZ1 && labelCenterZ+areaH/2>handleZ0) {
+        throw new Error(`The label or holder and handle overlap on drawer ${suffix}. Move or resize one of them.`);
+      }
       if(saved&&meshes.length){
-        const minHandleX=centerX+d.handleX-d.handleWidth/2, maxHandleX=centerX+d.handleX+d.handleWidth/2;
-        const labelX0=centerX-labelW*scale/2, labelX1=centerX+labelW*scale/2;
-        const labelZ0=labelCenterZ-labelH*scale/2, labelZ1=labelCenterZ+labelH*scale/2;
-        const handleZ0=centerZ+d.handleZ-d.handleHeight/2, handleZ1=centerZ+d.handleZ+d.handleHeight/2;
-        if(d.handle!=='none'&&labelX0<maxHandleX&&labelX1>minHandleX&&labelZ0<handleZ1&&labelZ1>handleZ0) throw new Error(`The label and handle overlap on drawer ${suffix}. Move or resize one of them.`);
         for(const m of meshes){
           const pos=m.pos;
           for(let k=0;k<pos.length;k+=3){const x=pos[k],y=pos[k+1],z=pos[k+2];pos[k]=centerX+x*scale;pos[k+1]=frontY-z*scale;pos[k+2]=labelCenterZ+y*scale;}
@@ -292,12 +300,11 @@ async function buildDrawerSystem(doc) {
           m.assemblyName=d.labelMode==='integrated'?`Drawer assembly ${suffix}`:`Removable label ${suffix}`;
           drawerAddPart(model,m,1,d.labelMode);
         }
-        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-labelW*scale/2,labelCenterZ-labelH*scale/2,labelW*scale,labelH*scale,frontY,d.handleDepth);
+        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,d.handleDepth);
       }else if(d.labelMode==='holder'){
-        const w=Math.min(d.labelWidth,availW),h=Math.min(d.labelHeight,availH), x0=centerX-w/2,z0=oz+trayH-d.wall-h, lip=1.2;
-        addDrawerLabelHolder(model,i+1,suffix,x0,z0,w,h,frontY,d.handleDepth);
+        addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,d.handleDepth);
       }
-      if(saved&&d.labelMode==='holder'&&d.labelFit==='fit'&&scale<1) model.warnings.push(`Label ${i+1} scaled to ${Math.round(scale*100)}% to fit.`);
+      if(saved&&d.labelFit==='fit'&&Math.abs(scale-1)>1e-6) model.warnings.push(`Label ${i+1} scaled to ${Math.round(scale*100)}% to fit.`);
     }
   }
   validateDrawerPrintability(model,d);

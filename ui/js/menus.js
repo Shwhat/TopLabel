@@ -1,6 +1,6 @@
 // ---------- menus, actions and keyboard shortcuts ----------
 const MENUS = {
-  file: () => [['New label', 'newLabel', 'Ctrl+N'], ['New divider', 'newDivider', 'Ctrl+Shift+N'], ['New drawer system', 'newDrawers'], ['Open saved label...', 'openDlg', 'Ctrl+O'], ['Save', 'save', 'Ctrl+S'], ['Save as...', 'saveAs', 'Ctrl+Shift+S'], ['Rename label...', 'renameLabel'], ['Delete saved label...', 'deleteLabel'], '-', ['Export...', 'exportDlg', 'Ctrl+E'], ['Export Bambu Studio 3MF', 'exportBambu'], ['Export STL', 'exportStl'], ['Export drawer 3MF', 'exportDrawers'], ['Export many...', 'batchDlg'], ...(host.has ? ['-', ['Change password...', 'changePassword'], ['Sign out', 'signOut']] : [])],
+  file: () => [['New label', 'newLabel', 'Ctrl+N'], ['New divider', 'newDivider', 'Ctrl+Shift+N'], ['New drawer system', 'newDrawers'], ['Open saved design or project...', 'openDlg', 'Ctrl+O'], ['Save', 'save', 'Ctrl+S'], ['Save as...', 'saveAs', 'Ctrl+Shift+S'], ['Save project...', 'saveProject'], ['Rename label...', 'renameLabel'], ['Delete saved label...', 'deleteLabel'], '-', ['Export...', 'exportDlg', 'Ctrl+E'], ['Export Bambu Studio 3MF', 'exportBambu'], ['Export STL', 'exportStl'], ['Export drawer 3MF', 'exportDrawers'], ['Export many...', 'batchDlg'], ...(host.has ? ['-', ['Change password...', 'changePassword'], ['Sign out', 'signOut']] : [])],
   edit: () => [['Undo', 'undo', 'Ctrl+Z'], ['Redo', 'redo', 'Ctrl+Y'], '-', ['Add a set symbol row', 'addRowSymbol'], ['Add a text row', 'addRowText', 'Ctrl+L'], ['Add a set code row', 'addRowCode'], ['Add a mana symbols row', 'addRowMana'], ['Add a symbol grid row', 'addRowGrid'], '-', ['Reset label to defaults', 'resetLabel']],
   label: () => [['Size...', 'sizeDlg'], ['Layout...', 'arrangementDlg'], ['Save layout...', 'saveArrangement'], ['Make layout the default', 'setDefaultArr'], ['Manage layouts...', 'manageArrangements'], '-', ['Depth...', 'depthDlg'], ['Save depth profile...', 'saveDepth'], ['Save size preset...', 'saveSize'], ['Save divider shape...', 'saveDivider'], ['Manage presets...', 'managePresets'], '-', ['Filament colors...', 'paletteDlg'], ['Two-tone symbol on or off', 'toggleTwoTone']],
   library: () => [['Refresh library', 'refreshLibrary'], ['Library information...', 'libraryInfo'], ['Fonts...', 'fontsDlg'], '-', ['Upload SVG symbol...', 'uploadSvg'], ['Upload font...', 'uploadFont'], ['Uploads...', 'manageUploads'], '-', ['Show sets', 'showSets'], ['Show lands and watermarks', 'showWatermarks']],
@@ -32,7 +32,7 @@ function setSide(v) { if (L.kind !== 'divider') { flash('The back is shown for d
 function togglePanel(k) { PREFS.panels[k] = !PREFS.panels[k]; savePrefs(); applyPanels(); }
 // a new divider starts with the set (or land and watermark) of the label that is open
 function keepSet(l) {
-  if (!L) return l;
+  if (!L || !L.symbol) return l;
   if (L.set) { const s = SETS_BY_CODE.get(L.set.code) || L.set; applySet(l, s); l.symbol.rarity = L.symbol.rarity; }
   else if (L.symbol.src === 'wm' && L.symbol.wm) { l.symbol.src = 'wm'; l.symbol.wm = L.symbol.wm; l.symbol.slot = L.symbol.slot; l.name = L.name; setCustomText(l, resolveLines(L)[0] || L.name); }
   return l;
@@ -43,6 +43,8 @@ const ACTIONS = {
   newLabel: () => { if (!confirmDiscard()) return; openLabel(newLabel(), ''); flash('New label'); },
   newDivider: () => { if (!confirmDiscard()) return; openLabel(keepSet(newDivider()), ''); flash('New divider'); },
   saveDivider: () => { if (L.kind !== 'divider') { flash('Open a divider first'); return; } saveDividerDlg(); },
+  saveProject: () => saveProject(),
+  fitDrawer: () => { if (L.kind === 'drawers') { flash('Open the Labels or Dividers tab first.'); return; } fitDesignToDrawer(L.kind); },
   openDlg: () => openDlg(), save: () => saveLabel(false), saveAs: () => saveLabel(true), renameLabel: () => renameLabel(), deleteLabel: () => deleteLabelDlg(),
   undo, redo,
   exportDlg: () => exportDlg(), exportBambu: () => exportLabel('bambu'), exportStl: () => exportLabel('stl'),
@@ -70,7 +72,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a && ACTIONS[a.dataset.act] && !a.disabled) {
     e.preventDefault(); closeMenus();
-    if (L.kind === 'drawers' && !/^(newDrawers|exportDrawers|newLabel|newDivider|openDlg|save|saveAs|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|toggleGuides|toggleTheme|toggleSurface|togglePanels|panel|resetDock|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
+    if (L.kind === 'drawers' && !/^(newDrawers|exportDrawers|newLabel|newDivider|openDlg|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|toggleGuides|toggleTheme|toggleSurface|togglePanels|panel|resetDock|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
       flash('Open a label or divider to use this command. Drawer export uses Export drawer 3MF.'); return;
     }
     ACTIONS[a.dataset.act]();

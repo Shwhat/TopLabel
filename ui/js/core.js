@@ -1,6 +1,6 @@
 'use strict';
 // ---------- core: version, helpers, preferences, the open label, undo ----------
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.7.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,10 +23,10 @@ let undoStack = [], redoStack = [];
 function commit(fn) {
   undoStack.push(JSON.stringify(L)); if (undoStack.length > 150) undoStack.shift();
   redoStack = [];
-  fn(); dirty = true; render(); scheduleAutosave();
+  fn(); dirty = true; projectChanged(); render(); scheduleAutosave();
 }
-function undo() { if (!undoStack.length) { flash('Nothing to undo'); return; } redoStack.push(JSON.stringify(L)); L = JSON.parse(undoStack.pop()); dirty = true; render(); scheduleAutosave(); }
-function redo() { if (!redoStack.length) { flash('Nothing to redo'); return; } undoStack.push(JSON.stringify(L)); L = JSON.parse(redoStack.pop()); dirty = true; render(); scheduleAutosave(); }
+function undo() { if (!undoStack.length) { flash('Nothing to undo'); return; } redoStack.push(JSON.stringify(L)); L = JSON.parse(undoStack.pop()); dirty = true; projectChanged(); render(); scheduleAutosave(); }
+function redo() { if (!redoStack.length) { flash('Nothing to redo'); return; } undoStack.push(JSON.stringify(L)); L = JSON.parse(redoStack.pop()); dirty = true; projectChanged(); render(); scheduleAutosave(); }
 
 let flashTimer = 0;
 function flash(msg) { const el = $('#st-msg'); if (!el) return; el.textContent = msg; clearTimeout(flashTimer); flashTimer = setTimeout(() => { el.textContent = ''; }, 2600); }
@@ -34,7 +34,7 @@ function flash(msg) { const el = $('#st-msg'); if (!el) return; el.textContent =
 // render redraws the interface from state, then rebuilds the label geometry in the background
 function render() {
   if (!L) return;
-  renderRibbon(); renderProps(); renderSets(false); renderLabels(); updateTitle(); renderStatus();
+  renderDesignTabs(); renderRibbon(); renderProps(); renderSets(false); renderLabels(); updateTitle(); renderStatus();
   scheduleBuild();
 }
 function updateTitle() {

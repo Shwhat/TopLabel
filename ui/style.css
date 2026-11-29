@@ -20,6 +20,7 @@ input,textarea{user-select:text}
 
 /* ribbon */
 #toolbar{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+#design-tabs{align-self:flex-start;margin:5px 8px;flex:none}
 .rtabs{display:flex;gap:2px;padding:3px 8px 0;background:#e4e8ee;border-bottom:1px solid var(--line)}
 .rtab{padding:5px 14px;cursor:pointer;border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;color:#38424f}
 .rtab:hover{background:#f0f3f7}

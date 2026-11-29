@@ -15,6 +15,85 @@ function readZip(bytes) {
 }
 
 export const tests = {
+  'drawer presets change the physical interior of every tray': async t => {
+    await t.open();
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    for (const [preset, expected] of [['sleeved',[68,93,18]],['toploader',[77,102,27]]]) {
+      await t.page.selectOption('[data-drawer-preset]',preset); await t.built();
+      const cavities = await t.eval(() => MODEL.meshes.filter(m=>m.role==='tray').map(m=>{
+        const b=meshBounds([m]), p=m.pos, floor=b.z0+L.drawers.floor, floorPoints=[];
+        for(let i=0;i<p.length;i+=3) if(Math.abs(p[i+2]-floor)<0.0001) floorPoints.push([p[i],p[i+1]]);
+        return [Math.max(...floorPoints.map(p=>p[0]))-Math.min(...floorPoints.map(p=>p[0])),
+          Math.max(...floorPoints.map(p=>p[1]))-Math.min(...floorPoints.map(p=>p[1])),b.z1-floor];
+      }));
+      t.eq(cavities.length,2);
+      for (const cavity of cavities) cavity.forEach((v,i)=>t.near(v,expected[i],0.001,`${preset} interior axis ${i}`));
+    }
+    await t.page.selectOption('[data-drawer-preset]','custom'); await t.built();
+    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.depth,L.drawers.height]),[77,102,27],'custom preserves the current measurements');
+  },
+  'project tabs save and restore their independent designs': async t => {
+    await t.open();
+    await t.prop('size.w',80);
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    await t.prop('drawers.width',75);
+    await t.page.click('[data-design-tab="divider"]'); await t.built();
+    await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
+    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[74.3,17.3]);
+    await t.page.click('[data-design-tab="label"]'); await t.built();
+    t.eq(await t.eval(()=>L.size.w),80,'switching tabs preserves the label');
+    await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
+    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[42,8],'label sizes to configured holder');
+    await t.act('saveProject'); await t.page.fill('#dlg input[name="name"]','Test project'); await t.confirm();
+    await t.page.waitForFunction(()=>SAVED.labels.some(x=>x.name==='Test project'&&x.label.kind==='project'));
+    await t.prop('size.w',50);
+    await t.act('openDlg');
+    const id=await t.eval(()=>SAVED.labels.find(x=>x.name==='Test project').id);
+    await t.page.selectOption('#dlg select[name="id"]',id); await t.confirm();
+    t.eq(await t.eval(()=>[L.kind,L.size.w,L.size.h]),['label',42,8]);
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.labels[0].labelId]),[75,'__project']);
+    await t.page.click('[data-design-tab="divider"]'); await t.built();
+    t.eq(await t.eval(()=>[L.size.w,L.size.h]),[74.3,17.3]);
+    await t.page.waitForTimeout(2200); await t.open();
+    t.eq(await t.eval(()=>[L.kind,L.size.w,PROJECT.tabs.drawers.doc.drawers.width]),['divider',74.3,75],'autosave restores all tabs');
+  },
+  'project labels scale into a fixed holder and update when the label changes': async t => {
+    await t.open();
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    const sizes=()=>t.eval(()=>{
+      const holder=meshBounds(MODEL.meshes.filter(m=>/Label holder back 1-1/.test(m.name)));
+      const label=meshBounds(MODEL.meshes.filter(m=>m.key.startsWith('label-1-')));
+      return {holder:[holder.x1-holder.x0,holder.z1-holder.z0],label:[label.x1-label.x0,label.z1-label.z0]};
+    });
+    const before=await sizes();
+    t.near(before.holder[0],42,0.001); t.near(before.holder[1],8,0.001);
+    t.ok(before.label[0]<=42.001&&before.label[1]<=8.001,'label fits the fixed holder');
+    await t.page.click('[data-design-tab="label"]'); await t.built();
+    await t.prop('size.w',40); await t.prop('size.h',8);
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    const after=await sizes();
+    t.near(after.holder[0],42,0.001); t.near(after.holder[1],8,0.001);
+    t.ok(after.label[0]>before.label[0]+10,'drawer uses the updated project label');
+  },
+  'saving a standalone drawer captures its project label': async t => {
+    await t.open(); await t.prop('size.w',52);
+    await t.page.click('[data-design-tab="drawers"]'); await t.built();
+    await t.act('saveAs'); await t.page.fill('#dlg input[name="name"]','Standalone drawer'); await t.confirm();
+    await t.page.waitForFunction(()=>SAVED.labels.some(x=>x.name==='Standalone drawer'));
+    const stored=await t.eval(()=>SAVED.labels.find(x=>x.name==='Standalone drawer').label.drawers.labels[0]);
+    t.eq([stored.labelId,stored.label.size.w],['',52],'standalone copy does not depend on another project');
+  },
+  'an unsupported project leaves the current design intact': async t => {
+    await t.open(); await t.prop('size.w',81);
+    const result=await t.eval(()=>{
+      const current=PROJECT;
+      const opened=openLabel({kind:'project',schema:99,active:'label',tabs:{}},'bad');
+      return {opened,unchanged:PROJECT===current,width:L.size.w,message:$('#st-msg').textContent};
+    });
+    t.eq([result.opened,result.unchanged,result.width],[false,true,81]);
+    t.ok(result.message.includes('Could not open project'),'the failure is shown to the user');
+  },
   'new drawer system builds printable trays and reports the interior and outside dimensions': async t => {
     await t.open();
     await t.act('newDrawers');
@@ -47,17 +126,18 @@ export const tests = {
       modules: MODEL.meshes.filter(m => /^Module /.test(m.name)).length,
       connectors: MODEL.meshes.filter(m => /connector/i.test(m.name)).length,
       housing: MODEL.info.outside,
+      interior: [L.drawers.width,L.drawers.height],
       labels: L.drawers.labels.length,
     }));
     t.eq([r.drawers,r.modules,r.connectors,r.labels],[6,0,0,6]);
-    t.ok(r.housing[0] > 3*L.drawers.width && r.housing[2] > 2*L.drawers.height, 'single housing dimensions include openings and shared walls');
+    t.ok(r.housing[0] > 3*r.interior[0] && r.housing[2] > 2*r.interior[1], 'single housing dimensions include openings and shared walls');
   },
   'handle choices rebuild matching features': async t => {
     await t.open();
     await t.act('newDrawers');
     for (const [style,label] of [['bar','Bar handle'],['knob','Knob'],['recessed','Recessed grip frame'],['none','']]) {
       await t.prop('drawers.handle',style);
-      const count = await t.eval(s => MODEL.meshes.filter(m => m.name.includes(s)).length,label);
+      const count = await t.eval(s => MODEL.meshes.filter(m => s && m.name.includes(s)).length,label);
       t.eq(count,style==='none'?0:style==='recessed'?6:2,`${style} handle count`);
     }
   },
