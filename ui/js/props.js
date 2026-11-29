@@ -104,6 +104,10 @@ propsEl.addEventListener('change', e => {
           const dims = drawerDimensions(candidate);
           if (candidate.handleWidth <= dims.drawerW) candidate.handleX = clamp(candidate.handleX, -(dims.drawerW-candidate.handleWidth)/2, (dims.drawerW-candidate.handleWidth)/2);
           if (candidate.handleHeight <= dims.drawerH) candidate.handleZ = clamp(candidate.handleZ, -(dims.drawerH-candidate.handleHeight)/2, (dims.drawerH-candidate.handleHeight)/2);
+          if (candidate.labelMode === 'holder') {
+            candidate.labelWidth = Math.min(candidate.labelWidth, dims.drawerW-2*candidate.wall-2);
+            candidate.labelHeight = Math.min(candidate.labelHeight, dims.drawerH-2*candidate.wall);
+          }
         }
       }
     } else if (t.hasAttribute('data-drawer-label')) {

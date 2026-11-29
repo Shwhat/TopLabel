@@ -2,6 +2,11 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.11.0 (2026-11-28): Attached drawer fronts and holders
+
+- Use the supplied STEP model as a guide for the default 65 x 99 mm top-loading label opening. The front and holder export with the drawer, while the label remains a separate insert.
+- Scale labels to the holder's depth as well as its width and height, and refuse unsafe splits through attached drawer features.
+
 ## 0.10.0 (2026-11-28): Perforated drawers and printable housings
 
 - Add independently selectable divider-style patterns to drawer floors and long side walls, with shared adjustable sizes and spacing. Existing drawers remain solid.
