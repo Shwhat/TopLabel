@@ -1,6 +1,6 @@
 # Export
 
-Export turns the open label into a file for the slicer, a drawing program or a picture. Export, Export (Ctrl+E) opens the Export dialog, and the Export menu has one item per format. Export many (Ctrl+Shift+E) makes one design for many sets, basic lands and watermarks at once.
+Export turns the open design into a file for the slicer, a drawing program or a picture. Export, Export (Ctrl+E) opens the common Export dialog. Export many (Ctrl+Shift+E) makes one design for many sets, basic lands and watermarks at once.
 
 ## Formats
 
@@ -29,9 +29,11 @@ Sizes are in millimetres. The label lies flat with its base on the bed and its t
 
 The options are kept per user.
 
-## Drawer system 3MF
+## Drawer system export
 
-For a drawer system, select **Export drawer 3MF**. The project includes named trays, housing panels, handles, connectors and label components. Removable labels and their holder pieces stay grouped in their designed relative positions; integrated labels are grouped with their drawer. The exporter places each object on printer plates using the configured width, depth and plate margin. Build height is used for printability checks, not plate placement.
+For a drawer system, choose **Entire system**, **Separate files for all pieces**, or one named assembly in the Export dialog. Printable exports include trays, housings, handles, connectors, labels and one project divider per drawer when grooves are enabled. The Bambu 3MF groups connected pieces and places objects on printer plates using the configured width, depth and plate margin; other 3D formats lay out the parts in print orientation. Build height is used for printability checks, not plate placement.
+
+Drawer SVG and DXF are wireframe projections of the current view, not dimensioned cutting outlines; a 3D perspective projection is not to scale. PNG captures the current 2D or 3D view. Hide parts in the preview to exclude them from these view exports; printable exports always include the selected assemblies.
 
 Warning-only mode still exports oversized parts but lists each object and its measured dimensions in Properties; it does not claim that they fit. Automatic splitting caps oversized tray and housing pieces with flat faces and checks every exported object against width, depth and height. Tray cuts run across width or depth only; if height is the limiting axis, splitting stops rather than blocking the usable cavity. Glue the matching faces. There is no designed gap for adhesive, and physical joint strength has not been tested. If a label, handle, holder or connector cannot fit without cutting a functional feature, export stops with an error.
 

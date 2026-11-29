@@ -109,47 +109,147 @@ function openProject(doc, id) {
   initProject({ schema: doc.schema, active: doc.active, tabs: doc.tabs, id, dirty: false });
   V3.fitted = ''; render(); scheduleAutosave();
 }
-function fitDesignToDrawer(kind) {
+function newProject(profile = null) {
+  if (!confirmDiscard()) return;
+  if (profile) {
+    try { initProject(clone(profile.project)); }
+    catch(e) { flash('Could not open project profile: ' + e.message); return; }
+    PROJECT.id=''; PROJECT.dirty=false;
+    for (const kind of DESIGN_KINDS) {
+      const tab=PROJECT.tabs[kind]; if(tab) { tab.id=''; tab.dirty=false; }
+    }
+    labelId=''; dirty=false;
+  } else {
+    L=newLabel(); labelId=''; dirty=false; undoStack=[]; redoStack=[];
+    initProject();
+    for (const kind of DESIGN_KINDS) projectDesign(kind);
+  }
+  V3.fitted=''; render(); scheduleAutosave(); flash('New project');
+}
+function saveProjectProfile() {
+  rememberDesign(); for(const kind of DESIGN_KINDS) projectDesign(kind);
+  dialog('Save project profile', [['name','Profile name','','text'],['default','Use for new projects',true,'check']], v=>{
+    if(!v.name) { alert('Enter a profile name.'); return false; }
+    const snapshot=projectAutosave();
+    snapshot.id=''; snapshot.dirty=false;
+    for(const tab of Object.values(snapshot.tabs)) { tab.id=''; tab.dirty=false; }
+    const profiles=(SAVED.presets.projectProfiles||[]).filter(p=>p.name!==v.name);
+    profiles.push({name:v.name,project:snapshot});
+    const presets=Object.assign({},SAVED.presets,{projectProfiles:profiles,defaultProjectProfile:v.default?v.name:SAVED.presets.defaultProjectProfile});
+    host.write('presets.json',presets).then(()=>{SAVED.presets=presets;flash('Project profile saved.');}).catch(e=>flash('Could not save project profile: '+e.message));
+  },'Save','<div class="note">Profiles are shared with all users of this server and include all three designs.</div>');
+}
+function manageProjectProfiles() {
+  const profiles=SAVED.presets.projectProfiles||[];
+  if(!profiles.length) { flash('Save a project profile first.'); return; }
+  dialog('Project profiles', [['profile','Profile',profiles[0].name,'select',profiles.map(p=>[p.name,p.name])],
+    ['action','Action','new','select',[['new','Start a new project from this profile'],['default','Make this the default'],['delete','Delete this profile']]]], v=>{
+    const profile=profiles.find(p=>p.name===v.profile); if(!profile) { flash('Project profile not found.'); return; }
+    if(v.action==='new') { newProject(profile); return; }
+    const presets=Object.assign({},SAVED.presets);
+    if(v.action==='default') presets.defaultProjectProfile=profile.name;
+    else { presets.projectProfiles=profiles.filter(p=>p!==profile); if(presets.defaultProjectProfile===profile.name) presets.defaultProjectProfile=''; }
+    host.write('presets.json',presets).then(()=>{SAVED.presets=presets;flash('Project profiles updated.');}).catch(e=>flash('Could not update project profiles: '+e.message));
+  },'Apply');
+}
+async function exportProjectSettings(kind) {
   rememberDesign();
-  const d = projectDesign('drawers').drawers;
-  try { validateDrawerSystem(d); } catch (e) { flash(e.message); return; }
+  const kinds=kind==='all'?DESIGN_KINDS:[kind];
+  const files=kinds.map(k=>{
+    const data={format:'TopLabel settings',version:APP_VERSION,kind:k,document:clone(projectDesign(k)),filaments:clone(palette()),export:{bed:PREFS.bed,colors3mf:PREFS.colors3mf,namePattern:PREFS.namePattern}};
+    if(k==='drawers') data.projectDependencies={label:clone(projectDesign('label')),divider:clone(projectDesign('divider'))};
+    return {name:`TopLabel-${k}-settings.json`,data:JSON.stringify(data,null,2)};
+  });
+  if(kind==='all') download('TopLabel-settings.zip',await makeZip(files));
+  else download(files[0].name,files[0].data,'application/json');
+  flash(kind==='all'?'Exported settings for all three designs.':`Exported ${kind} settings.`);
+}
+function fitDocumentToDrawer(doc, d, automatic = false) {
+  const kind=doc.kind;
+  if(!automatic) delete doc.drawerFitReference;
+  const ref=automatic?(doc.drawerFitReference || (doc.drawerFitReference={width:doc.size.w,height:doc.size.h,values:{}})):null;
+  if(ref && (!(ref.width>0) || !(ref.height>0) || !ref.values || typeof ref.values!=='object')) throw new Error('The saved automatic sizing reference is invalid.');
+  const scaleValue=(key,value,factor)=>{
+    if(!ref) return r2(value*factor);
+    const prev=ref.values[key];
+    if(prev && (!Number.isFinite(prev.base)||!Number.isFinite(prev.factor)||prev.factor<=0)) throw new Error('The saved automatic sizing reference is invalid.');
+    const base=prev && value===prev.last ? prev.base : value/(prev?prev.factor:1);
+    const result=r2(base*factor); ref.values[key]={base,last:result,factor}; return result;
+  };
+  const fixedValue=(key,value,result,factor)=>{
+    if(ref) { scaleValue(key,value,factor); ref.values[key].last=result; }
+    return result;
+  };
   if (kind === 'label') {
-    if(d.labelMode!=='holder') { flash('Choose a removable label holder in the Drawers tab first.'); return; }
+    if(d.labelMode!=='holder') throw new Error('Choose a removable label holder in the Drawers tab first.');
     const front=d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0;
-    const w=Math.floor((d.labelWidth-0.201)*100)/100;
-    const h=Math.floor((d.labelHeight-0.101)*100)/100;
+    const w=Math.floor((d.labelWidth-2*d.labelClearX-0.001)*100)/100;
+    const h=Math.floor((d.labelHeight-2*d.labelClearY-0.001)*100)/100;
     const slotDepth=front?d.frontThickness-0.5-d.holderLipThickness-0.2:2.5;
-    const depth=L.size.t+Math.max(0,L.depth.symbol.raise,L.depth.text.raise);
-    const zs=Math.min(1,(slotDepth-0.01)/depth);
-    if(w<5||h<5||zs<=0||L.size.t*zs<0.2) { flash('The holder is too small or shallow for this label. Increase its size or front thickness.'); return; }
-    commit(() => {
-      const scale = Math.min(w / L.size.w, h / L.size.h);
-      L.size.w = w; L.size.h = h; L.size.preset = 'custom';
-      L.size.r = r2(L.size.r * scale); L.arr.margin = r2(L.arr.margin * scale);
-      L.arr.gap = r2(L.arr.gap * scale); L.text.size = r2(L.text.size * scale);
-      L.text.min = r2(L.text.min * scale);
-      if(zs<1) {
-        const down=v=>Math.floor(v*zs*10000)/10000;
-        L.size.t=down(L.size.t); L.size.edgeR=down(L.size.edgeR);
-        for(const part of ['symbol','text']) { L.depth[part].raise=down(L.depth[part].raise); L.depth[part].sink=down(L.depth[part].sink); }
-        matchDepth();
-      }
-    });
-    flash('Label sized to the configured drawer holder.');
+    const depth=doc.size.t+Math.max(0,doc.depth.symbol.raise,doc.depth.text.raise);
+    const zs=Math.min(1,(slotDepth-d.labelClearDepth-0.01)/depth);
+    if(w<5||h<5||zs<=0||doc.size.t*zs<0.2) throw new Error('The holder is too small or shallow for this label. Increase its size or front thickness.');
+    const scale = ref ? Math.min(w/ref.width,h/ref.height) : Math.min(w / doc.size.w, h / doc.size.h);
+    doc.size.w = w; doc.size.h = h; doc.size.preset = 'custom';
+    doc.size.r = scaleValue('radius',doc.size.r,scale); doc.arr.margin = scaleValue('margin',doc.arr.margin,scale);
+    doc.arr.gap = scaleValue('gap',doc.arr.gap,scale); doc.text.size = scaleValue('textSize',doc.text.size,scale);
+    doc.text.min = scaleValue('textMin',doc.text.min,scale);
+    if(zs<1) {
+      const down=v=>Math.floor(v*zs*10000)/10000;
+      doc.size.t=down(doc.size.t); doc.size.edgeR=down(doc.size.edgeR);
+      for(const part of ['symbol','text']) { doc.depth[part].raise=down(doc.depth[part].raise); doc.depth[part].sink=down(doc.depth[part].sink); }
+      doc.depth.id='custom';
+    }
   } else {
     const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = d.height - 2 * d.clearance;
-    const thickness=d.slotCount?Math.min(L.size.t,d.slotWidth-2*d.clearance):L.size.t;
+    const depth=doc.size.t+Math.max(0,doc.depth.symbol.raise,doc.depth.text.raise);
+    const depthScale=d.slotCount?Math.min(1,(d.slotWidth-2*d.clearance)/depth):1;
+    const thickness=doc.size.t*depthScale;
     if (w < 5 || h < 5 || thickness<0.2 || thickness > d.depth - 2 * d.clearance || (d.slotCount && d.slotHeight-d.clearance<1.01)) {
-      flash('The drawer interior is too small for this divider and clearance.'); return;
+      throw new Error('The drawer interior is too small for this divider and clearance.');
     }
-    commit(() => {
-      const sx = w / L.size.w, sy = h / L.size.h;
-      L.size.w = Math.floor((w + 1e-8) * 100) / 100; L.size.h = Math.floor((h + 1e-8) * 100) / 100; L.size.preset = 'custom'; L.div.shape = 'custom';
-      L.size.t = Math.floor((thickness + 1e-8) * 100) / 100;
-      L.size.r = r2(L.size.r * Math.min(sx, sy)); L.div.band = r2(L.div.band * sy);
-      L.div.tabH = d.slotCount ? Math.max(0,Math.ceil((d.height-d.slotHeight-d.clearance)*100)/100) : r2(L.div.tabH * sy);
-      L.div.tabInset = d.slotCount ? d.slotDepth : r2(L.div.tabInset * sx);
-    });
-    flash('Divider sized to the drawer interior with clearance on each side.');
+    const sx = w / (ref?ref.width:doc.size.w), sy = h / (ref?ref.height:doc.size.h);
+    doc.size.w = Math.floor((w + 1e-8) * 100) / 100; doc.size.h = Math.floor((h + 1e-8) * 100) / 100; doc.size.preset = 'custom'; doc.div.shape = 'custom';
+    doc.size.t = Math.floor((thickness + 1e-8) * 100) / 100;
+    if(depthScale<1) {
+      const down=v=>Math.floor(v*depthScale*10000)/10000;
+      doc.size.edgeR=down(doc.size.edgeR);
+      for(const part of ['symbol','text']) { doc.depth[part].raise=down(doc.depth[part].raise); doc.depth[part].sink=down(doc.depth[part].sink); }
+      doc.depth.id='custom';
+    }
+    doc.size.r = scaleValue('radius',doc.size.r,Math.min(sx,sy)); doc.div.band = scaleValue('band',doc.div.band,sy);
+    doc.div.tabH = d.slotCount ? fixedValue('tabH',doc.div.tabH,Math.max(0,Math.ceil((d.height-d.slotHeight-d.clearance)*100)/100),sy) : scaleValue('tabH',doc.div.tabH,sy);
+    doc.div.tabInset = d.slotCount ? fixedValue('tabInset',doc.div.tabInset,d.slotDepth,sx) : scaleValue('tabInset',doc.div.tabInset,sx);
+  }
+}
+function fitDesignToDrawer(kind) {
+  rememberDesign();
+  const d=projectDesign('drawers').drawers, doc=clone(L);
+  try { validateDrawerSystem(d); fitDocumentToDrawer(doc,d); } catch(e) { flash(e.message); return; }
+  commit(()=>{L=doc;});
+  flash(kind==='label'?'Label sized to the configured drawer holder.':'Divider sized to the drawer interior with clearance on each side.');
+}
+function fitProjectDocuments(d) {
+  const changes=[];
+  for(const kind of ['label','divider']) {
+    const doc=projectDesign(kind), updated=clone(doc);
+    fitDocumentToDrawer(updated,d,true);
+    if(JSON.stringify(doc)!==JSON.stringify(updated)) changes.push({kind,updated});
+  }
+  return changes;
+}
+function clearProjectFitReferences() {
+  const changes=[];
+  for(const kind of ['label','divider']) {
+    const doc=projectDesign(kind);
+    if(doc.drawerFitReference) { const updated=clone(doc); delete updated.drawerFitReference; changes.push({kind,updated}); }
+  }
+  return changes;
+}
+function applyProjectFits(changes) {
+  for(const {kind,updated} of changes) {
+    const tab=PROJECT.tabs[kind];
+    tab.undo.push(JSON.stringify(tab.doc)); if(tab.undo.length>150)tab.undo.shift();
+    tab.redo=[]; tab.doc=updated; tab.dirty=true;
   }
 }

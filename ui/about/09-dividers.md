@@ -6,9 +6,9 @@ Select **New drawer system** in File to create printable card trays and a matchi
 
 ### Interior and outside dimensions
 
-Enter the usable interior width, depth and height in millimetres. The default Card catalog example starts at 69 x 220 x 65.38 mm inside, based on the straight walls and floor of the supplied example. With the default overlap settings its projecting front is approximately 84.7 x 109 mm, and the drawer measures 231 mm from front to back excluding the pull. The catalog, sleeved-card and toploader choices are editable starting points, not fit guarantees for every brand. Custom dimensions work for other stored items.
+Enter the usable interior width, depth and height in millimetres. The default Card catalog example starts at 69 x 220 x 65.38 mm inside, based on the straight walls and floor of the supplied example. Its drawer measures 231 mm from front to back excluding the pull. The catalog, sleeved-card and toploader choices are editable starting points, not fit guarantees for every brand. Custom dimensions work for other stored items.
 
-The system derives the tray outside dimensions from the interior and its walls and floor, then derives each housing opening and the housing exterior from per-side clearance. **Overlap housing on three sides** makes the front cover the housing at the left, right and top by the front plate thickness; its bottom stays aligned with the tray. The housing walls grow as needed to leave clearance between adjacent fronts. Extra front height leaves space above the tray for the holder and must also accommodate the top overlap and clearance. Turn overlap off for the older independent front-width setting; setting both extra front dimensions to zero then removes the front plate.
+The system derives the tray outside dimensions from the interior and its walls and floor, then derives each housing opening and the housing exterior from per-side clearance. **Overlap housing on three sides** makes the front cover the housing at the left, right and top; its bottom stays aligned with the tray. **Align fronts to housing** extends fronts to the housing edges with a gap on each edge (0.2 mm by default), giving 0.4 mm between adjacent fronts in a single housing. Existing projects retain the earlier overlap until alignment is enabled. Extra front height controls the housing opening and must accommodate the top overlap and clearance. Turn overlap off for the older independent front-width setting; setting both extra front dimensions to zero then removes the front plate.
 
 Rows and columns can create individual stackable modules or one housing with repeated openings and shared walls. Wall and floor thickness and drawer clearance are adjustable. Clearance is per side, so the total added opening width or height is twice the displayed value.
 
@@ -20,7 +20,7 @@ The floor and both long sides can independently use the divider's hexagon, circl
 
 Choose rounded or chamfered inside and outside edges and their sizes independently. They shape the vertical tray corners and top rim; set either size to 0 for square edges. The choices must leave material at the rim and stay within the perforation border.
 
-**Divider slots** cuts matching top-opening grooves into both side walls. Quantity 0 disables them. First position is measured from the inside front wall to the groove centre; spacing sets the distance between centres. Width, depth into the wall and height are adjustable. Slots must leave material at the outside wall and above the floor, remain clear of the corners, and be deeper than the inside rim blend. Side perforations that intersect a groove are omitted with a warning.
+**Divider slots** cuts matching top-opening grooves into both side walls. Quantity 0 disables them. Use evenly spaced slots or set each position individually. Positions are measured from the inside front wall to the groove centre. Width, depth into the wall and height are adjustable. Slots must leave material at the outside wall and above the floor, remain clear of the corners, and be deeper than the inside rim blend. Side perforations that intersect a groove are omitted with a warning. When slots exist, one project divider appears in the middle slot of each drawer and exports as a separate printable part. A warning identifies a divider that may not fit.
 
 ### Handles, labels and connectors
 
@@ -32,15 +32,23 @@ The holder width and height set the insert space; new drawers use a 65 x 99 mm o
 
 Previously saved drawer designs retain their front layout and square tray edges unless changed. These measurements are derived from the supplied model, not a physical fit test.
 
+**Automatically size project designs** resizes the actual project label and divider when drawer settings change. Set horizontal, vertical and depth clearances for the label holder separately; the drawer clearance controls divider fit. The manual sizing buttons remain available. Automatic fitting requires a removable holder and rejects dimensions that cannot accommodate the designs.
+
+### Rear magnets
+
+Set the number of magnet pairs per drawer, diameter, thickness, clearance and enclosing filament skin. The default magnet is 6 mm diameter by 2 mm thick with 0.6 mm skin. The drawer and housing contain enclosed square-faced pockets for the discs; preview magnets are only visual and are not exported. The assembly note gives the height of each pocket roof in the corresponding print orientation. Pause before that layer, insert magnets fully with matching polarity, then resume. Inspect the sliced cavity and pause layers and verify fit with a test print; physical behavior has not been verified. Magnet pockets cannot be automatically split.
+
 External module connector features can be turned off. This setting affects the connector features in the generated modules. Connectors and clearances should be physically tested before relying on the fit.
 
 ### Preview and printing
 
-The 3D view shows the assembled housing and pulled-out trays. **Export drawer 3MF** writes named pieces to printer plates and preserves label filament slots. The default single housing is one mesh with its closed back on the build plate and openings facing up; modular housings export one such mesh per module. Enter printer build width, depth and height plus a plate margin. **Warn only** lists oversized parts and their measured dimensions in print orientation.
+The 3D view shows the assembled housing and pulled-out trays and keeps its camera position when settings change. **Export** offers the entire system, separate files, or a chosen printable assembly. The default single housing is one mesh with its closed back on the build plate and openings facing up; modular housings export one such mesh per module. Enter printer build width, depth and height plus a plate margin. **Warn only** lists oversized parts and their measured dimensions in print orientation.
 
 **Automatically split oversized parts** divides supported oversized solid trays and housings with capped, flat butt faces and verifies the resulting pieces against all build-volume axes. It refuses to split trays with perforations, divider slots or attached features, or cuts it cannot safely close. Tray cuts run across width or depth only; a tray that exceeds build height is rejected rather than cutting through its usable cavity. Glue matching faces with suitable adhesive; no clearance is designed into a glued face, and physical strength has not been tested. Labels, handles, holders and connectors are not cut; if one of those parts does not fit, the export stops with an error. The part list names split pieces and the Properties panel shows the assembly note.
 
 Labels, Dividers and Drawers have separate design tabs. **Save project** saves the three tabs together; individual Save still saves the active design. The tabs are also restored by autosave, and each keeps its own undo history. In the Drawers tab, **Size project label to holder** and **Size project divider to drawer** open and resize the corresponding project design. Equivalent buttons are available on the Labels and Dividers tabs. Label sizing allows insertion clearance and reduces its thickness and raised details if necessary. Divider sizing accounts for slot depth and limits its thickness to the slot width when slots are enabled. Select **Project label** in the drawer to use the current label design.
+
+**New project** creates fresh designs for all three tabs, or copies the selected default project profile. Use **Save project profile** and **Manage project profiles** in the File menu; profiles are shared with all users of the server. Each Properties panel can export the current settings as JSON or all three settings files in a ZIP. Drawer settings include the associated project designs for reference.
 
 ## Divider plates
 
