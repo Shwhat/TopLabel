@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.12.0, 2026-11-28. This document is kept identical in the claude.ai project (MTG Top oad Labels) and in `docs/HANDOFF.md`, and is updated with every build.
+Version 0.13.0, 2026-11-29. This document is kept identical in the claude.ai project (MTG Top oad Labels) and in `docs/HANDOFF.md`, and is updated with every build.
 
 ## Project
 
@@ -75,6 +75,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - The open label autosaves into `prefs.json` (`autosave`) 1.5 s after each change.
 - A versioned project stores label, divider and drawer tab documents together in the existing saved-design store. Individual saves remain separate. Autosave restores all tabs.
 - Curved-pull shape and grip width and holder lip width and thickness are stored in the drawer document; 0 selects the original automatic grip or lip width. Each drawer has a front-on label view. Project-label selections follow the Labels tab; saved-label selections are snapshots.
+- New drawers have thickness-driven three-sided housing overlap and configurable rounded or chamfered tray corners and rim. Adjustable divider grooves cut the side walls; conflicting side perforations are omitted with a warning. Square and angled pulls and bottom-flattened handles are supported. Drawer controls can resize both project designs to their slots.
 - Library refresh downloads into `library/new-<time>`, swaps it with `library/current` only when every step worked, and removes leftovers on start.
 
 ## Tests
