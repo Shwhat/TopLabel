@@ -1,6 +1,12 @@
 # TopLabel handoff
 
-Version 0.27.0, 2026-11-30. This document is updated with every build.
+Version 0.27.1, 2026-11-30. This document is updated with every build.
+
+## Housing and blend ridges in 0.27.1
+
+Implemented items 2-4 of `UPGRADE_BUGS_AND_UPGRADES.md`. Recess floors start at the actual opening floor. Aligned recessed front bottoms use `frontGap`, independently of tray `clearance`, as confirmed by the user. Front bounds, holders and handle placement use that front bottom. Recessed multi-row top bounds also use the front gap independently. Frameless shared openings retain their intentionally open face between rows. Surface and unaligned front placement retain their prior behavior.
+
+Handle fillets sample the original handle section at each depth (16 intervals), offset each convex attachment profile with 48-segment round joins and hull adjacent sections. This removes the old jump from a constant face section to a curved handle. Disconnected feet remain separate. Regression tests measure actual side and bottom clearances, flat floors after a printable STL roundtrip, and blend continuity, closure and separate coloring across all six handle styles.
 
 ## Adjustable preview positions in 0.27.0
 

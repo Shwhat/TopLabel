@@ -246,7 +246,7 @@ function drawerProps() {
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div></div>
   <div class="pgrp"><h4>Drawer construction</h4>${slotSel('Drawer color', 'drawers.drawerSlot')}${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Front plate thickness (mm)', 'frontThickness')}</div>
   <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Overlap housing on three sides', 'frontOverlap', 'bool')}${d.frontOverlap?field('Align fronts to housing', 'alignFront', 'bool')+(d.alignFront?field('Front edge gap (mm)', 'frontGap')+frontPosition+(d.recessFront&&d.recessFrame?field('Frame width per edge (mm)', 'frameWidth'):''):''):field('Extra front width (mm)', 'frontExtraWidth')}${field('Drawer clearance per side (mm)', 'clearance')}
-    <div class="note">Housing wall thickness controls the side, top, bottom and shared walls independently of the tray wall. Overlap keeps this thickness. Surface fronts sit in front of the housing. Recessed fronts sit flush with the housing face, inside a frame on the top and sides or, without a frame, reaching over the housing walls. The housing below each front is unchanged. Every front is the same size and centered on its tray. The gap is per edge; handles project forward. Clearance is applied on each side of the tray.</div></div>
+    <div class="note">Housing wall thickness controls the side, top, bottom and shared walls independently of the tray wall. Overlap keeps this thickness. Surface fronts sit in front of the housing. Recessed fronts sit flush with the housing face, inside a frame on the top and sides or, without a frame, reaching over the housing walls. Recessed opening floors stay level. The front bottom uses the front edge gap while the tray keeps its own clearance. Every front is the same size and centered on its tray. The gap is per edge; handles project forward. Clearance is applied on each side of the tray.</div></div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
     ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>
@@ -399,13 +399,28 @@ async function drawerShapeEdges(model,d,dims,shapes) {
       for(const m of model.meshes.filter(m=>m.key===`handle-${s.i+1}`)) {
         const solid=keep(drawerMeshToSolid(e,m));
         if(solid.status()!=='NoError') { model.warnings.push(`The fillet of ${m.name} could not be added.`); continue; }
-        const section=keep(keep(solid.rotate([90,0,0])).slice(s.yf-0.02)), layers=[];
-        for(const part of section.decompose()) {
-          keep(part); if(part.area()<1e-6) continue;
-          const hull=keep(part.hull()), ring=o=>(o>1e-6?keep(hull.offset(o,'Round',2,24)):hull).toPolygons()[0].map(([x,y])=>[x,-y]);
-          const level=t=>{const o=fillet-Math.sqrt(Math.max(0,fillet*fillet-(fillet-t)*(fillet-t)));return ring(o).map(([x,z])=>[x,s.yf-t,z]);};
-          let prev=ring(fillet).map(([x,z])=>[x,s.yf+0.05,z]);
-          for(let k=0;k<=8;k++){const next=level(fillet*k/8);layers.push(keep(M.hull(prev.concat(next))));prev=next;}
+        const turned=keep(solid.rotate([90,0,0])), layers=[];
+        const sections=[];
+        for(let k=0;k<=16;k++) {
+          const t=fillet*k/16;
+          const offset=fillet-Math.sqrt(Math.max(0,fillet*fillet-(fillet-t)*(fillet-t)));
+          const section=keep(turned.slice(s.yf-t));
+          const rings=[];
+          for(const part of section.decompose()) {
+            keep(part);if(part.area()<1e-6) continue;
+            const hull=keep(part.hull());
+            const outline=offset>1e-6?keep(hull.offset(offset,'Round',2,48)):hull;
+            rings.push(outline.toPolygons()[0].map(([x,y])=>[x,s.yf-t,-y]));
+          }
+          sections.push(rings);
+        }
+        // Pair the disconnected feet by proximity, preserving the open center of a pull.
+        const center=ring=>ring.reduce((sum,p)=>sum+p[0],0)/ring.length;
+        sections.forEach(rings=>rings.sort((a,b)=>center(a)-center(b)));
+        for(let k=0;k<sections.length;k++) {
+          const current=sections[k], previous=k?sections[k-1]:current.map(ring=>ring.map(([x,y,z])=>[x,y+0.05,z]));
+          if(current.length!==previous.length) throw new Error(`The fillet of ${m.name} is too deep for this handle profile. Reduce its size.`);
+          for(let i=0;i<current.length;i++) layers.push(keep(M.hull(previous[i].concat(current[i]))));
         }
         if(!layers.length) continue;
         drawerSolidToMesh(m,keep(solid.add(keep(keep(M.union(layers)).intersect(clip)))));
@@ -641,11 +656,11 @@ function drawerFrontBounds(width,height,wall,columns,rows,col,row,d) {
   const openingW=(width-(columns+1)*wall)/columns, openingH=(height-(rows+1)*wall)/rows;
   const inset=d.recessFront&&d.recessFrame?d.frameWidth:0, gap=d.frontGap;
   const x=wall+col*(openingW+wall), z=wall+row*(openingH+wall), side=columns===1?wall:wall/2;
-  const top=rows===1?wall-gap:wall-gap+Math.min(0,d.clearance-gap);
+  const top=wall-gap+(!d.recessFront&&rows>1?Math.min(0,d.clearance-gap):0);
   return {
     x0:x-side+gap+inset,
     x1:x+openingW+side-gap-inset,
-    z0:z+d.clearance,
+    z0:z+(d.recessFront?gap:d.clearance),
     z1:z+openingH+top-inset,
   };
 }
@@ -655,7 +670,7 @@ function drawerRecessedHousing(W,x,z,width,depth,height,wall,columns,rows,d) {
   for(let c=0;c<columns;c++) for(let r=0;r<rows;r++) {
     const opening={x0:wall+c*(openingW+wall),x1:wall+c*(openingW+wall)+openingW,z0:wall+r*(openingH+wall),z1:wall+r*(openingH+wall)+openingH};
     const f=drawerFrontBounds(width,height,wall,columns,rows,c,r,d);
-    const recess={x0:f.x0-d.frontGap,x1:f.x1+d.frontGap,z0:f.z0-d.frontGap,z1:f.z1+d.frontGap};
+    const recess={x0:f.x0-d.frontGap,x1:f.x1+d.frontGap,z0:opening.z0,z1:f.z1+d.frontGap};
     openings.push(opening); recesses.push(recess);
     xs.push(opening.x0,opening.x1,recess.x0,recess.x1); zs.push(opening.z0,opening.z1,recess.z0,recess.z1);
   }
@@ -853,33 +868,34 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
     const fb=aligned?drawerFrontBounds(d.housing==='modular'?dims.moduleW:dims.housingW,d.housing==='modular'?dims.moduleH:dims.housingH,wall,d.housing==='modular'?1:d.columns,d.housing==='modular'?1:d.rows,d.housing==='modular'?0:col,d.housing==='modular'?0:row,d):null;
     const frontX0=aligned?(d.housing==='modular'?moduleX:0)+fb.x0:ox-dims.frontExtension/2;
     const frontX1=aligned?(d.housing==='modular'?moduleX:0)+fb.x1:ox+trayW+dims.frontExtension/2;
+    const frontZ0=oz+(aligned&&d.recessFront?d.frontGap-d.clearance:0);
     const frontZ1=aligned?(d.housing==='modular'?moduleZ:0)+fb.z1:oz+dims.drawerH;
-    const centerX=(frontX0+frontX1)/2, centerZ=oz+dims.drawerH/2, frontW=frontX1-frontX0, frontH=frontZ1-oz;
+    const centerX=(frontX0+frontX1)/2, centerZ=frontZ0+dims.drawerH/2, frontW=frontX1-frontX0, frontH=frontZ1-frontZ0;
     const insetHolder=front&&d.labelMode==='holder', holderBack=insetHolder?d.holderBackThickness:0;
     const holderLip=Number(d.holderLipThickness), holderGap=0.1;
     const slotDepth=insetHolder?frontThickness-holderBack-holderLip-2*holderGap:2.5;
     if(insetHolder&&slotDepth<0.5) throw new Error('Increase front plate thickness to leave room for the label holder.');
     if (front) {
-      const face=drawerBox(`front-${i+1}`,`Front plate ${suffix}`,1,frontX0,insetHolder?oy-holderBack:oy-frontThickness,oz,frontX1,d.frontOverlap?oy:oy+Math.min(0.5,d.wall/2),frontZ1);
+      const face=drawerBox(`front-${i+1}`,`Front plate ${suffix}`,1,frontX0,insetHolder?oy-holderBack:oy-frontThickness,frontZ0,frontX1,d.frontOverlap?oy:oy+Math.min(0.5,d.wall/2),frontZ1);
       face.assemblyKey=key; face.assemblyName=`Drawer assembly ${suffix}`;
       drawerAddPart(model,face,1,'front');
-      shapes[i]={i,x0:frontX0,x1:frontX1,z0:oz,z1:frontZ1,yf:oy-frontThickness,yb:d.frontOverlap?oy:oy+Math.min(0.5,d.wall/2),edge,corner:Number(d.frontCornerRadius),style:d.frontEdge};
+      shapes[i]={i,x0:frontX0,x1:frontX1,z0:frontZ0,z1:frontZ1,yf:oy-frontThickness,yb:d.frontOverlap?oy:oy+Math.min(0.5,d.wall/2),edge,corner:Number(d.frontCornerRadius),style:d.frontEdge};
     }
     if(d.handle!=='none'){
       const hx=centerX+d.handleX, hz=centerZ+drawerHandleOffset(d,dims), hw=d.handleWidth, hh=d.handleHeight, hd=d.handleDepth;
       const top=hz+(d.handle==='knob'?Math.min(hw,hh):hh)/2;
-      if(Math.abs(d.handleX)+hw/2>frontW/2-(front?edge:0)+1e-9 || top>frontZ1-(front?edge:0)+1e-9 || top<oz+0.2) throw new Error(`Handle on drawer ${suffix} must fit across the flat part of the front and leave at least 0.2 mm above the drawer bottom.`);
-      if(d.handle==='loop') drawerAddPart(model,drawerCurvedPull(`handle-${i+1}`,`Curved pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleCurve,d.handleGrip,oz));
-      else if(d.handle==='square'||d.handle==='angled') drawerAddPart(model,drawerAngularPull(`handle-${i+1}`,`${d.handle==='square'?'Square':'Angled'} pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleGrip,d.handle==='angled',oz));
-      else if(d.handle==='knob') drawerAddPart(model,drawerCylinder(`handle-${i+1}`,`Knob ${suffix}`,1,hx,frontY,hz,Math.min(hw,hh)/2,hd,oz));
+      if(Math.abs(d.handleX)+hw/2>frontW/2-(front?edge:0)+1e-9 || top>frontZ1-(front?edge:0)+1e-9 || top<frontZ0+0.2) throw new Error(`Handle on drawer ${suffix} must fit across the flat part of the front and leave at least 0.2 mm above the drawer bottom.`);
+      if(d.handle==='loop') drawerAddPart(model,drawerCurvedPull(`handle-${i+1}`,`Curved pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleCurve,d.handleGrip,frontZ0));
+      else if(d.handle==='square'||d.handle==='angled') drawerAddPart(model,drawerAngularPull(`handle-${i+1}`,`${d.handle==='square'?'Square':'Angled'} pull handle ${suffix}`,1,hx,frontY,hz,hw,hh,hd,d.handleGrip,d.handle==='angled',frontZ0));
+      else if(d.handle==='knob') drawerAddPart(model,drawerCylinder(`handle-${i+1}`,`Knob ${suffix}`,1,hx,frontY,hz,Math.min(hw,hh)/2,hd,frontZ0));
       else if(d.handle==='recessed'){
         const t=Math.max(1.2,hh*.2);
-        const z0=Math.max(oz,hz-hh/2),z1=hz+hh/2;
+        const z0=Math.max(frontZ0,hz-hh/2),z1=hz+hh/2;
         drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,z0,hx-hw/2+t,frontY,z1));
         drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx+hw/2-t,frontY-hd,z0,hx+hw/2,frontY,z1));
         if(hz-hh/2+t>z0) drawerAddPart(model,drawerBox(`handle-${i+1}`,`Recessed grip frame ${suffix}`,1,hx-hw/2,frontY-hd,z0,hx+hw/2,frontY,Math.min(z1,hz-hh/2+t)));
       } else {
-        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Bar handle ${suffix}`,1,hx-hw/2,frontY-hd,Math.max(oz,hz-hh/2),hx+hw/2,frontY,hz+hh/2));
+        drawerAddPart(model,drawerBox(`handle-${i+1}`,`Bar handle ${suffix}`,1,hx-hw/2,frontY-hd,Math.max(frontZ0,hz-hh/2),hx+hw/2,frontY,hz+hh/2));
       }
     }
     if(d.housing==='modular'){
@@ -961,9 +977,9 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
           m.assemblyName=`Removable label ${suffix}`;
           drawerAddPart(model,m,1,'label');
         }
-        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),d.holderLipWidth,insetHolder?{x0:frontX0,x1:frontX1,z0:oz,backY:oy-holderBack}:null);
+        if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),d.holderLipWidth,insetHolder?{x0:frontX0,x1:frontX1,z0:frontZ0,backY:oy-holderBack}:null);
       }else if(d.labelMode==='holder'){
-        addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),d.holderLipWidth,insetHolder?{x0:frontX0,x1:frontX1,z0:oz,backY:oy-holderBack}:null);
+        addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),d.holderLipWidth,insetHolder?{x0:frontX0,x1:frontX1,z0:frontZ0,backY:oy-holderBack}:null);
       }
       if(saved&&d.labelFit==='fit'&&Math.abs(scale-1)>1e-6) model.warnings.push(`Label ${i+1} scaled to ${Math.round(scale*100)}% to fit.`);
     }

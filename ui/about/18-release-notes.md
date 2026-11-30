@@ -2,6 +2,12 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.27.1 (2026-11-30): Housing clearance and blend ridges
+
+- Level the lower housing opening through both recessed front positions, removing the step where front gap and tray clearance differed.
+- Keep front edge gap and tray clearance independent. Recessed fronts, holders and bottom-aligned handles follow the front gap; trays keep their configured clearance.
+- Build handle blends from the actual profile at each depth to remove the ridge at the end of the blend, preserving separate handle coloring and closed printable meshes.
+
 ## 0.27.0 (2026-11-30): Adjustable preview positions
 
 - Add per-drawer opening, divider depth and lift, and example-card depth and lift under Model visibility and opacity.

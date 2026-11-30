@@ -1,8 +1,8 @@
 # TopLabel bugs and upgrades
 
-Status: implemented in 0.26.0.
+Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1.
 
-Base version: 0.25.0. Delivered version: 0.26.0.
+Base version: 0.25.0. Latest delivered version: 0.27.1.
 
 The app is in development and has no existing user projects. Changes do not need migration or backward compatibility for saved designs.
 
@@ -11,6 +11,9 @@ The app is in development and has no existing user projects. Changes do not need
 | # | Type | Title | Status |
 |---|---|---|---|
 | 1 | Bug and feature | Overlap housing makes the housing walls thick; add a housing wall thickness setting | Done in 0.26.0 |
+| 2 | Bug | Maintain tray-to-housing clearance as dimensions change | Done in 0.27.1 |
+| 3 | Bug | Ridges remain in both recessed front positions | Done in 0.27.1 |
+| 4 | Bug | Ridge at the start of the handle blend | Done in 0.27.1 |
 
 ---
 
@@ -106,3 +109,85 @@ Add these to `tests/suites/19-drawers.mjs`:
 - The obsolete front surround field is discarded when normalizing a document.
 
 - Wall, layout and front-position edits use the actual front dimensions when fitting the label holder. A holder that exceeds the available area is reduced and automatic project fitting follows it.
+
+## 2. Maintain tray-to-housing clearance as dimensions change
+
+### Report
+
+Reported after 0.27.0 using the screenshot in the planning conversation. The user identified the tray-to-housing gap as the issue. The apparent taper in the image is excluded from this report.
+
+The housing wall became independently adjustable in 0.26.0. Its opening and the tray still need coordinated dimensions and placement so the configured clearance remains between their facing surfaces as the assembly scales.
+
+### Intended behavior
+
+- Keep housing wall thickness independently adjustable.
+- Size and position the housing opening from the tray's actual outside dimensions and the configured Drawer clearance per side.
+- Maintain the clearance at the tray sides and underneath it when tray dimensions, tray walls, housing walls, rows, columns or overlap settings change.
+- Preserve above-card clearance, front edge gap and rear-wall settings as their separately defined dimensions.
+- Apply the same fit rules to every opening in single and modular housings.
+
+### Investigation and acceptance checks for the eventual build
+
+The current code already has a Drawer clearance per side setting, defaulting to 0.35 mm. Its nominal opening-width calculation includes that clearance. Check the generated surfaces and assembly placement to locate the reported fit error.
+
+- Measure the actual left, right and bottom gaps between generated tray and housing surfaces with drawers closed.
+- Verify those gaps follow the configured clearance across independent tray-wall and housing-wall changes, resized trays, single and modular layouts, and overlap states.
+- Check recessed front and frame geometry for intrusions into the tray's sliding path.
+- Verify the preview and printable assembly geometry agree on the tray-to-housing fit.
+
+Implemented in 0.27.1. See the implementation decisions below.
+
+## 3. Ridges remain in both recessed front positions
+
+### Report
+
+The user's second planning screenshot shows a narrow ridge or step along the lower housing opening with **Recessed without frame** selected.
+
+A follow-up screenshot shows ridges with **Recessed with frame** selected as well. Investigate both positions together; a shared cause is still unconfirmed.
+
+Visible settings in the screenshot:
+
+- Housing wall thickness: 3 mm.
+- Overlap housing on three sides: enabled.
+- Align fronts to housing: enabled.
+- Front edge gap: 0.5 mm.
+- Front position: Recessed without frame.
+- Drawer clearance per side: 0.35 mm.
+
+The framed screenshot uses the same listed values, with **Recessed with frame** and **Frame width per edge: 0.8 mm**.
+
+### Intended behavior and investigation
+
+- Provide a continuous lower opening surface in both recessed positions, without the reported extra ridges.
+- Identify which generated surface creates the ridge and check whether it affects tray clearance or the sliding path.
+- Preserve the intended solid housing below the front and the configured front edge gap and tray clearance.
+- Preserve the selected frame in the framed position while removing unintended steps.
+- Check the same area in single and modular housings and with multiple rows and columns.
+- Verify whether the ridge exists in the mesh and printable export or arises in preview rendering before choosing a fix.
+
+Implemented in 0.27.1. See the implementation decisions below.
+
+## 4. Ridge at the start of the handle blend
+
+### Report
+
+The user's handle close-up shows a ridge at the start of the blend. The red-marked band identifies the transition to investigate. The screenshot also shows small steps along the adjoining faceted boundary.
+
+### Intended behavior and investigation
+
+- Make the handle surface meet the blend continuously, without the reported ridge or extra step.
+- Inspect the blend's starting profile, its connection to the handle mesh, and the adjoining segment boundaries.
+- Check whether the discontinuity is present in the geometry and printable export or appears only in preview rendering.
+- Verify the transition across supported handle styles and adjustable blend sizes, including automatic edge sizing.
+- Preserve the configured handle dimensions, attachment and separate handle coloring.
+- Verify the resulting meshes stay closed.
+
+Implemented in 0.27.1. See the implementation decisions below.
+
+## Implementation decisions in 0.27.1
+
+- The recessed floor was offset by `clearance - frontGap`, creating the reported ridge. It now matches the opening floor. Actual tray side and bottom clearance remains independent of housing wall thickness.
+- The user confirmed keeping the two gaps independent: an aligned recessed front starts `frontGap` above the opening floor, while the tray starts `clearance` above it. The holder and handle bottom follow the front. Surface fronts retain their tray alignment.
+- Frameless stacked openings retain the open face between rows. No unsupported face strip is introduced. The interior floor remains level.
+- The handle blend formerly used a single face section at every depth, creating a discontinuity against curved handle profiles. It now samples the actual handle section at every blend depth and connects adjacent sections, keeping separate feet, colors and closed meshes.
+- Regression coverage measures tray gaps and housing floors across single and modular housings, 1 x 1 and 2 x 2 layouts, different wall sizes and gaps, all front positions, and printable housing STL roundtrips. Handle coverage compares source and blended sections for all six styles at 0.5, 2 and 5 mm fillets.
