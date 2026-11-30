@@ -1131,6 +1131,65 @@ export const tests = {
     t.ok(!off.readonly,'turning automatic sizes off makes them editable');
     t.eq([off.outside,off.edge,off.fillet],[r.outside,r.edge,r.fillet],'the last automatic sizes are kept');
   },
+  'model visibility shows or hides everything and parts open a right-click menu': async t => {
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.magnetCount',1); await t.built();
+    await t.eval(()=>{ for(const g of document.querySelectorAll('#props details.visibility-group')) g.open=true; });
+    const boxes=()=>t.eval(()=>[...document.querySelectorAll('#parttoggles [data-layer]')].map(x=>[x.dataset.layer,x.checked]));
+    await t.page.click('#parttoggles [data-layers="hide"]');
+    let b=await boxes();
+    t.ok(b.length>5&&b.every(([,on])=>!on),'Hide all clears every entry, magnets and cavities included');
+    t.ok(b.some(([k])=>k==='preview-magnets')&&b.some(([k])=>k==='preview-cavities')&&b.some(([k])=>k==='preview-cards'),'preview entries are listed');
+    t.eq(await t.eval(()=>V3.group.children.length),0,'the 3D view is empty');
+    await t.page.click('#parttoggles [data-layers="show"]');
+    t.ok((await boxes()).every(([,on])=>on),'Show all checks every entry');
+    // right-click a row: Show only
+    await t.page.click('#parttoggles .part-control:has([data-layer="housing"])',{button:'right'});
+    t.ok(await t.eval(()=>!$('#dropdown').classList.contains('hidden')&&$('#dropdown').textContent.includes('Show only')),'the row menu opens');
+    t.ok(await t.eval(()=>$('#dropdown').textContent.includes('Housing color')),'the housing has a color choice');
+    await t.page.click('#dropdown [data-part-act="only"]');
+    b=await boxes();
+    t.eq(b.filter(([,on])=>on).map(([k])=>k),['housing'],'Show only leaves just the housing');
+    // preview-only entries have no color
+    await t.page.click('#parttoggles .part-control:has([data-layer="preview-cards"])',{button:'right'});
+    t.ok(await t.eval(()=>!$('#dropdown [data-part-slot]')),'preview cards have no color choice');
+    await t.page.keyboard.press('Escape');
+    t.ok(await t.eval(()=>$('#dropdown').classList.contains('hidden')),'Escape closes the menu');
+    // color through the 3D view: the housing is the only visible part, so the middle of the view picks it
+    const box=await t.page.locator('#view3d canvas').boundingBox();
+    await t.page.mouse.click(box.x+box.width/2,box.y+box.height/2,{button:'right'});
+    t.ok(await t.eval(()=>$('#dropdown').dataset.partKey==='housing'),'right-clicking the housing in the 3D view opens its menu');
+    const before=await t.eval(()=>L.drawers.housingSlot), next=before===3?4:3;
+    await t.page.click(`#dropdown [data-part-slot="${next}"]`); await t.built();
+    t.eq(await t.eval(()=>[L.drawers.housingSlot,MODEL.meshes.find(m=>m.role==='housing').slot]),[next,next],'the housing color changes in settings and parts');
+    await t.act('undo'); await t.built();
+    t.eq(await t.eval(()=>L.drawers.housingSlot),before,'undo restores the color');
+    // a handle color is its own setting
+    await t.eval(()=>{showLayers('show');});
+    await t.eval(()=>openPartMenu('handle-1',200,200));
+    t.ok(await t.eval(()=>$('#dropdown').textContent.includes('Handle color (all handles)')),'handles name their shared color');
+    await t.page.click('#dropdown [data-part-slot="5"]'); await t.built();
+    t.ok(await t.eval(()=>L.drawers.handleSlot===5&&MODEL.meshes.filter(m=>m.role==='handle').every(m=>m.slot===5)),'every handle uses the new slot');
+    // a label symbol changes only that label element
+    await t.eval(()=>{const k=MODEL.parts.find(p=>/^label-1-symbol$/.test(p.key)).key; openPartMenu(k,200,200);});
+    t.ok(await t.eval(()=>$('#dropdown').textContent.includes('Symbol color')),'label symbols offer their color');
+    const label=await t.eval(()=>{const l=L.drawers.labels[0].label;return [l.symbol.slot,l.base.slot];});
+    await t.page.click('#dropdown [data-part-slot="6"]'); await t.built();
+    t.eq(await t.eval(()=>{const l=L.drawers.labels[0].label;return [l.symbol.slot,l.base.slot];}),[6,label[1]],'only the symbol color of that label changes');
+    // empty space offers only Show all
+    await t.eval(()=>openPartMenu(null,100,100));
+    t.ok(await t.eval(()=>$('#dropdown [data-part-act="show"]')&&!$('#dropdown [data-part-act="only"]')),'empty space offers Show all');
+  },
+  'colors of the project label and divider change from the assembly': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    const keys=await t.eval(()=>({label:MODEL.parts.find(p=>/^label-1-base$/.test(p.key)).key,divider:MODEL.parts.find(p=>/^divider-1-base$/.test(p.key)).key}));
+    await t.eval(k=>openPartMenu(k,200,200),keys.label);
+    await t.page.click('#dropdown [data-part-slot="7"]'); await t.built();
+    t.eq(await t.eval(()=>projectDesign('label').base.slot),7,'the project label base changes');
+    await t.eval(k=>openPartMenu(k,200,200),keys.divider);
+    await t.page.click('#dropdown [data-part-slot="4"]'); await t.built();
+    t.eq(await t.eval(()=>projectDesign('divider').base.slot),4,'the project divider changes');
+    t.ok(await t.eval(()=>MODEL.meshes.find(m=>/^label-1-base$/.test(m.key)).slot===7),'the assembly shows the new label color');
+  },
   'a thicker rear wall keeps the inside rim blend without a ledge': async t => {
     await t.open(); await t.act('newDrawers');
     for(const style of ['round','chamfer']) {

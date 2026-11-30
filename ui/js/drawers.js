@@ -31,7 +31,7 @@ function drawerDefaults(source = null) {
       magnetCount: 0, magnetDiameter: 6, magnetThickness: 2, magnetTolerance: 0.1, magnetSkin: 0.6, showMagnets: true,
       cardWidth: 63, cardHeight: 88, cardThickness: 0.5, cardImage: '__builtin_wubrg',
       handle: 'loop', handleWidth: 63, handleHeight: 6, handleDepth: 15.9,
-      handleX: 0, handleZ: -45, handleAlignBottom: true, handleCurve: 0, handleGrip: 0,
+      handleX: 0, handleZ: -45, handleAlignBottom: true, handleSlot: 1, handleCurve: 0, handleGrip: 0,
       labelMode: 'holder', labelFit: 'fit', labelWidth: 65, labelHeight: 85,
       autoFit: false, labelClearX: 0.1, labelClearY: 0.05, labelClearDepth: 0.01,
       holderLipWidth: 0, holderLipThickness: 0.8, holderBackThickness: 0.8, holderSlotGap: 2.4, holderThicknessLinked: true,
@@ -173,7 +173,7 @@ function validateDrawerSystem(d) {
   for (const k of ['magnetDiameter','magnetThickness','magnetSkin']) if (!Number.isFinite(Number(d[k])) || d[k]<=0) throw new Error(`${k} must be greater than zero.`);
   for (const k of ['cardWidth','cardHeight','cardThickness']) if (!Number.isFinite(Number(d[k])) || d[k]<=0 || d[k]>500) throw new Error('Card preview dimensions must be greater than 0 and no more than 500 mm.');
   if(!['','__builtin_wubrg'].includes(d.cardImage)) throw new Error('Choose the Generic or WUBRG card back.');
-  if (![d.drawerSlot,d.housingSlot].every(n=>Number.isSafeInteger(n) && n>=1)) throw new Error('Choose valid drawer and housing filament slots.');
+  if (![d.drawerSlot,d.housingSlot,d.handleSlot].every(n=>Number.isSafeInteger(n) && n>=1)) throw new Error('Choose valid drawer, housing and handle filament slots.');
   if (!Number.isFinite(Number(d.magnetTolerance)) || d.magnetTolerance<0 || d.magnetSkin<0.2 || typeof d.showMagnets!=='boolean') throw new Error('Use a non-negative magnet clearance and a skin of at least 0.2 mm.');
   if (d.magnetCount) {
     const side=d.magnetDiameter+2*d.magnetTolerance, thick=d.magnetThickness+2*d.magnetTolerance;
@@ -254,7 +254,7 @@ function drawerProps() {
     <div class="note">Outside and inside styles and sizes apply to vertical tray corners and the top rim; 0 leaves a square edge. Front edges shape the top, left and right edges of each drawer front on its face and back; the bottom stays square. The corner radius rounds the front's top corners. Automatic edge sizes follow the wall, front and handle thickness and are read-only.</div></div>
   <div class="pgrp"><h4>Divider slots</h4>${field('Quantity', 'slotCount', 'int')}${select('Positions', 'slotMode', [['even','Evenly spaced'],['individual','Individual positions']])}${d.slotMode==='even'?`<div class="prow"><label>Equal gap (mm)</label><output class="read-only-value">${r2(drawerSlotGap(d))} <small>Read-only</small></output></div><div class="prow"><label>Spacing between centers (mm)</label><output class="read-only-value">${d.slotCount>1?r2(drawerSlotGap(d)+d.slotWidth):'N/A'} <small>Read-only</small></output></div>`:drawerSlotPositions(d).map((_,i)=>field(`Slot ${i+1} position (mm)`,`slotPositions.${i}`)).join('')}${field('Width (mm)', 'slotWidth')}${field('Depth into wall (mm)', 'slotDepth')}${field('Height (mm)', 'slotHeight')}${field('Divider height above drawer (mm)', 'dividerExposedHeight')}${d.slotCount?field('Divider bottom offset (mm)', 'dividerBottomOffset'):''}
     <div class="note">Matching grooves open at the top of both side walls. Position is measured from the inside front wall; equal gaps include both ends.</div></div>
-  <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Align to bottom', 'handleAlignBottom', 'bool')}${d.handleAlignBottom?'':field('Vertical offset (mm)', 'handleZ')}
+  <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${d.handle!=='none'?slotSel('Handle color', 'drawers.handleSlot'):''}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Align to bottom', 'handleAlignBottom', 'bool')}${d.handleAlignBottom?'':field('Vertical offset (mm)', 'handleZ')}
     ${d.handle==='loop'?field('Curve shape (0-0.5)', 'handleCurve'):''}${['loop','square','angled'].includes(d.handle)?field('Grip width (mm, 0 = auto)', 'handleGrip'):''}${d.handle!=='none'?field('Fillet to front (mm)', 'handleFillet'):''}
     <div class="note">A handle extending below the drawer is trimmed flat at its bottom. The fillet blends the handle into the flat part of the front and is part of the handle.</div></div>
   <div class="pgrp"><h4>Rear magnets</h4>${field('Pairs per drawer', 'magnetCount', 'int')}${field('Diameter (mm)', 'magnetDiameter')}${field('Thickness (mm)', 'magnetThickness')}${field('Clearance per side (mm)', 'magnetTolerance')}${field('Enclosing skin (mm)', 'magnetSkin')}${field('Drawer rear wall (mm)', 'drawerRearWall')}${field('Housing rear wall (mm)', 'housingRearWall')}
@@ -792,6 +792,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   }
   mesh.role=role;
   if (role==='housing') mesh.slot=model.housingSlot;
+  if (role==='handle') mesh.slot=model.handleSlot||1;
   if (['tray','front','holder'].includes(role)) mesh.slot=model.drawerSlot;
   const index=(mesh.key.match(/^(?:drawer|handle|holder)-(\d+)/)||[])[1];
   if(index&&['tray','handle'].includes(role)){mesh.assemblyKey=`drawer-${index}`;mesh.assemblyName=mesh.name.replace(/^Drawer /,'Drawer assembly ');}
@@ -801,7 +802,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
 }
 async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null) {
   const d = doc.drawers; validateDrawerSystem(d);
-  const dims = drawerDimensions(d), model = { kind: 'drawers', drawerSlot:d.drawerSlot, housingSlot:d.housingSlot, parts: [], meshes: [], previewMeshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.housingH],
+  const dims = drawerDimensions(d), model = { kind: 'drawers', drawerSlot:d.drawerSlot, housingSlot:d.housingSlot, handleSlot:d.handleSlot, parts: [], meshes: [], previewMeshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.housingH],
     assembly:d.housing==='single'?'Print the housing with its closed back on the build plate, then slide the drawers into the openings.':
       d.connectors?'Print each module with its closed back on the build plate, then bond each rear bridge clip across its matching module seam.':
         'Print each module with its closed back on the build plate, then bond adjacent modules together.' } };

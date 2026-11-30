@@ -226,18 +226,111 @@ function snapshotPNG(size = 512) {
   if (!V3.renderer || !VIEW_DOC || VIEW_DOC.kind!==L.kind) return null;
   return new Promise(res => V3.renderer.domElement.toBlob(b => res(b), 'image/png'));
 }
-function renderPartToggles() {
-  const el = $('#parttoggles'); if (!el) return;
-  if(!VIEW_MODEL) { el.innerHTML=''; return; }
+// the entries of the Model visibility list: printed parts, then preview-only items
+function partToggleItems() {
   const items=new Map();
+  if(!VIEW_MODEL) return items;
   const visibleKeys=new Set(VIEW_MESHES.map(m=>m.key));
   for(const p of VIEW_MODEL.parts) if(visibleKeys.has(p.key) && !items.has(p.key)) items.set(p.key,{name:p.name,color:slotColor(p.slot)});
   if(VIEW_MODEL.kind==='drawers' && VIEW_DOC.kind==='drawers') {
     if(VIEW_DOC.drawers.magnetCount) { items.set('preview-magnets',{name:'Preview magnets',color:'#b9c9d4'});items.set('preview-cavities',{name:'Magnet cavities',color:'#ff3030'}); }
     if(workViewKind()==='assembly') items.set('preview-cards',{name:'Preview cards',color:'#bd9b67'});
   }
-  el.innerHTML=[...items].map(([key,p])=>`<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key)?'checked':''}><i style="background:${p.color}"></i>${esc(p.name)}</label><label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.has(key)?LAYER_OPACITY.get(key):1)*100)}" aria-label="${esc(p.name)} opacity"></label></div>`).join('');
+  return items;
 }
+function renderPartToggles() {
+  const el = $('#parttoggles'); if (!el) return;
+  if(!VIEW_MODEL) { el.innerHTML=''; return; }
+  const items=partToggleItems();
+  el.innerHTML=`<div class="btnrow"><button class="btn small" type="button" data-layers="show">Show all</button><button class="btn small" type="button" data-layers="hide">Hide all</button></div>`+[...items].map(([key,p])=>`<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key)?'checked':''}><i style="background:${p.color}"></i>${esc(p.name)}</label><label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.has(key)?LAYER_OPACITY.get(key):1)*100)}" aria-label="${esc(p.name)} opacity"></label></div>`).join('');
+}
+// show or hide entries of the Model visibility list; hiding never changes opacity
+function setLayerVisible(key,on) {
+  if(key==='preview-magnets') MAGNET_VISIBILITY=on; else if(on) LAYERS_OFF.delete(key); else LAYERS_OFF.add(key);
+}
+function showLayers(mode,key) {
+  const keys=[...partToggleItems().keys()];
+  for(const k of keys) setLayerVisible(k,mode==='show'?true:mode==='hide'?false:mode==='only'?k===key:mode==='hideone'&&k===key?false:layerVisible(k));
+  draw2D(); draw3D(); renderPartToggles();
+}
+const PREVIEW_LAYERS=['preview-magnets','preview-cavities','preview-cards'];
+// the setting behind a part's color: where it lives and what the menu calls it, or null for preview-only parts
+function partColorTarget(key) {
+  if(!VIEW_MODEL || !VIEW_DOC || PREVIEW_LAYERS.includes(key)) return null;
+  const part=VIEW_MODEL.parts.find(p=>p.key===key); if(!part) return null;
+  const kind=VIEW_DOC.kind;
+  if(kind!=='drawers') return labelPartColorTarget(kind,null,key.replace(/_b$/,''),part.slot);
+  if(part.role==='housing') return {kind:'drawers',label:'Housing color',slot:part.slot,apply:(d,s)=>{d.drawers.housingSlot=s;}};
+  if(['tray','front','holder'].includes(part.role)) return {kind:'drawers',label:'Drawer color (all drawers)',slot:part.slot,apply:(d,s)=>{d.drawers.drawerSlot=s;}};
+  if(part.role==='handle') return {kind:'drawers',label:'Handle color (all handles)',slot:part.slot,apply:(d,s)=>{d.drawers.handleSlot=s;}};
+  let m=key.match(/^label-(\d+)-(.+)$/);
+  if(m) { const sel=VIEW_DOC.drawers.labels[Number(m[1])-1]; if(!sel) return null;
+    if(sel.labelId==='__project') return labelPartColorTarget('label',null,m[2].replace(/_b$/,''),part.slot);
+    if(sel.label) return labelPartColorTarget('drawers',d=>d.drawers.labels[Number(m[1])-1].label,m[2].replace(/_b$/,''),part.slot); }
+  m=key.match(/^divider-(\d+)-(.+)$/);
+  if(m) return labelPartColorTarget('divider',null,m[2].replace(/_b$/,''),part.slot);
+  return null;
+}
+// a label or divider part: base, its own symbol and fill, another symbol or grid item, text by slot, mana by slot
+function labelPartColorTarget(kind,pick,key,old) {
+  const doc=d=>pick?pick(d):d, items=l=>l.arr.rows.flatMap(r=>r.items);
+  const describe=key==='base'?'Base color':/^(symbol|sym_|grid_)/.test(key)?'Symbol color':/^text/.test(key)?'Text color':/^mana/.test(key)?'Mana color':'Color';
+  const apply=(d,s)=>{
+    const l=doc(d); let m;
+    if(key==='base') l.base.slot=s;
+    else if(key==='symbol') l.symbol.slot=s;
+    else if(key==='symbol2') l.symbol.slot2=s;
+    else if((m=key.match(/^(?:sym|grid)_(\d+)_(\d+)(_2)?$/))) l.arr.rows[Number(m[1])].items[Number(m[2])][m[3]?'slot2':'slot']=s;
+    else if(/^text/.test(key)) { for(const it of items(l)) if(it.t==='text'&&(it.slot||l.text.slot)===old) it.slot=s; if(l.text.slot===old) l.text.slot=s; }
+    else if((m=key.match(/^mana_s(\d+)$/))) { for(const it of items(l)) if(it.t==='mana') for(const sym of it.syms) if(sym.slot===Number(m[1])) sym.slot=s; }
+  };
+  return {kind,label:describe,slot:old,apply};
+}
+// applies a color change to the design that owns the setting, with an undo step in that design
+function setPartColor(key,slot) {
+  const target=partColorTarget(key); if(!target) return;
+  if(L.kind===target.kind) commit(()=>target.apply(L,slot));
+  else { const updated=clone(projectDesign(target.kind)); target.apply(updated,slot); applyProjectFits([{kind:target.kind,updated}]); projectChanged(); render(); scheduleAutosave(); }
+  flash(`${target.label} set to slot ${slot}.`);
+}
+// the right-click menu for a part, from the visibility list or the 3D view; key null for empty space
+function openPartMenu(key,x,y) {
+  closeMenus();
+  const dd=$('#dropdown'), name=key&&(partToggleItems().get(key)||{}).name, target=key&&partColorTarget(key);
+  const row=(act,label)=>`<div class="dd" data-part-act="${act}"><span>${esc(label)}</span><span class="k"></span></div>`;
+  dd.innerHTML=(key?`<div class="ddhead">${esc(name||key)}</div>`+row('only','Show only')+row('show','Show all')+row('hideone','Hide'):row('show','Show all'))+
+    (target?`<div class="ddsep"></div><div class="ddhead">${esc(target.label)}</div><div class="swatches">${palette().map((c,i)=>`<button type="button" class="swatch${i+1===target.slot?' on':''}" data-part-slot="${i+1}" title="Slot ${i+1}" style="background:${esc(c.color||c)}"><span>${i+1}</span></button>`).join('')}</div>`:'');
+  dd.dataset.partKey=key||''; dd.classList.remove('hidden');
+  dd.style.left=Math.max(4,Math.min(x,window.innerWidth-dd.offsetWidth-4))+'px'; dd.style.top=Math.max(4,Math.min(y,window.innerHeight-dd.offsetHeight-4))+'px';
+}
+$('#dropdown').addEventListener('click',e=>{
+  const dd=$('#dropdown'), key=dd.dataset.partKey||null, act=e.target.closest('[data-part-act]'), slot=e.target.closest('[data-part-slot]');
+  if(act) { closeMenus(); showLayers(act.dataset.partAct,key); }
+  else if(slot) { closeMenus(); setPartColor(key,Number(slot.dataset.partSlot)); }
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#dropdown').dataset.partKey!==undefined) closeMenus(); });
+// the part under the pointer in the 3D view: the nearest visible, not fully transparent mesh
+function pickPart3D(x,y) {
+  if(!V3.renderer||!V3.camera) return null;
+  const r=V3.renderer.domElement.getBoundingClientRect(), ray=new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1),V3.camera);
+  const hit=ray.intersectObjects(V3.group.children,false).find(h=>h.object.visible&&h.object.material.opacity>0.001);
+  if(!hit) return null;
+  const mesh=VIEW_MESHES.find(m=>m.key===hit.object.userData.key);
+  return mesh?previewLayerKey(mesh):hit.object.userData.key;
+}
+// right-click a part (a click, not a right-drag that pans the camera) or a row of the visibility list
+let RIGHT_DOWN=null;
+$('#view3d').addEventListener('pointerdown',e=>{ if(e.button===2) RIGHT_DOWN=[e.clientX,e.clientY]; },true);
+$('#view3d').addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  if(RIGHT_DOWN&&Math.hypot(e.clientX-RIGHT_DOWN[0],e.clientY-RIGHT_DOWN[1])>4) return;
+  openPartMenu(pickPart3D(e.clientX,e.clientY),e.clientX,e.clientY);
+});
+document.addEventListener('contextmenu',e=>{
+  const row=e.target.closest('#parttoggles .part-control'); if(!row) return;
+  e.preventDefault(); openPartMenu(row.querySelector('[data-layer]').dataset.layer,e.clientX,e.clientY);
+});
 function setView(v) { PREFS.view = v; savePrefs(); applyView(); }
 function applyView() {
   const v = PREFS.view || '3d';

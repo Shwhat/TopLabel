@@ -201,6 +201,7 @@ function matchSize() { if (L.kind === 'divider') return; const m = SIZE_PRESETS.
 const EDGE_OPTS = [['none', 'Square'], ['round', 'Rounded'], ['chamfer', 'Chamfered']];
 const propsEl = $('#props');
 propsEl.addEventListener('click', e => {
+  const layers=e.target.closest('[data-layers]'); if(layers) { showLayers(layers.dataset.layers); return; }
   const summary=e.target.closest('details.design-group > summary');
   if(!summary) return;
   const kind=summary.parentElement.dataset.designKind==='assembly'?'drawers':summary.parentElement.dataset.designKind;

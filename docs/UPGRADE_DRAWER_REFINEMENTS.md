@@ -19,7 +19,7 @@ The app is in development and has no existing user projects. Changes do not need
 | 7 | Feature | Handle blended into the front face | Done in 0.23.0 |
 | 8 | Feature | Automatic edge blend and chamfer sizes | Done in 0.23.0 |
 | 9 | Feature | Multiple project labels and dividers; labels selectable per drawer | Specified |
-| 10 | Feature | Model visibility: show all, hide all, right-click show only and color | Specified |
+| 10 | Feature | Model visibility: show all, hide all, right-click show only and color | Done in 0.24.0 |
 | 11 | Bug, high priority | Entire assembly export fails: "Base 1-1 is not a closed mesh" | Done in 0.19.1 |
 
 ---
@@ -546,7 +546,7 @@ Color changes:
 
 - Visibility state: `LAYERS_OFF` and `layerVisible` in `ui/js/views.js` (line 52). Show all clears `LAYERS_OFF` and sets `MAGNET_VISIBILITY` to true; Hide all adds every key from the list. Preview magnets use `MAGNET_VISIBILITY`, handled separately as now (`ui/js/props.js`, line 208).
 - 3D picking: a `THREE.Raycaster` on the `contextmenu` event of the 3D canvas, against the meshes built in `draw3D` (about line 169), keeping a map from three.js mesh back to the part key.
-- Part to setting map: one function that returns, for a part key and role, the setting path and a label for the menu (for example `drawers.drawerSlot` "Drawer color (all drawers)", `drawers.housingSlot` "Housing color", the handle's slot setting, or a label element's slot). Commit through the same path as a Properties change so undo and redo work.
+- Part to setting map: one function that returns, for a part key and role, the setting path and a label for the menu (for example `drawers.drawerSlot` "Drawer color (all drawers)", `drawers.housingSlot` "Housing color", the handle's slot setting, or a label element's slot). As built, handles had no slot setting, so a Handle color setting (`handleSlot`) was added. Commit through the same path as a Properties change so undo and redo work.
 - Menu: reuse the app's menu styling (`ui/js/menus.js`).
 - Update the keyboard shortcut and About guide pages if any shortcut is added (none is planned).
 
