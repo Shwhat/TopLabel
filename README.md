@@ -52,7 +52,7 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 | Feature | What you can do |
 | --- | --- |
 | **Set and symbol library** | Search and filter Magic sets from Scryfall; use mtg-vectors symbols, rarity variants, basic lands, watermarks and mana symbols. Refresh the cached library on demand. |
-| **Automatic label design** | Generate set-name and code labels, including toploader replacements (76 Ã— 100 mm), card sizes, tiles and custom dimensions. Text wraps and scales automatically. |
+| **Automatic label design** | Generate set-name and code labels, including toploader replacements (76 Ã -  100 mm), card sizes, tiles and custom dimensions. Text wraps and scales automatically. |
 | **Custom layouts** | Arrange text, symbols, set codes, mana pips and symbol grids in rows; drag, rotate, scale and nudge individual items. Save named layouts. |
 | **Custom artwork and fonts** | Upload SVG symbols or TTF, OTF and WOFF fonts; choose from 33 bundled font families and detailed, silhouette or two-tone symbols. |
 | **Multicolor printing** | Assign base, symbol and text to up to 16 filament slots; choose raised, inlaid, engraved and custom depth profiles. |
