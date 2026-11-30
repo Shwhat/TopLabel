@@ -362,6 +362,54 @@ function batchBuildOpts() {
     .concat(SAVED.labels.filter(x => x.label && (!x.label.kind || ['label', 'divider'].includes(x.label.kind))).sort((a, b) => natCmp(a.name, b.name)).map(x => ['l:' + x.id, 'Saved label: ' + x.name]))
     .concat(DIVIDER_SHAPES.concat((SAVED.presets && SAVED.presets.dividers) || []).map(d => ['d:' + d.id, 'Divider: ' + d.name]));
 }
+// Create labels from sets: one project label per checked set, land or watermark, assigned to drawers in order
+function createLabelsDlg() {
+  if (!LIB.sets.length) { flash('The library has no sets yet'); return; }
+  const list = batchChecklist(new Set());
+  dialog('Create labels from sets', [['mode', 'Drawers', 'empty', 'select', [['empty', 'Fill empty drawers only'], ['replace', 'Replace all drawer labels']]]], v => {
+    const keys = list.keys();
+    if (!keys.length) { alert('Choose at least one set, land or watermark.'); return false; }
+    createLabelsFromSets(keys, v.mode);
+  }, 'Create', list.html + `<div class="note">Each item becomes a new project label built from the selected label, with that set's symbol and text, or the land's or watermark's symbol and name, named after it. The labels go into drawers along the top row first, left to right, then each row below. Labels left over when every drawer is filled are kept in the project. Undo reverts the drawer assignments; the new labels stay in the list.</div>`);
+  $('#dlg').style.width = '620px'; list.wire();
+}
+// the Sets, Basic lands and Watermarks checklist shared by Export many and Create labels from sets
+function batchChecklist(chosen) {
+  const shown = filteredSets().filter(s => s.src !== 'none');
+  const has = n => LIB.watermarks.includes(n);
+  const lands = LANDS.filter(l => has(l.id)), wms = LIB.watermarks.filter(n => !LANDS.some(l => l.id === n)).sort(natCmp);
+  const tab = ['sets', 'lands', 'wm'].includes(PREFS.batchTab) ? PREFS.batchTab : 'sets';
+  const row = (key, q, html) => `<label data-q="${esc(q.toLowerCase())}"><input type="checkbox" value="${esc(key)}" ${chosen.has(key) ? 'checked' : ''}>${html}</label>`;
+  const img = f => `<img class="bxicon" loading="lazy" src="/api/library/watermark/${encodeURIComponent(f)}.svg" alt="">`;
+  const groups = {
+    sets: shown.map(s => row('set:' + s.code, s.code + ' ' + s.name, `<b>${esc(s.code)}</b> ${esc(fixDashes(s.name))} <span class="note" style="margin:0">${esc((s.date || '').slice(0, 4))}</span>`)).join(''),
+    lands: lands.map(l => row('land:' + l.id, l.name, img(l.id) + esc(l.name))).join(''),
+    wm: wms.map(n => { const nm = n.replace(/^./, c => c.toUpperCase()); return row('wm:' + n, nm, img(n) + esc(nm)); }).join(''),
+  };
+  const empty = { sets: 'No sets match the Sets panel filter.', lands: 'The library has no basic land symbols.', wm: 'The library has no watermarks.' };
+  const html = `<div class="prow"><label>Choose</label><div class="seg" id="bxtabs">${[['sets', 'Sets'], ['lands', 'Basic lands'], ['wm', 'Watermarks']].map(([k, n]) => `<button type="button" data-bxtab="${k}" class="${k === tab ? 'on' : ''}">${n} <span data-bxn="${k}"></span></button>`).join('')}</div></div>
+    <div class="prow"><label for="bxq">Filter</label><input id="bxq" placeholder="Filter by name or code"></div>
+    <div class="btnrow"><button type="button" class="btn small" data-bx="all">Choose all shown</button><button type="button" class="btn small" data-bx="none">Choose none</button><span class="note" id="bxcount" style="margin:0"></span></div>
+    <div class="bxlist" id="bxlist">${Object.entries(groups).map(([k, h]) => `<div data-bxg="${k}" class="${k === tab ? '' : 'hidden'}">${h || `<div class="note" style="margin:4px 6px">${empty[k]}</div>`}</div>`).join('')}</div>`;
+  const wire = () => {
+    const cur = () => $('#bxlist [data-bxg]:not(.hidden)');
+    const count = () => {
+      $('#bxcount').textContent = `${$$('#bxlist input:checked').length} chosen`;
+      $$('#bxtabs [data-bxn]').forEach(x => { const n = $$(`#bxlist [data-bxg="${x.dataset.bxn}"] input:checked`).length; x.textContent = n ? `(${n})` : ''; });
+    };
+    const filter = () => { const q = $('#bxq').value.trim().toLowerCase(); $$('#bxlist label').forEach(l => l.classList.toggle('hidden', !!q && !l.dataset.q.includes(q))); };
+    count();
+    $('#dlgbody').oninput = e => { if (e.target.id === 'bxq') filter(); };
+    $('#dlgbody').onchange = count;
+    $('#dlgbody').onclick = e => {
+      const t = e.target.closest('[data-bxtab]');
+      if (t) { $$('#bxtabs button').forEach(b => b.classList.toggle('on', b === t)); $$('#bxlist [data-bxg]').forEach(g => g.classList.toggle('hidden', g.dataset.bxg !== t.dataset.bxtab)); return; }
+      const b = e.target.closest('[data-bx]'); if (!b) return;
+      cur().querySelectorAll('label').forEach(l => { if (!l.classList.contains('hidden')) l.querySelector('input').checked = b.dataset.bx === 'all'; }); count();
+    };
+  };
+  return { html, wire, keys: () => [...$$('#bxlist input:checked')].map(x => x.value) };
+}
 function batchDlg() {
   if (!LIB.sets.length) { flash('The library has no sets yet'); return; }
   const shown = filteredSets().filter(s => s.src !== 'none');

@@ -134,7 +134,7 @@ export const tests = {
     await t.prop('size.w',100); await t.act('newProject');
     t.eq(await t.eval(()=>L.size.w),88);
     t.eq(await t.eval(()=>Object.keys(PROJECT.tabs).sort()),['divider','drawers','label']);
-    t.eq(await t.eval(()=>PROJECT.tabs.drawers.doc.drawers.labels[0].labelId),'__project');
+    t.ok(await t.eval(()=>PROJECT.tabs.drawers.doc.drawers.labels[0].labelId===PROJECT.tabs.label.pid),'the drawer uses the project label');
     t.eq(await t.eval(()=>SAVED.presets.defaultProjectProfile),'Test profile');
   },
   'settings exports include complete project designs': async t => {
@@ -591,8 +591,8 @@ export const tests = {
       d.labels[0].label=thick; const scaled=await buildDrawerSystem(doc);
       const scaledBase=meshBounds([scaled.meshes.find(m=>m.key==='label-1-base')]);
       const scaledSymbol=meshBounds([scaled.meshes.find(m=>m.key==='label-1-symbol')]);
-      d.autoFit=true; d.labels[0]={labelId:'__project',labelName:'Project label'};
-      const project=await buildDrawerSystem(doc,fittedThick);
+      d.autoFit=true; d.labels[0]={labelId:'p1'};
+      const project=await buildDrawerSystem(doc,{p1:fittedThick});
       const textOnly=clone(label); textOnly.depth.symbol.raise=0; textOnly.depth.text.raise=3;
       const fittedText=clone(textOnly); fitDocumentToDrawer(fittedText,d);
       d.autoFit=false; d.labels[0]={label:textOnly,labelId:'',labelName:'Raised text'};
@@ -675,7 +675,7 @@ export const tests = {
     await t.page.selectOption('#dlg select[name="id"]',id); await t.confirm();
     t.eq(await t.eval(()=>[L.kind,L.size.w,L.size.h]),['label',64.79,84.89]);
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
-    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.labels[0].labelId]),[85.7,'__project']);
+    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.labels[0].labelId===PROJECT.tabs.label.pid]),[85.7,true]);
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.65]);
     await t.page.waitForTimeout(2200); await t.open();
@@ -703,8 +703,9 @@ export const tests = {
   },
   'each drawer views its assigned label in its own slot': async t => {
     await t.open(); await t.act('saveAs'); await t.page.fill('#dlg input[name="name"]','Saved insert'); await t.confirm();
-    const id=await t.eval(()=>SAVED.labels.find(x=>x.name==='Saved insert').id);
     await t.prop('size.w',40);
+    await t.page.click('#props [data-design-act="saved"]'); await t.page.check('#dlg input[type=checkbox]'); await t.confirm();
+    const id=await t.eval(()=>designList('label').find(x=>x.name==='Saved insert').pid);
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.page.selectOption('[data-drawer-label="1"]',id); await t.built();
     await t.eval(()=>{for(const m of MESHES)if(m.key.startsWith('label-2-'))LAYERS_OFF.add(m.key);draw3D();});
@@ -720,15 +721,14 @@ export const tests = {
       return {selected:L.drawers.labels.map(x=>x&&x.labelId),view:PREFS.view,visible,
         targetX:target.x,slot:meshBounds(MESHES.filter(m=>m.key==='holder-2')),
         orientation:[V3.camera.position.x-target.x,V3.camera.position.y<target.y,V3.camera.position.z-target.z],
-        separate:labels.every(m=>m.assemblyKey==='label-2'),assignedWidth:L.drawers.labels[1].label.size.w};
+        separate:labels.every(m=>m.assemblyKey==='label-2'),first:PROJECT.lists.label[0].pid,widths:PROJECT.lists.label.map(t=>t.doc.size.w)};
     });
-    t.eq(r.selected,['__project',id]); t.eq(r.view,'3d');
+    t.eq(r.selected,[r.first,id]); t.eq(r.view,'3d');
     t.ok(r.visible&&r.separate,'the chosen insert is visible in front of its slot and remains a separate export object');
     t.near(r.targetX,(r.slot.x0+r.slot.x1)/2,0.001,'view targets the second drawer');
     t.near(r.orientation[0],0,0.001); t.ok(r.orientation[1]); t.near(r.orientation[2],0,0.001);
-    t.eq(r.assignedWidth,76,'saved labels retain their selected snapshot');
-    await t.eval(id=>{SAVED.labels=SAVED.labels.filter(x=>x.id!==id);renderProps();},id);
-    t.eq(await t.page.inputValue('[data-drawer-label="1"]'),'__current','a deleted saved label remains visibly assigned as its copied snapshot');
+    t.ok(r.widths[0]!==r.widths[1],'the copied saved label is a separate project label');
+    t.eq(await t.eval(()=>[...document.querySelectorAll('[data-drawer-label="1"] option')].map(o=>o.textContent)),['None','Label 1','Saved insert'],'drawers choose only project labels');
     await t.page.click('[data-drawer-focus="1"]');
     await t.page.selectOption('[data-drawer-label="1"]',''); await t.built();
     await t.page.click('[data-drawer-focus="1"]');
@@ -1172,9 +1172,9 @@ export const tests = {
     // a label symbol changes only that label element
     await t.eval(()=>{const k=MODEL.parts.find(p=>/^label-1-symbol$/.test(p.key)).key; openPartMenu(k,200,200);});
     t.ok(await t.eval(()=>$('#dropdown').textContent.includes('Symbol color')),'label symbols offer their color');
-    const label=await t.eval(()=>{const l=L.drawers.labels[0].label;return [l.symbol.slot,l.base.slot];});
+    const label=await t.eval(()=>{const l=projectDesign('label');return [l.symbol.slot,l.base.slot];});
     await t.page.click('#dropdown [data-part-slot="6"]'); await t.built();
-    t.eq(await t.eval(()=>{const l=L.drawers.labels[0].label;return [l.symbol.slot,l.base.slot];}),[6,label[1]],'only the symbol color of that label changes');
+    t.eq(await t.eval(()=>{const l=projectDesign('label');return [l.symbol.slot,l.base.slot];}),[6,label[1]],'only the symbol color of that label changes');
     // empty space offers only Show all
     await t.eval(()=>openPartMenu(null,100,100));
     t.ok(await t.eval(()=>$('#dropdown [data-part-act="show"]')&&!$('#dropdown [data-part-act="only"]')),'empty space offers Show all');
@@ -1189,6 +1189,73 @@ export const tests = {
     await t.page.click('#dropdown [data-part-slot="4"]'); await t.built();
     t.eq(await t.eval(()=>projectDesign('divider').base.slot),4,'the project divider changes');
     t.ok(await t.eval(()=>MODEL.meshes.find(m=>/^label-1-base$/.test(m.key)).slot===7),'the assembly shows the new label color');
+  },
+  'a project holds several labels that drawers choose and that stay editable': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built(); await t.prop('drawers.columns',3); await t.built();
+    const labels=()=>t.eval(()=>designList('label').map(x=>({pid:x.pid,name:x.name,set:(designDoc('label',x).set||{}).code||null})));
+    await t.page.click('[data-design-kind="label"] > summary'); await t.built();
+    await t.page.click('#props [data-design-act="add"]'); await t.built();
+    await t.pickSet('NEO'); await t.built();
+    await t.page.click('#props [data-design-act="duplicate"]'); await t.built();
+    await t.pickSet('LTR'); await t.built();
+    let list=await labels();
+    t.eq(list.map(x=>x.name),['Label 1','Label 2','Label 2 copy'],'labels are added and duplicated');
+    t.eq(list[1].set,'NEO'); t.eq(list[2].set,'LTR');
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    await t.page.selectOption('[data-drawer-label="1"]',list[1].pid); await t.built();
+    await t.page.selectOption('[data-drawer-label="2"]',list[2].pid); await t.built();
+    const bases=()=>t.eval(()=>[1,2,3].map(i=>{const m=MODEL.meshes.filter(m=>m.key.startsWith(`label-${i}-`));return m.length?meshBounds(m):null;}));
+    const before=await bases();
+    t.ok(before.every(Boolean),'every drawer shows its label');
+    // editing one label updates only the drawers that use it
+    await t.eval(pid=>selectDesign('label',pid),list[1].pid); await t.built();
+    await t.prop('text.size',3); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    t.eq(await t.eval(()=>L.drawers.labels.map(x=>x&&x.labelId)),[list[0].pid,list[1].pid,list[2].pid]);
+    t.ok(await t.eval(()=>MODEL.meshes.some(m=>m.key.startsWith('label-2-'))),'the edited label is still in its drawer');
+    // automatic fitting sizes every project label
+    await t.prop('drawers.labelWidth',70); await t.built();
+    t.ok(await t.eval(()=>designList('label').every(x=>Math.abs(designDoc('label',x).size.w-(70-2*L.drawers.labelClearX))<0.02)),'automatic fitting resizes every label');
+    // deleting a used label leaves its drawer without a label
+    await t.eval(pid=>selectDesign('label',pid),list[2].pid); await t.built();
+    await t.page.click('#props [data-design-act="delete"]'); await t.built();
+    list=await labels();
+    t.eq(list.map(x=>x.name),['Label 1','Label 2'],'the label is deleted');
+    t.eq(await t.eval(()=>projectDesign('drawers').drawers.labels[2]),null,'its drawer has no label');
+    // save and reopen keep labels, names and assignments
+    await t.act('saveProject'); await t.page.fill('#dlg input[name="name"]','Many labels'); await t.page.selectOption('#dlg select[name="location"]','server'); await t.confirm();
+    await t.page.waitForFunction(()=>SAVED.labels.some(x=>x.name==='Many labels'));
+    await t.eval(()=>{const it=SAVED.labels.find(x=>x.name==='Many labels');openLabel(it.label,it.id);}); await t.built();
+    t.eq((await labels()).map(x=>[x.name,x.set]),[['Label 1',list[0].set],['Label 2','NEO']],'labels come back with their names and sets');
+    t.eq(await t.eval(()=>projectDesign('drawers').drawers.labels.map(x=>x&&designById('label',x.labelId).name)),['Label 1','Label 2',null],'assignments come back');
+  },
+  'labels can be created from sets and fill the drawers top row first': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built(); await t.prop('drawers.columns',2); await t.prop('drawers.rows',2); await t.built();
+    await t.eval(()=>{L.drawers.labels=[null,null,null,null];}); await t.eval(()=>{commit(()=>{});}); await t.built();
+    await t.page.click('[data-design-kind="label"] > summary'); await t.built();
+    await t.page.click('#props [data-design-act="sets"]');
+    const codes=await t.eval(()=>[...document.querySelectorAll('#bxlist [data-bxg="sets"] input')].slice(0,5).map(x=>x.value));
+    for(const c of codes) await t.page.check(`#bxlist input[value="${c}"]`);
+    await t.confirm();
+    const r=await t.eval(()=>({names:designList('label').map(x=>x.name),sets:designList('label').map(x=>(designDoc('label',x).set||{}).code||null),
+      drawers:projectDesign('drawers').drawers.labels.map(x=>x&&designById('label',x.labelId).name),msg:$('#st-msg').textContent}));
+    t.eq(r.names.length,6,'five labels are added to the first one');
+    t.eq(r.sets.slice(1),codes.map(c=>c.slice(4)),'each label has its set');
+    t.eq(r.drawers,[r.names[3],r.names[4],r.names[1],r.names[2]],'the top row is filled first, left to right');
+    t.ok(r.msg.includes('1 not assigned'),'the extra label is reported');
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    await t.act('undo'); await t.built();
+    t.eq(await t.eval(()=>L.drawers.labels),[null,null,null,null],'undo reverts the assignments');
+  },
+  'a project holds several dividers and the assembly shows the selected one': async t => {
+    await t.open(); await t.act('newProject');
+    await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
+    await t.page.click('#props [data-design-act="duplicate"]'); await t.built();
+    await t.prop('text.size',4);
+    const r=await t.eval(()=>({names:designList('divider').map(x=>x.name),active:PROJECT.tabs.divider.name,sizes:designList('divider').map(x=>designDoc('divider',x).text.size)}));
+    t.eq(r.names,['Divider 1','Divider 1 copy']); t.eq(r.active,'Divider 1 copy');
+    t.ok(r.sizes[0]!==r.sizes[1],'the dividers are edited separately');
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    t.ok(await t.eval(()=>MODEL.meshes.some(m=>m.role==='divider')),'the assembly shows the selected divider');
   },
   'a thicker rear wall keeps the inside rim blend without a ledge': async t => {
     await t.open(); await t.act('newDrawers');

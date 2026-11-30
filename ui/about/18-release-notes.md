@@ -2,6 +2,13 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.25.0 (2026-11-29): Several labels and dividers per project
+
+- A project holds a list of labels and a list of dividers, with Add, Duplicate, Rename, Delete and Add saved labels or dividers in the Labels and Dividers groups.
+- Each drawer chooses one of the project's labels; editing a label updates every drawer that uses it.
+- Create from sets makes one label per set, land or watermark and fills the drawers top row first.
+- Drawers no longer choose saved labels directly; copy them into the project with Add saved labels.
+
 ## 0.24.0 (2026-11-29): Visibility and part menu
 
 - Show all and Hide all in Model visibility and opacity.

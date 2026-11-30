@@ -18,9 +18,8 @@ async function runBuild() {
   try {
     rememberDesign();
     const doc = clone(L);
-    const projectLabel = doc.kind === 'drawers' && doc.drawers.labels.some(x => x && x.labelId === '__project') ? clone(projectDesign('label')) : null;
     const projectDivider = doc.kind === 'drawers' && doc.drawers.slotCount ? clone(projectDesign('divider')) : null;
-    const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, projectLabel, projectDivider) : await buildLabel(doc);
+    const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, projectLabelDocs(doc), projectDivider) : await buildLabel(doc);
     if (seq !== BUILD_SEQ) return;
     MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers) : partMeshes(model); BUILD_ERR = '';
     if(!PREFS.workView) PREFS.workView=doc.kind==='drawers'?'assembly':doc.kind;
@@ -28,7 +27,7 @@ async function runBuild() {
     VIEW_DOC=targetKind===doc.kind?doc:clone(projectDesign(targetKind));
     try {
       VIEW_MODEL=targetKind===doc.kind?model:targetKind==='drawers'
-        ? await buildDrawerSystem(VIEW_DOC,clone(projectDesign('label')),clone(projectDesign('divider')))
+        ? await buildDrawerSystem(VIEW_DOC,projectLabelDocs(VIEW_DOC),clone(projectDesign('divider')))
         : await buildLabel(VIEW_DOC);
       if(seq!==BUILD_SEQ) return;
       VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers):partMeshes(VIEW_MODEL);
@@ -265,7 +264,7 @@ function partColorTarget(key) {
   if(part.role==='handle') return {kind:'drawers',label:'Handle color (all handles)',slot:part.slot,apply:(d,s)=>{d.drawers.handleSlot=s;}};
   let m=key.match(/^label-(\d+)-(.+)$/);
   if(m) { const sel=VIEW_DOC.drawers.labels[Number(m[1])-1]; if(!sel) return null;
-    if(sel.labelId==='__project') return labelPartColorTarget('label',null,m[2].replace(/_b$/,''),part.slot);
+    if(!sel.label) return Object.assign(labelPartColorTarget('label',null,m[2].replace(/_b$/,''),part.slot),{pid:sel.labelId});
     if(sel.label) return labelPartColorTarget('drawers',d=>d.drawers.labels[Number(m[1])-1].label,m[2].replace(/_b$/,''),part.slot); }
   m=key.match(/^divider-(\d+)-(.+)$/);
   if(m) return labelPartColorTarget('divider',null,m[2].replace(/_b$/,''),part.slot);
@@ -289,8 +288,9 @@ function labelPartColorTarget(kind,pick,key,old) {
 // applies a color change to the design that owns the setting, with an undo step in that design
 function setPartColor(key,slot) {
   const target=partColorTarget(key); if(!target) return;
-  if(L.kind===target.kind) commit(()=>target.apply(L,slot));
-  else { const updated=clone(projectDesign(target.kind)); target.apply(updated,slot); applyProjectFits([{kind:target.kind,updated}]); projectChanged(); render(); scheduleAutosave(); }
+  const tab=target.pid?designById(target.kind,target.pid):PROJECT&&PROJECT.tabs[target.kind];
+  if(L.kind===target.kind&&(!tab||PROJECT.tabs[target.kind]===tab)) commit(()=>target.apply(L,slot));
+  else { const updated=clone(designDoc(target.kind,tab)); target.apply(updated,slot); applyProjectFits([{kind:target.kind,tab,updated}]); projectChanged(); render(); scheduleAutosave(); }
   flash(`${target.label} set to slot ${slot}.`);
 }
 // the right-click menu for a part, from the visibility list or the 3D view; key null for empty space

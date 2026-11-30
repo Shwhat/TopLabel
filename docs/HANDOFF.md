@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.24.0, 2026-11-29. This document is updated with every build.
+Version 0.25.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -41,7 +41,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `ui/js/layout.js` | Text lines (short names), wrapping, content area (`contentArea`: label or divider top band), row heights and item widths, symbol item sources, symbol grids, `itemXform` (move, scale, turn), top edge steps (`edgeSteps`), divider outline and pattern holes, auto-fit, depth, front and back pockets: `buildLabel()` |
 | `ui/js/mesh.js` | Closed meshes: base solid with holes, pockets on both faces and a stepped top edge from shared rings, slab solids, vertex welding |
 | `ui/js/drawers.js` | Versioned drawer-system documents, dimension validation, tray and housing geometry, labels and handles, build-volume checks, drawer 3MF export |
-| `ui/js/projects.js` | Independent design tabs, project save and restore, and sizing label and divider designs to the drawer |
+| `ui/js/projects.js` | Independent design tabs, lists of project labels and dividers (`PROJECT.lists`, active entries in `PROJECT.tabs`), project save and restore, sizing labels and dividers to the drawer, list actions and Create from sets |
 | `ui/js/views.js` | Build scheduling, 2D layout (SVG) with picking, dragging, scale and turn handles, arrow keys and the divider back, 3D preview (three.js), part toggles, view switching |
 | `ui/js/export.js` | Zip writer, binary STL, Bambu project with many objects and plates (`bambuProject`), standard 3MF, OBJ, AMF, SVG, DXF, PNG, `exportFile()`, `exportLabel()`, batch export with plate packing (`packPlates`, `batchTemplate` for the Build choice, `batchItem` for sets, lands and watermarks, `batchExport`) |
 | `ui/js/menus.js` | Menus, the ACTIONS map, keyboard shortcuts |
@@ -74,7 +74,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - Export many: `PREFS.batchBuild` is 'open', 'l:<saved label id>' or 'd:<divider shape id>' (falls back to 'open' when gone); checklist values are 'set:<code>', 'land:<id>', 'wm:<name>'. A divider shape on an open label makes a new divider (Divider band layout) carrying the label's depth, base, symbol and text settings. `PREFS.batchTab` remembers the tab.
 - The open label autosaves into `prefs.json` (`autosave`) 1.5 s after each change.
 - A versioned project stores label, divider and drawer documents together in server storage or a chosen local JSON file. Individual saves remain separate. Autosave restores all designs.
-- Curved-pull shape and grip width and holder lip width and thickness are stored in the drawer document; 0 selects the original automatic grip or lip width. Each drawer has a front-on label view. Project-label selections follow the Labels tab; saved-label selections are snapshots.
+- Curved-pull shape and grip width and holder lip width and thickness are stored in the drawer document; 0 selects the original automatic grip or lip width. Each drawer has a front-on label view. Drawer label selections are `{labelId: <project label pid>}`; a drawer design saved on its own carries `{label, labelName}` copies.
 - New drawers have thickness-driven three-sided housing overlap and configurable rounded or chamfered tray corners and rim. Adjustable divider grooves cut the side walls; conflicting side perforations are omitted with a warning. Square and angled pulls and bottom-flattened handles are supported. Drawer controls can resize both project designs to their slots.
 - New project creates all three designs; named project profiles are stored in shared presets. Automatic sizing updates project designs, and settings export captures all three documents and filament information.
 - Housing-aligned fronts use per-edge gaps and optional recessed frames; older documents keep their original alignment and unrecessed fronts. Project dividers appear in the groove nearest quarter depth and are separate print objects. Rear magnet pockets use inward-wound void shells and preview-only magnet meshes; validate the sliced cavities and physical pause layers before use.
@@ -99,6 +99,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - Dimensioned engineering drawings with orthographic, isometric and section views and PDF, SVG, DXF and PNG exports remain unimplemented; existing vector exports are not manufacturing drawings.
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
 - The Mountain basic land label's base and symbol each have one edge not shared by exactly two triangles (the engraved Foundations demo was fixed in 0.22.0 by the triangulation fallback). They export and slice as labels; since 0.19.1 drawer labels have their own `label` role and are never sent to the drawer body union, so this no longer blocks drawer exports.
+
+## Resolved reports in 0.25.0
+
+- Projects hold lists of labels and dividers (`PROJECT.lists`; each entry has `pid`, `name`, `doc` and its own undo history, and `PROJECT.tabs.label` and `.divider` are the active entries, kept as the same objects). `rememberDesign` updates the active entry in place. Saved projects carry `lists`; `designList`, `designDoc`, `designById`, `projectLabelDocs`, `selectDesign`, `addDesign`, list actions and `createLabelsFromSets` are in `projects.js`. `applyProjectFits` accepts a `tab` for a specific entry.
+- `buildDrawerSystem(doc, projectLabels, projectDivider)` takes copies of the project labels by pid; a missing label gives a warning. The drawer label selector lists None and project labels only (plus a saved copy when present).
+- Create from sets uses `batchChecklist` (shared checklist builder in `dialogs.js`) and `batchItem`. Undo covers the drawer assignments only; the list itself is not part of undo.
 
 ## Resolved reports in 0.24.0
 
@@ -185,7 +191,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1, 0.21.1 builds item 3, 0.22.0 builds item 5, 0.23.0 builds items 6, 7 and 8 and 0.24.0 builds item 10 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
+0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1, 0.21.1 builds item 3, 0.22.0 builds item 5, 0.23.0 builds items 6, 7 and 8, 0.24.0 builds item 10 and 0.25.0 builds item 9. Every item of that plan is built of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
 
 0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; since 0.21.1 card backs cannot be uploaded.
 

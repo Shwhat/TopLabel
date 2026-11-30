@@ -388,7 +388,7 @@ async function openEngineeringDrawings() {
   try {
     rememberDesign();
     const designs = ['drawers','label','divider'].map(kind => clone(projectDesign(kind)));
-    const models = await Promise.all(designs.map(doc => doc.kind === 'drawers' ? buildDrawerSystem(doc, designs[1], designs[2]) : buildLabel(doc)));
+    const models = await Promise.all(designs.map(doc => doc.kind === 'drawers' ? buildDrawerSystem(doc, projectLabelDocs(doc), designs[2]) : buildLabel(doc)));
     const components = models.flatMap((model,i) => (model.kind === 'drawers' ? model.meshes : partMeshes(model)).map(m => ({ ...m, drawingGroup: designs[i].kind })));
     const notes = designs.map(doc => {
       const result = [];

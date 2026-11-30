@@ -15,7 +15,7 @@ const DRAWER_HOUSINGS = [['modular', 'Individual stackable modules'], ['single',
 const DRAWER_PRINT_MODES = [['warn', 'Warn only'], ['split', 'Automatically split oversized parts']];
 
 function drawerDefaults(source = null) {
-  const firstLabel = source && source.kind !== 'drawers' ? { label: clone(source), labelId: '', labelName: 'Current open label' } : null;
+  const firstLabel = typeof PROJECT !== 'undefined' && PROJECT ? { labelId: activeDesignId('label') } : source && source.kind !== 'drawers' ? { label: clone(source), labelId: '', labelName: 'Current open label' } : null;
   const doc = {
     kind: 'drawers', schema: DRAWER_SCHEMA, name: 'Card drawer system',
     drawers: {
@@ -106,8 +106,8 @@ function normalizeDrawerSystem(doc) {
   out.drawers.labels = Array.from({ length: count }, (_, i) => {
     const item = out.drawers.labels && out.drawers.labels[i];
     if (!item || typeof item !== 'object') return null;
-    if (item.labelId === '__project') return { labelId: '__project', labelName: 'Project label' };
-    return item.label && typeof item.label === 'object' ? item : { label: item, labelId: '', labelName: 'Saved label' };
+    if (item.label && typeof item.label === 'object') return { label: item.label, labelId: '', labelName: item.labelName || 'Saved label' };
+    return typeof item.labelId === 'string' && item.labelId ? { labelId: item.labelId } : null;
   });
   return out;
 }
@@ -217,7 +217,7 @@ function validateDrawerSystem(d) {
   if (!['warn', 'split'].includes(p.mode)) throw new Error('Choose warning-only or automatic splitting mode.');
 }
 function drawerProps() {
-  const d = L.drawers, saved = SAVED.labels.filter(x => x.label && (!x.label.kind || x.label.kind === 'label')).sort((a, b) => natCmp(a.name, b.name));
+  const d = L.drawers, projectLabels = PROJECT ? designList('label') : [];
   const opts = xs => xs.map(([v, n]) => [v, n]);
   const field = (label, path, type = 'num') => pIn(label, 'drawers.' + path, type,
     d.magnetCount && ['drawerRearWall','housingRearWall'].includes(path) ? 'readonly' :
@@ -226,11 +226,10 @@ function drawerProps() {
   const select = (label, path, values) => pSel(label, 'drawers.' + path, opts(values));
   const preset = `<div class="prow"><label>Starting preset</label><select data-drawer-preset>${DRAWER_PRESETS.map(x => `<option value="${x[0]}" ${d.preset === x[0] ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`;
   const labelSelects = Array.from({ length: d.columns * d.rows }, (_, i) => {
-    const current = d.labels[i], opts = [['', 'None'], ['__project', 'Project label']];
-    const savedAvailable = current && saved.some(x=>x.id===current.labelId);
-    if (current && current.label && !savedAvailable) opts.push(['__current', current.labelName || 'Current open label']);
-    opts.push(...saved.map(x => [x.id, x.name]));
-    const selected = !current ? '' : (current.labelId==='__project' || savedAvailable ? current.labelId : '__current');
+    const current = d.labels[i], opts = [['', 'None'], ...projectLabels.map(t => [t.pid, t.name])];
+    if (current && current.label) opts.push(['__copy', current.labelName || 'Saved copy']);
+    else if (current && !projectLabels.some(t => t.pid === current.labelId)) opts.push([current.labelId, 'Missing label']);
+    const selected = !current ? '' : current.label ? '__copy' : current.labelId;
     const position=`${Math.floor(i/d.columns)+1}-${i%d.columns+1}`;
     return `<div class="prow"><label>Drawer ${position}</label><div class="pair"><select data-drawer-label="${i}" aria-label="Label for drawer ${position}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${selected === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button class="btn small" type="button" data-drawer-focus="${i}" title="View this drawer's label in its slot">View</button></div></div>`;
   }).join('');
@@ -800,7 +799,8 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.parts.push({ key: mesh.key, name: mesh.name, slot: mesh.slot, quantity, role });
   model.meshes.push(mesh);
 }
-async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null) {
+// projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
+async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null) {
   const d = doc.drawers; validateDrawerSystem(d);
   const dims = drawerDimensions(d), model = { kind: 'drawers', drawerSlot:d.drawerSlot, housingSlot:d.housingSlot, handleSlot:d.handleSlot, parts: [], meshes: [], previewMeshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.housingH],
     assembly:d.housing==='single'?'Print the housing with its closed back on the build plate, then slide the drawers into the openings.':
@@ -913,8 +913,8 @@ async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null
     card.role='card-preview'; model.previewMeshes.push(card);
     if(i===0 && (cardWidth>d.width || d.cardThickness>d.depth)) model.warnings.push('The preview card exceeds the drawer interior.');
     const selection=d.labels[i];
-    const saved=selection && (selection.labelId==='__project'?projectLabel:selection.label);
-    if(selection && selection.labelId==='__project' && !saved) throw new Error('The project label is unavailable. Open Labels in the Properties tree first.');
+    const saved=selection && (selection.label || (projectLabels||{})[selection.labelId]);
+    if(selection && !saved) model.warnings.push(`The label chosen for drawer ${suffix} is no longer in the project. Choose another label.`);
     if(d.labelMode!=='none'){
       let labelW=d.labelWidth,labelH=d.labelHeight,labelDoc=null,meshes=[];
       if(saved){
@@ -935,8 +935,9 @@ async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null
       const fitScale=Math.min(xyScale,d.labelMode==='holder'&&sizingDepth>0?(slotDepth-d.labelClearDepth)/sizingDepth:Infinity);
       if(fitScale<=0) throw new Error('Reduce the label clearances or increase the holder dimensions.');
       if(saved&&fitScale<1&&d.labelFit==='original') throw new Error(`Label ${i+1} is ${r2(labelW)} x ${r2(labelH)} x ${r2(labelDepth)} mm and does not fit the ${r2(availW)} x ${r2(availH)} mm front area${d.labelMode==='holder'?` with ${r2(slotDepth)} mm insert depth`:''}.`);
-      const scale=d.labelFit==='fit'&&!(d.autoFit&&selection&&selection.labelId==='__project')?fitScale:1;
-      const symbolScale=d.labelFit==='fit'&&!(d.autoFit&&selection&&selection.labelId==='__project')?xyScale:1;
+      const projectLabel=!!(selection&&!selection.label);
+      const scale=d.labelFit==='fit'&&!(d.autoFit&&projectLabel)?fitScale:1;
+      const symbolScale=d.labelFit==='fit'&&!(d.autoFit&&projectLabel)?xyScale:1;
       const labelCenterZ=frontZ1-(d.labelMode==='holder'?0:d.wall)-availH/2;
       const labelBackY=insetHolder?oy-holderBack-holderGap:frontY-holderGap;
       const areaW=d.labelMode==='holder'?availW:labelW*scale, areaH=d.labelMode==='holder'?availH:labelH*scale;
