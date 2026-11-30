@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.21.1, 2026-11-29. This document is updated with every build.
+Version 0.22.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -98,7 +98,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 - Dimensioned engineering drawings with orthographic, isometric and section views and PDF, SVG, DXF and PNG exports remain unimplemented; existing vector exports are not manufacturing drawings.
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
-- Some label bases (for example the Mountain basic land label and the engraved Foundations demo) do not pass the strict `drawerMeshIsClosed` check (every edge shared by exactly two triangles). They export and slice as labels; since 0.19.1 drawer labels have their own `label` role and are never sent to the drawer body union, so this no longer blocks drawer exports.
+- The Mountain basic land label's base and symbol each have one edge not shared by exactly two triangles (the engraved Foundations demo was fixed in 0.22.0 by the triangulation fallback). They export and slice as labels; since 0.19.1 drawer labels have their own `label` role and are never sent to the drawer body union, so this no longer blocks drawer exports.
+
+## Resolved reports in 0.22.0
+
+- Divider bottom offset (`dividerBottomOffset`, default the clearance): `drawerDividerOffset`, `drawerDividerOffsetLimits` and `clampDrawerDividerOffset` in `drawers.js`; used by divider fitting in `projects.js` (height and tab height) and placement. Out-of-range input is refused by validation; other edits clamp it with a message.
+- `triangulate` in `mesh.js` checks that every ring edge is in the earcut result. When holes share a straight horizontal edge (pattern holes clipped by the same border), earcut's horizontal hole bridge can drop an edge and leave the solid open; the face is then triangulated on a copy turned by 0.0137 rad and that result is used if it keeps every edge.
 
 ## Resolved reports in 0.21.1
 
@@ -169,7 +174,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1 and 0.21.1 builds item 3 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
+0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1, 0.21.1 builds item 3 and 0.22.0 builds item 5 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
 
 0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; since 0.21.1 card backs cannot be uploaded.
 

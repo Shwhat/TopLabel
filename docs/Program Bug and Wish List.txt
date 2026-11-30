@@ -4,6 +4,8 @@ Open
 
 Done
 
+- DONE (0.22.0): Add a divider bottom offset from the drawer floor, limited to the bottom of the divider grooves.
+- DONE (0.22.0): Fix open divider and label faces where pattern holes are cut off by the same border.
 - DONE (0.21.1): Remove card image uploads; Card back is the bundled WUBRG back or the Generic card.
 - DONE (0.21.0): Make every drawer front the same size and centered on its tray so any drawer fits any slot.
 - DONE (0.21.0): Add Front position with a Recessed without frame choice that removes the frame on the top and sides, keeps the housing below the front, and is the default.

@@ -1,10 +1,30 @@
 // ---------- mesh: closed triangle meshes from the parts of a built label ----------
 // Each slab of outlines is extruded between its z values into a closed solid: top, bottom and side walls,
 // with shared vertices, outward-facing triangles and no gaps, as slicers expect.
+// The triangulation joins each hole to the outline along a horizontal line from the hole's leftmost point. Holes that
+// share a straight horizontal edge (for example pattern holes cut off by the same border) can make that line run
+// exactly along their edges, and an edge of the face goes missing, leaving the solid open. When that happens, a copy
+// turned by a small angle is triangulated instead and used if it keeps every edge; its triangles index the same
+// points, so the face keeps the original coordinates.
+const TRI_TURN = [Math.cos(0.0137), Math.sin(0.0137)];
 function triangulate(ex) {
-  const V = THREE.Vector2;
-  const contour = ex.outer.map(([x, y]) => new V(x, y)), holes = ex.holes.map(h => h.map(([x, y]) => new V(x, y)));
-  const tris = THREE.ShapeUtils.triangulateShape(contour, holes);
+  const V = THREE.Vector2, rings = [ex.outer, ...ex.holes];
+  const run = f => THREE.ShapeUtils.triangulateShape(ex.outer.map(f), ex.holes.map(h => h.map(f)));
+  const keepsEdges = tris => {
+    const used = new Set();
+    for (const [a, b, c] of tris) for (const [p, q] of [[a, b], [b, c], [c, a]]) used.add(p < q ? p + ':' + q : q + ':' + p);
+    let start = 0;
+    for (const r of rings) {
+      for (let i = 0; i < r.length; i++) { const p = start + i, q = start + (i + 1) % r.length; if (!used.has(p < q ? p + ':' + q : q + ':' + p)) return false; }
+      start += r.length;
+    }
+    return true;
+  };
+  let tris = run(([x, y]) => new V(x, y));
+  if (!keepsEdges(tris)) {
+    const [c, s] = TRI_TURN, turned = run(([x, y]) => new V(x * c - y * s, x * s + y * c));
+    if (keepsEdges(turned)) tris = turned;
+  }
   return { pts: ex.outer.concat(...ex.holes), tris };
 }
 // A mesh builder that joins vertices at the same position, so faces built separately share their edges.
