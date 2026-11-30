@@ -4,7 +4,7 @@
 
 Live backlog for the [GitHub front page](../README.md).
 
-**30 screenshots outstanding / 0 covered.**
+**31 screenshots outstanding / 0 covered.**
 
 Latest release in the notes: **v0.28.2**.
 
@@ -50,6 +50,7 @@ A screenshot disappears from this list when its registered image exists in the r
 - [ ] **Engineering drawing workspace** (High) - Paper-sized orthographic sheet with dimensions, page tree and drawing settings. Expected: `docs/assets/screenshots/drawing-orthographic.png`.
 - [ ] **Engineering section view** (High) - Section through a drawer or magnet pocket with section axis and offset controls. Expected: `docs/assets/screenshots/drawing-section.png`.
 - [ ] **Drawing selection and export** (High) - Selected components, paper settings and drawing export format controls. Expected: `docs/assets/screenshots/drawing-scope.png`.
+- [ ] **Engineering dimension schedule** (Medium) - A paginated dimension schedule with component bounds, pocket information and divider-slot spacing; use a sample project. Expected: `docs/assets/screenshots/drawing-schedule.png`.
 
 ### Export and printing
 

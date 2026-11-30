@@ -17,6 +17,7 @@
   <a href="#features">Features</a> ·
   <a href="#drawer-systems">Drawers</a> ·
   <a href="#engineering-drawings">Drawings</a> ·
+  <a href="#reliability-and-print-validation">Validation</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#documentation">User guide</a> ·
   <a href="ui/about/19-release-notes.md">Release notes</a> ·
@@ -27,9 +28,9 @@
 
 TopLabel turns Magic: The Gathering set symbols into customizable, 3D-printable labels, patterned card dividers and complete modular drawer systems. Pick a set, customize the design, preview it in 2D or 3D, then export printable parts for your slicer. No manual drawing of set symbols or text is required.
 
-Design individual toploader replacements or build an entire card catalog with interchangeable drawers, coordinated labels, dividers and housings. The browser-based workspace runs on your own server and keeps saved projects, profiles and preferences there.
+Design individual toploader replacements or build an entire card catalog with interchangeable drawers, coordinated labels, dividers and housings. Generate paper-sized engineering sheets, review model measurements and export multicolor printable parts. The browser-based workspace runs on your own server and keeps saved projects, profiles and preferences there.
 
-<img src="docs/assets/feature-overview.svg" alt="Browse sets, design labels, customize dividers, build drawers, create engineering drawings and export for printing" width="100%">
+<img src="docs/assets/feature-overview.svg" alt="Browse sets, design labels, customize dividers, build drawers, create engineering drawings and validate meshes before printable export" width="100%">
 
 ## Recent updates
 
@@ -37,7 +38,7 @@ Design individual toploader replacements or build an entire card catalog with in
 
 | Version | Highlights |
 | --- | --- |
-| **0.28.2** | Saved-data and drawing recovery safeguards; safer label saves and imports; handle validation; mesh checks; restored drawing documentation and PR tests. |
+| **0.28.2** | Protect saved data after read failures; preserve newer unsaved edits and the active project after rejected imports; invalidate stale drawings; improve handle clearance and fillet validation; repair inconsistent mesh winding and block invalid printable exports. |
 | **0.28.1** | Narrower frameless fronts preserve housing wall thickness; aligned front, holder and tray bottoms; fitted project labels and holders. |
 | **0.28.0** | Global and per-section settings-tree expansion controls; unified front-style selector; independent housing construction settings and frame validation. |
 | **0.27.0–0.27.1** | Adjustable per-drawer preview opening, divider/card depth and lift in percent or millimeters; level opening floors and improved handle blends. |
@@ -45,7 +46,7 @@ Design individual toploader replacements or build an entire card catalog with in
 | **0.19.0–0.24.0** | Independent work-area views, interchangeable drawers, improved printable meshes, divider offsets, front edge profiles, handle fillets and per-part visibility/color controls. |
 | **0.6.0–0.18.0** | Configurable drawer systems, coordinated projects, dockable workspaces, modular housings, magnet pockets, label holders and printer-volume splitting. |
 
-See the [complete release notes](ui/about/19-release-notes.md). Container images are published through [GitHub Container Registry](https://github.com/Shwhat/TopLabel/pkgs/container/toplabel). The engineering drawing workspace is also present in the current main-branch source; see its separate section below.
+See the [complete release notes](ui/about/19-release-notes.md). Container images are published through [GitHub Container Registry](https://github.com/Shwhat/TopLabel/pkgs/container/toplabel). The drawing workspace is now documented in the [Engineering drawings guide](ui/about/10-engineering-drawings.md), including the previously omitted drawing development history in the release notes. No retrospective version numbers were assigned.
 
 ## Features
 
@@ -60,8 +61,9 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 | **Drawer systems** | Configure trays, housings, front styles, handles, holders, grooves, clearances, magnets and connectors; build a complete storage assembly. |
 | **Projects and profiles** | Manage several labels and dividers in a project; assign labels to drawers, reuse saved designs and shared defaults, and save projects locally or on the server. |
 | **Design workspace** | Use dimensioned 2D layouts, orbitable 3D previews, independent Assembly/Drawers/Labels/Dividers views, dockable panels, part visibility and saved workspaces. |
-| **Engineering drawings (main branch)** | Separate drawing workspace with paper-sized views, component selection, dimensions, section views and drawing exports. |
+| **Engineering drawings** | Separate paper-sized workspace with component selection, front/side/top/isometric/section views, overall dimensions, parameter schedules and PDF/SVG/DXF/PNG exports. |
 | **Print and batch export** | Export 3MF, STL, OBJ, AMF, SVG, DXF and PNG; generate labels across sets, lands and watermarks in one multi-plate project or ZIP. |
+| **Model validation and recovery** | Check printable mesh topology and winding, prevent stale drawing exports, and protect saved designs after failed reads, saves or imports. |
 | **Self-hosting** | Docker deployment for amd64 and arm64, accounts, saved preferences, undo/redo and a locally cached symbol library. |
 
 ## Design workflow
@@ -70,7 +72,8 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 2. **Customize the label.** Select dimensions, layout, text, fonts, symbol styles, depths and filament colors.
 3. **Create dividers.** Match a drawer's usable space or design a standalone divider with a tab and patterned body.
 4. **Build a drawer system.** Configure the housing and trays, assign labels, fit dividers and preview the assembled model.
-5. **Review and export.** Check dimensions, select printable pieces, choose a printer build volume and open the exported files in your slicer.
+5. **Review engineering drawings.** Select the project or individual components, generate views and section sheets, and inspect overall dimensions and schedules.
+6. **Validate and export.** Check mesh warnings and printer build volume, select printable pieces, and open the exported files in your slicer.
 
 ## Drawer systems
 
@@ -85,9 +88,31 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 
 ## Engineering drawings
 
-The current main branch contains a dedicated Drawings view, separate from existing 2D and 3D design views. It supports front, side, top, isometric and configurable section views, millimeter dimensions, feature schedules, paper size, orientation, scale, margins and selected component scopes. Export a current sheet or all sheets as PDF, SVG, DXF or PNG (multiple non-PDF sheets are packaged in a ZIP).
+Open **Drawings** in the Properties tree to switch to a dedicated paper-based workspace without replacing the 2D or 3D design views.
 
-The [drawing browser tests](tests/suites/31-drawings.mjs) cover page navigation, project settings and export formats. The [Engineering drawings guide](ui/about/10-engineering-drawings.md) describes the workflow and its dimensioning limits; the release notes now recover the previously omitted drawing history.
+| Drawing option | Capabilities |
+| --- | --- |
+| **Views** | Front, side, top, isometric and configurable X/Y/Z sections. |
+| **Scope** | Complete project, drawer system, label, divider or selected printable components. |
+| **Paper** | Letter, Legal, Tabloid, A4 and A3; portrait/landscape; configurable margins and automatic fit or fixed scale. |
+| **Dimensions** | Overall projected dimensions in millimeters, adjustable decimal precision and a paginated schedule of component bounds, origins and design parameters, including available pocket and groove data. |
+| **Export** | Current page or all pages as PDF, SVG, DXF or PNG; multiple non-PDF sheets are packaged in a ZIP. |
+
+Drawing settings and selected pages save with projects. Cached geometry and deferred view rendering improve navigation; a failed model rebuild invalidates previous drawings and blocks stale exports.
+
+**Current limits:** these sheets are not fully dimensioned manufacturing drawings. Individual feature leaders, tolerances, hidden-line removal and section hatching are not yet provided. Verify geometry and dimensions before manufacturing. See the [Engineering drawings guide](ui/about/10-engineering-drawings.md) and [drawing browser tests](tests/suites/31-drawings.mjs).
+
+## Reliability and print validation
+
+Version 0.28.2 improves safeguards in everyday workflows:
+
+- A failed saved-data read protects the affected store from replacement writes until a successful reload.
+- Failed label saves leave the saved list unchanged, and newer edits retain their unsaved marker.
+- Rejected project imports preserve the current project and its undo history.
+- Curved-pull grip clearance and handle fillets are validated against their geometry.
+- Printable exports check mesh topology and winding; designs with invalid meshes display warnings and cannot be exported as printable meshes. Vector outlines and preview images remain available.
+
+**Known limitation:** inconsistent winding in the NEO example was repaired, but the Mountain symbol mesh topology issue remains open. Printable export protection is in place; the underlying Mountain defect is not fixed. See the [release notes](ui/about/19-release-notes.md) and [project handoff](docs/HANDOFF.md).
 
 ## Export formats
 
@@ -99,9 +124,9 @@ The [drawing browser tests](tests/suites/31-drawings.mjs) cover page navigation,
 | **OBJ / AMF** | Geometry with color/material information. |
 | **SVG / DXF** | Label top views and outlines; drawer view exports are wireframe projections and perspective views are not to scale. |
 | **PNG** | Share the current preview. |
-| **Drawing PDF / SVG / DXF / PNG** | Paper-sized engineering sheets from the separate Drawings workspace on main. |
+| **Drawing PDF / SVG / DXF / PNG** | Paper-sized engineering sheets from the dedicated Drawings workspace. |
 
-See the [export guide](ui/about/12-export.md) for format details, printer settings and batch exports.
+See the [export guide](ui/about/13-export.md) for format details, printer settings and batch exports.
 
 ## Screenshots
 
@@ -196,17 +221,18 @@ The complete user guide is available inside TopLabel under **Help → About TopL
 | [Sets and library](ui/about/05-sets-and-library.md) | Symbol library, sets and uploads |
 | [Label elements](ui/about/06-labels-and-elements.md) / [Layouts](ui/about/07-layout.md) | Custom label design |
 | [Sizes and depth](ui/about/08-sizes-and-depth.md) / [Dividers](ui/about/09-dividers.md) | Geometry and patterns |
-| [Export guide](ui/about/12-export.md) | Print and batch export options |
-| [Keyboard shortcuts](ui/about/13-keyboard-shortcuts.md) | Workspace controls |
-| [Accounts and storage](ui/about/14-accounts-and-storage.md) | Persistence and backups |
-| [Technical guide](ui/about/17-technical.md) | Architecture and deployment |
+| [Engineering drawings](ui/about/10-engineering-drawings.md) | Paper, sections, dimensions and drawing exports |
+| [Colors](ui/about/11-colors.md) / [Fonts](ui/about/12-fonts.md) | Filament palettes and typography |
+| [Export guide](ui/about/13-export.md) | Print and batch export options |
+| [Keyboard shortcuts](ui/about/14-keyboard-shortcuts.md) | Workspace controls |
+| [Accounts and storage](ui/about/15-accounts-and-storage.md) | Persistence, recovery and backups |
+| [Messages](ui/about/16-messages.md) | Warnings and troubleshooting |
+| [Technical guide](ui/about/18-technical.md) | Architecture and deployment |
 | [Release notes](ui/about/19-release-notes.md) | Full version history |
 | [Screenshot checklist](docs/SCREENSHOT-CHECKLIST.md) | Live missing screenshot backlog |
+| [Screenshot maintenance](docs/SCREENSHOT-MAINTENANCE.md) | Capture and release-review workflow |
 | [Project handoff](docs/HANDOFF.md) | Code map and development history |
 | [GitHub Issues](https://github.com/Shwhat/TopLabel/issues) | Feedback and bug reports |
-
-- Engineering drawings: a dedicated workspace with selectable Letter, Legal, Tabloid, A4 and A3 pages, orthographic/isometric/section views, overall dimensions and parameter schedules, plus PDF/SVG/DXF/PNG page exports. See the in-app Engineering drawings guide for dimensioning limits.
-- Storage recovery protects unread saved data from overwrite, rejected imports retain the current project, and label saves preserve newer unsaved edits. Printable exports validate mesh topology and winding.
 
 ## Keyboard shortcuts
 

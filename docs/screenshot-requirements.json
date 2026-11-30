@@ -3,10 +3,11 @@
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
     "0.28.2": {
-      "reason": "Audit fixes add visible mesh warnings/export protection and document the existing drawing workspace. Other changes concern failure recovery and test tooling.",
+      "reason": "Audit fixes add visible mesh warnings and export protection; the new drawing guide documents overall dimension schedules. Storage/import recovery and stale-drawing blocking are primarily failure safeguards rather than new normal workflows.",
       "screenshots": [
         "audit-mesh-warning",
-        "drawing-orthographic"
+        "drawing-orthographic",
+        "drawing-schedule"
       ]
     }
   },
@@ -194,6 +195,14 @@
       "priority": "High",
       "capture": "Selected components, paper settings and drawing export format controls.",
       "file": "docs/assets/screenshots/drawing-scope.png"
+    },
+    {
+      "id": "drawing-schedule",
+      "title": "Engineering dimension schedule",
+      "group": "Engineering drawings",
+      "priority": "Medium",
+      "capture": "A paginated dimension schedule with component bounds, pocket information and divider-slot spacing; use a sample project.",
+      "file": "docs/assets/screenshots/drawing-schedule.png"
     },
     {
       "id": "export-dialog",
