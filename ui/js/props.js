@@ -14,12 +14,13 @@ function propertyLimits(path) {
     'drawers.objectClearance':'0 mm or more','drawers.aboveCardClearance':'0 mm or more',
     'drawers.height':'3 to 300 mm; additional limits depend on other settings',
     'drawers.columns':'1 to 6','drawers.rows':'1 to 6',
+    'drawers.housingWall':d && d.frontOverlap && d.alignFront && d.recessFront && d.recessFrame ? `Greater than ${r2(2*(d.frameWidth+d.frontGap))} mm and at most 10 mm; minimum 0.8 mm` : '0.8 to 10 mm',
     'drawers.wall':'Greater than 0 and at most 10 mm','drawers.floor':'Greater than 0 and at most 10 mm',
     'drawers.clearance':'Greater than 0 and at most 5 mm',
     'drawers.drawerRearWall':'Greater than 0 and at most 30 mm',
     'drawers.housingRearWall':'Greater than 0 and at most 30 mm',
     'drawers.frontGap':d?`0 mm or more and less than ${r2(d.frontThickness)} mm`:'',
-    'drawers.frameWidth':'At least 0.4 mm and must fit within the housing wall',
+    'drawers.frameWidth':'At least 0.4 mm; frame width plus front edge gap must be less than half the housing wall',
     'drawers.frontExtraWidth':'0 to 300 mm','drawers.frontExtraHeight':'0 to 300 mm',
     'drawers.outsideRadius':'0 to wall thickness; must leave at least 0.4 mm at rim',
     'drawers.insideRadius':'0 to wall thickness; must leave at least 0.4 mm at rim',
@@ -294,14 +295,14 @@ propsEl.addEventListener('change', e => {
       applyDrawerObjectSizing(candidate);
       applyDrawerAutoEdges(candidate);
       if (p !== 'drawers.dividerBottomOffset') offsetClamped=clampDrawerDividerOffset(candidate);
-      if (t.hasAttribute('data-drawer-preset') || ['drawers.objectWidth','drawers.objectHeight','drawers.orientation','drawers.autoWallHeight','drawers.height'].includes(p)) {
-        const dims=drawerDimensions(candidate), wall=dims.housingWall;
-        const fb=drawerFrontBounds(dims.moduleW,dims.moduleH,wall,1,1,0,0,candidate);
-        const frontHeight=fb.z1-fb.z0, centerZ=dims.drawerH/2;
+      if (t.hasAttribute('data-drawer-preset') || ['drawers.objectWidth','drawers.objectHeight','drawers.orientation','drawers.autoWallHeight','drawers.height','drawers.wall','drawers.housingWall','drawers.columns','drawers.rows','drawers.frontOverlap','drawers.alignFront','drawers.frontGap','drawers.frontPosition','drawers.frameWidth'].includes(p)) {
+        const dims=drawerDimensions(candidate), front=drawerFrontSize(candidate);
+        const frontHeight=front.h, centerZ=dims.drawerH/2;
         if(candidate.handle!=='none' && candidate.handleHeight<=frontHeight)
           candidate.handleZ=clamp(candidate.handleZ,-centerZ+candidate.handleHeight/2,frontHeight-centerZ-candidate.handleHeight/2);
         if(candidate.labelMode==='holder') {
           const handleTop=candidate.handle==='none'?0:centerZ+drawerHandleOffset(candidate,dims)+candidate.handleHeight/2;
+          candidate.labelWidth=Math.min(candidate.labelWidth,front.w-2*candidate.wall-2);
           candidate.labelHeight=Math.min(candidate.labelHeight,frontHeight-2*candidate.wall,frontHeight-handleTop-1);
         }
       }

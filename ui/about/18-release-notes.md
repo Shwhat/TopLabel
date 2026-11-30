@@ -2,6 +2,14 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.26.0 (2026-11-30): Independent housing wall thickness
+
+- Add Housing wall thickness to Housing construction, defaulting to 3 mm for the side, top, bottom and shared walls.
+- Keep this thickness with overlap on or off and when changing tray wall thickness.
+- Derive front overlap and opening height from the housing wall. Remove the hidden front surround thickness setting.
+- Validate printable wall thickness and the room required for recessed frames and their edge gaps. New drawer designs use a 1 mm frame width.
+- Save, reopen, undo and redo retain the housing wall setting.
+
 ## 0.25.0 (2026-11-29): Several labels and dividers per project
 
 - A project holds a list of labels and a list of dividers, with Add, Duplicate, Rename, Delete and Add saved labels or dividers in the Labels and Dividers groups.
