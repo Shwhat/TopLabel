@@ -35,7 +35,7 @@ export const tests = {
     await t.act('newProject');
     const wall=await t.eval(()=>drawerDimensions(projectDesign('drawers').drawers).housingWall);
     await t.page.click('[data-design-kind="drawers"] > summary');await t.built();
-    await t.prop('drawers.frontOverlap',false);
+    await t.prop('drawers.frontPosition','custom');
     t.eq(await t.eval(()=>drawerDimensions(projectDesign('drawers').drawers).housingWall),wall);
   },
   'independent housing walls keep fronts centered and meshes closed': async t => {
@@ -348,10 +348,10 @@ export const tests = {
     d=await t.eval(()=>({width:L.drawers.width,height:L.drawers.height,front:meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')])}));
     t.near(d.width,100.7,0.001,'horizontal width'); t.near(d.height,49.4,0.001,'horizontal wall height');
     t.ok(d.front.z1-d.front.z0>=81,'front clears horizontal object height');
-    await t.prop('drawers.orientation','vertical'); await t.prop('drawers.alignFront',false);
+    await t.prop('drawers.orientation','vertical'); await t.eval(()=>{L.drawers.alignFront=false;renderProps();scheduleBuild();}); await t.built();
     d=await t.eval(()=>meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')]));
     t.ok(d.z1-d.z0>=105,'unaligned front clears object height');
-    await t.prop('drawers.frontOverlap',false);
+    await t.prop('drawers.frontPosition','custom');
     d=await t.eval(()=>meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')]));
     t.ok(d.z1-d.z0>=105,'independent front clears object height');
     await t.prop('drawers.objectHeight',120);

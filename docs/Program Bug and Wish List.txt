@@ -6,6 +6,10 @@ None from this bug-list review.
 
 Done
 
+- DONE (0.28.0, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 7): Fix frameless selection being blocked by inactive frame settings and keep the selected style consistent with the model.
+- DONE (0.28.0, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 5): Add Expand all and Collapse all to the full settings tree and each main section.
+- DONE (0.28.0, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 6): Review Housing construction settings, validation and geometry together; simplify drawer-front controls and clarify independent fit dimensions.
+
 - DONE (0.27.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 4): Remove the ridge where the handle blend meets the original handle profile.
 - DONE (0.27.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 3): Remove lower housing opening ridges in both recessed front positions while keeping front edge gap and tray clearance independent.
 - DONE (0.27.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 2): Maintain the configured clearance between the tray exterior and housing interior as tray, housing and layout dimensions change, while keeping housing wall thickness independent.

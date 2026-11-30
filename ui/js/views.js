@@ -240,8 +240,10 @@ function partToggleItems() {
 function renderPartToggles() {
   const el = $('#parttoggles'); if (!el) return;
   if(!VIEW_MODEL) { el.innerHTML=''; return; }
+  rememberPropertyDetails(el);
   const items=partToggleItems();
   el.innerHTML=previewPositionControls()+`<div class="btnrow"><button class="btn small" type="button" data-layers="show">Show all</button><button class="btn small" type="button" data-layers="hide">Hide all</button></div>`+[...items].map(([key,p])=>`<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key)?'checked':''}><i style="background:${p.color}"></i>${esc(p.name)}</label><label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.has(key)?LAYER_OPACITY.get(key):1)*100)}" aria-label="${esc(p.name)} opacity"></label></div>`).join('');
+  syncPropertyTree($('#props'));
 }
 // show or hide entries of the Model visibility list; hiding never changes opacity
 function setLayerVisible(key,on) {

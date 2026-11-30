@@ -49,6 +49,8 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 ### Drawer systems
 
+- Choose one front style with automatic housing alignment, or Custom (Advanced) for independent front width. Validate frame width only when a frame is active; report adjusted frame widths when switching styles.
+
 - Keep recessed opening floors level and front edge gaps independent of tray clearance. Handle blends follow the source profile through their depth.
 
 - Choose each drawer's preview opening in percent or millimeters. Adjust its divider and example card front-to-back and upward, with project-saved positions and live updates.
@@ -96,6 +98,8 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Labels, Dividers and Drawers in the Properties tree retain separate designs and undo histories. Save project stores all three together; individual design saves remain available.
 - New project creates all three designs with coordinated holder and divider defaults. Named project profiles are shared, and current settings can be exported individually or together.
 - Autosave restores the project tabs between visits.
+
+- Expand or collapse the complete Properties settings tree or one main section without changing the active design, workspace view or model visibility. Expansion choices survive normal panel updates.
 
 ## Planned
 
