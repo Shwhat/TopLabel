@@ -3,6 +3,16 @@ export const tests = {
     await t.open();
     await t.page.click('#open-drawings');
     await t.page.waitForSelector('#drawing-sheet svg');
+    t.eq(await t.page.getAttribute('#work', 'data-view'), 'drawings');
+    t.eq(await t.page.locator('#dlg').evaluate(dialog => dialog.open), false);
+    t.ok(await t.page.locator('#pane2d').isHidden());
+    t.ok(await t.page.locator('#pane3d').isHidden());
+    const fittedWidth = await t.page.locator('#drawing-sheet').evaluate(sheet => sheet.clientWidth);
+    await t.page.fill('#drawing-zoom', '200');
+    await t.page.locator('#drawing-zoom').dispatchEvent('change');
+    t.eq(await t.page.locator('#drawing-sheet').evaluate(sheet => sheet.clientWidth), 840);
+    await t.page.click('#drawing-fit');
+    t.eq(await t.page.locator('#drawing-sheet').evaluate(sheet => sheet.clientWidth), fittedWidth);
     t.ok(await t.page.locator('#drawing-sheet').innerText().then(s => s.includes('Section X')));
     await t.page.selectOption('#drawing-scope', 'label');
     const text = await t.page.locator('#drawing-sheet').innerText();
@@ -19,6 +29,11 @@ export const tests = {
       inputs[0].dispatchEvent(new Event('change',{ bubbles:true }));
     });
     t.eq(await t.page.locator('#drawing-sheet').innerText(),'Select at least one component.');
+    await t.act('view3d');
+    t.ok(await t.page.locator('#panedrawings').isHidden());
+    await t.page.click('#open-drawings');
+    await t.page.waitForFunction(() => document.querySelector('#drawing-scope').value === 'selected');
+    t.eq(await t.page.locator('#dlg').evaluate(dialog => dialog.open), false);
   },
   'section cuts intersect a known box and PDF offsets point to objects': async t => {
     await t.open();
