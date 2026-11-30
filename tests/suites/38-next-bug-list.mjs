@@ -12,8 +12,8 @@ export const tests = {
     const chooser = t.page.waitForEvent('filechooser');
     await t.menu('file', 'openProjectFile');
     await (await chooser).setFiles({name: file.name, mimeType: 'application/json', buffer: file.bytes});
-    await t.page.waitForFunction(() => PROJECT.fileSaved);
-    t.eq(await t.eval(() => projectDesign('drawers').drawers.slotCount), 27);
+    await t.page.waitForFunction(() => PROJECT.fileSaved && PROJECT.active === 'label');
+    t.eq(await t.eval(() => PROJECT.tabs.drawers.doc.drawers.slotCount), 27);
   },
   'drawer settings restore filament colors, opacity, and project label assignments': async t => {
     await t.open();
