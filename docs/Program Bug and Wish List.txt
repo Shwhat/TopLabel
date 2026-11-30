@@ -2,7 +2,13 @@ Feature Requests
 
 Open
 
+None from this bug-list review.
+
 Done
+
+- DONE (0.27.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 4): Remove the ridge where the handle blend meets the original handle profile.
+- DONE (0.27.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 3): Remove lower housing opening ridges in both recessed front positions while keeping front edge gap and tray clearance independent.
+- DONE (0.27.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 2): Maintain the configured clearance between the tray exterior and housing interior as tray, housing and layout dimensions change, while keeping housing wall thickness independent.
 
 - DONE (0.27.0): Add per-drawer preview opening and divider/card depth and lift in percent or millimeters under Model visibility and opacity, saved with the project and independent of printable exports.
 

@@ -381,7 +381,7 @@ export const tests = {
     });
     t.eq(result.interior,[76.7,220,65]);
     result.body.forEach((v,i)=>t.near(v,[83.7,223.5,67][i],0.01,'tray exterior'));
-    result.front.forEach((v,i)=>t.near(v,[87,109.8][i],0.01,'front exterior'));
+    result.front.forEach((v,i)=>t.near(v,[87,109.95][i],0.01,'front exterior'));
     t.near(result.depth,227.5,0.01,'drawer depth excluding pull');
     t.near(result.fillet,2,0.001,'the automatic fillet is half the grip, at most 2 mm');
     result.handle.forEach((v,i)=>t.near(v,[63+2*result.fillet,15.9,6+result.fillet][i],0.15,'pull dimensions with the fillet at the front'));
@@ -867,7 +867,7 @@ export const tests = {
       t.eq(count,style==='none'?0:style==='recessed'?6:2,`${style} handle count`);
     }
   },
-  'all handle styles flatten at the drawer bottom and remain closed': async t => {
+  'all handle styles flatten at the front bottom and remain closed': async t => {
     await t.open(); await t.act('newDrawers'); await t.prop('drawers.handleAlignBottom',false);
     for(const style of ['loop','square','angled','bar','knob','recessed']){
       await t.prop('drawers.handle',style); await t.prop('drawers.handleZ',await t.eval(()=>-drawerDimensions(L.drawers).drawerH/2));
@@ -876,9 +876,9 @@ export const tests = {
         const handles=MODEL.meshes.filter(m=>m.key==='handle-1');
         const closed=handles.every(m=>{const e=new Map();for(let i=0;i<m.idx.length;i+=3)for(const [a,b] of [[m.idx[i],m.idx[i+1]],[m.idx[i+1],m.idx[i+2]],[m.idx[i+2],m.idx[i]]]){
           const k=a<b?`${a}:${b}`:`${b}:${a}`,v=e.get(k)||[0,0];v[0]++;v[1]+=a<b?1:-1;e.set(k,v);}return [...e.values()].every(([n,w])=>n===2&&w===0);});
-        return {bottom:meshBounds(handles).z0,tray:tray.z0,closed};
+        return {bottom:meshBounds(handles).z0,front:meshBounds(MODEL.meshes.filter(m=>m.key==='front-1')).z0,closed};
       });
-      t.near(r.bottom,r.tray,0.001,`${style} is flat with the tray bottom`);
+      t.near(r.bottom,r.front,0.001,`${style} is flat with the front bottom`);
       t.ok(r.closed,`${style} has closed, oriented geometry after trimming`);
       await t.prop('drawers.handleZ',-45);
     }

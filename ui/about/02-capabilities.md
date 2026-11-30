@@ -49,6 +49,8 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 ### Drawer systems
 
+- Keep recessed opening floors level and front edge gaps independent of tray clearance. Handle blends follow the source profile through their depth.
+
 - Choose each drawer's preview opening in percent or millimeters. Adjust its divider and example card front-to-back and upward, with project-saved positions and live updates.
 
 - Set housing side, top, bottom and shared walls independently of tray walls. Housing wall thickness defaults to 3 mm and stays the same with front overlap on or off.
@@ -61,7 +63,7 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Set row and column counts and choose individual stackable modules or one housing with repeated openings. The panel reports drawer usable space and calculated outside dimensions.
 - Adjust wall and floor thickness, divider-style floor and side perforations, per-side drawer clearance, handle type and position, curved-pull shape and grip width, holder lip width and thickness, and optional module connectors.
 - Configure the front's three-sided housing overlap, rounded or chamfered tray corners and top rim, and positioned divider grooves. Raise the divider's bottom edge off the drawer floor, up to the bottom of the grooves.
-- Round or chamfer the top and side edges of drawer fronts on the face and back, round their top corners, and blend handles into the front with a fillet. Automatic edge sizes follow the wall, front and handle thickness. Choose square or angled pulls, and trim low handles flush with the tray bottom.
+- Round or chamfer the top and side edges of drawer fronts on the face and back, round their top corners, and blend handles into the front with a fillet. Automatic edge sizes follow the wall, front and handle thickness. Choose square or angled pulls, and trim low handles flush with the front bottom.
 - Drawer fronts and top-loading label holders fuse with their trays into one body for export; handles remain separately colorable and label inserts remain separate. Link or independently adjust holder front and back thickness and change the slot gap.
 - Align fronts to housing edges with an adjustable per-edge gap and handles to the bottom. Set divider groove positions individually or with equal gaps, adjust divider height above the drawer, preview a project divider per drawer, and automatically resize the project designs with adjustable label clearances.
 - Optional rear magnet pockets drive both rear wall thicknesses from magnet dimensions and enclosed filament skin; preview-only magnets and reported pause heights help setup. Slicer and physical print verification are necessary.
