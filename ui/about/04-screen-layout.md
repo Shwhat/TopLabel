@@ -25,7 +25,7 @@ The Sets panel has two views, chosen at its top: **Sets** and **Lands and waterm
 
 ## Work area
 
-The Drawers, Labels and Dividers headings in the Properties tree switch between the project's designs. The header shows the active design and, for a label or divider, its set and layout. On the right, the view switch chooses **2D layout**, **3D preview** or **Both**, **Front** and **Back** (dividers only) choose which face the 2D layout shows, and **Fit** brings the whole design back into view.
+The Drawers, Labels and Dividers headings in the Properties tree switch between the project's designs for editing. The header shows the previewed design and, for a label or divider, its set and layout. The **Assembly**, **Drawers**, **Labels** and **Dividers** buttons choose what to preview independently of the settings tree. Drawers shows the drawer bodies and housing without labels, dividers or preview cards. The view switch chooses **2D layout**, **3D preview** or **Both**, **Front** and **Back** (divider preview only) choose which face the 2D layout shows, and **Fit** brings the preview back into view. Editing items in the 2D layout and exporting a label or divider PNG require the preview and active design to match.
 
 | View | Shows |
 |---|---|
@@ -34,7 +34,7 @@ The Drawers, Labels and Dividers headings in the Properties tree switch between 
 
 ## Properties panel
 
-The Properties panel groups each project's designs in a tree. The active design has collapsible groups for its settings; drawer construction, housing construction and label holder are separate groups. Hover over numeric settings to see their limits. Automatically driven values are read-only while their driver is active. The Model visibility and opacity group changes the preview, not printable exports. Every design change applies at once and can be undone. In number fields, the Up and Down arrow keys and the small arrow buttons change millimetre values by 0.1, percentages by 1 and line spacing by 0.05. The fields are described in [Labels and elements](/about/labels-and-elements).
+The Properties panel groups each project's designs in a hierarchical tree under Assembly, Drawers, Labels and Dividers. The active design has collapsible groups for its settings; drawer construction, housing construction and label holder are separate groups. Hover over numeric settings to see their limits. Automatically driven values are labeled read-only while their driver is active. The shared Model visibility and opacity group changes the preview, not printable exports. Every design change applies at once and can be undone. In number fields, the Up and Down arrow keys and the small arrow buttons change millimetre values by 0.1, percentages by 1 and line spacing by 0.05. The fields are described in [Labels and elements](/about/labels-and-elements).
 
 ## Saved labels panel
 
@@ -65,7 +65,7 @@ The Workspace menu lists Design, Focused, Library and saved workspaces for quick
 
 | Item | Shows |
 |---|---|
-| Size | Width and height of the label and its total height |
+| Size | Width, height and base thickness of the label |
 | Parts | Number of parts and triangles, or "Building..." while the label is being rebuilt |
 | Warnings | Number of warnings; click to show them in the Properties panel |
 | Library | When the library was downloaded and how many sets it has |

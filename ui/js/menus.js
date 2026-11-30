@@ -30,7 +30,7 @@ function addRow(type) {
   showPanel('right');
   flash('Added a ' + ITEM_TYPES.find(x => x[0] === type)[1].toLowerCase() + ' row');
 }
-function setSide(v) { if (L.kind !== 'divider') { flash('The back is shown for dividers'); return; } PREFS.side2d = v; savePrefs(); if (PREFS.view === '3d') setView('2d'); draw2D(); flash(v === 'back' ? 'Back of the divider' : 'Front of the divider'); }
+function setSide(v) { if (!VIEW_DOC || VIEW_DOC.kind !== 'divider') { flash('The back is shown for dividers'); return; } PREFS.side2d = v; savePrefs(); if (PREFS.view === '3d') setView('2d'); draw2D(); flash(v === 'back' ? 'Back of the divider' : 'Front of the divider'); }
 function togglePanel(k) { PREFS.panels[k] = !PREFS.panels[k]; savePrefs(); applyPanels(); }
 // a new divider starts with the set (or land and watermark) of the label that is open
 function keepSet(l) {
@@ -83,7 +83,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a && ACTIONS[a.dataset.act] && !a.disabled) {
     e.preventDefault(); closeMenus();
-    if (L.kind === 'drawers' && !/^(newProject|saveProjectProfile|manageProjectProfiles|exportSettings|exportAllSettings|newDrawers|exportDlg|exportDrawers|newLabel|newDivider|openDlg|openProjectFile|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|fitView|fitProjectLabel|fitProjectDivider|toggleGuides|toggleTheme|surfaceColors|togglePanels|panel|resetDock|workspace|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
+    if (L.kind === 'drawers' && !/^(newProject|saveProjectProfile|manageProjectProfiles|exportSettings|exportAllSettings|newDrawers|exportDlg|exportDrawers|newLabel|newDivider|openDlg|openProjectFile|save|saveAs|saveProject|renameLabel|deleteLabel|undo|redo|view2d|view3d|viewBoth|side2dFront|side2dBack|fitView|fitProjectLabel|fitProjectDivider|toggleGuides|toggleTheme|surfaceColors|togglePanels|panel|resetDock|workspace|shortcuts|about|signOut|changePassword)/.test(a.dataset.act)) {
       flash('Open a label or divider to use this command. Drawer export uses Export drawer 3MF.'); return;
     }
     ACTIONS[a.dataset.act]();

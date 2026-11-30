@@ -12,13 +12,16 @@ function dialog(title, fields, onOk, okLabel = 'OK', extraHTML = '') {
   }
   $('#dlgbody').innerHTML = s + extraHTML;
   if ((title==='Label size' || title==='Divider size') && drivenProperty('size.w')) {
-    for (const key of ['w','h','scale']) {
-      const input=$(`#dlgbody [name="${key}"]`);
-      if(input) { input.readOnly=true; input.title='Driven by automatic project sizing'; }
+    const keys=['w','h','scale','preset']; if(drivenProperty('size.t')) keys.push('t');
+    for (const key of keys) {
+      const input=$(`#dlgbody [name="${key}"]`); if(!input) continue;
+      const text=input.tagName==='SELECT'?input.options[input.selectedIndex].text:input.value;
+      const value=input.value, hidden=document.createElement('input'), output=document.createElement('output');
+      hidden.type='hidden'; hidden.name=key; hidden.value=value;
+      output.className='read-only-value'; output.title='Driven by automatic project sizing';
+      output.append(document.createTextNode(text+' ')); const note=document.createElement('small'); note.textContent='Read-only'; output.appendChild(note);
+      input.replaceWith(hidden,output);
     }
-    if(drivenProperty('size.t')) { const input=$('#dlgbody [name="t"]'); input.readOnly=true; input.title='Driven by automatic project sizing'; }
-    const preset=$('#dlgbody [name="preset"]');
-    if(preset) { preset.disabled=true; preset.title='Driven by automatic project sizing'; }
   }
   $('#dlgbtns').innerHTML = onOk ? `<button type="button" class="btn" onclick="document.getElementById('dlg').close('cancel')">Cancel</button><button class="btn primary" value="ok">${okLabel}</button>` : `<button class="btn primary" value="cancel">${okLabel === 'OK' ? 'Close' : okLabel}</button>`;
   dlg.onclose = () => {
@@ -274,6 +277,7 @@ function openLabel(lab, id) {
   if (PROJECT) rememberDesign();
   L = normalizeLabel(clone(lab)); labelId = id; dirty = false; undoStack = []; redoStack = [];
   if (PROJECT) { PROJECT.active = L.kind; rememberDesign(); projectChanged(); }
+  PREFS.workView=L.kind==='drawers'?'assembly':L.kind; savePrefs();
   V3.fitted = ''; render(); scheduleAutosave(); return true;
 }
 function normalizeLabel(l) {

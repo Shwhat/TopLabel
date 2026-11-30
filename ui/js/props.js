@@ -65,17 +65,23 @@ function pIn(label, path, type = 'num', extra = '') {
   if (type === 'bool') return `<div class="prow" title="On or off"><label>${label}</label><input type="checkbox" data-p="${path}" data-t="bool" ${v ? 'checked' : ''} ${extra}></div>`;
   const numeric=type==='num'||type==='int', driven=drivenProperty(path)||extra.includes('readonly');
   const hint=numeric ? propertyLimits(path)+(driven?'; read-only while driven':'') : '';
+  if(driven) return `<div class="prow" title="${esc(hint)}"><label>${label}</label><output data-p="${path}" class="read-only-value">${esc(v)} <small>Read-only</small></output></div>`;
   return `<div class="prow" ${hint?`title="${esc(hint)}"`:''}><label>${label}</label><input ${numeric ? `type="number" step="${type === 'int' ? 1 : stepFor(path)}" title="${esc(hint)}"` : ''} data-p="${path}" data-t="${type}" value="${esc(v)}" ${drivenProperty(path) ? 'readonly' : ''} ${extra}></div>`;
 }
 function pSel(label, path, opts, type = 'str', after = '') {
   const v = String(getP(L, path));
   const hint='Choices: '+opts.map(([,name])=>name).join(', ')+(drivenProperty(path)?'; read-only while driven':'');
+  if(drivenProperty(path)) {
+    const option=opts.find(([value])=>String(value)===v);
+    return `<div class="prow" title="${esc(hint)}"><label>${label}</label><output data-p="${path}" class="read-only-value">${esc(option?option[1]:v)} <small>Read-only</small></output></div>`;
+  }
   return `<div class="prow" title="${esc(hint)}"><label>${label}</label><div class="pair"><select data-p="${path}" data-t="${type}" title="${esc(hint)}" ${drivenProperty(path) ? 'disabled' : ''}>${opts.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === v ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select>${after}</div></div>`;
 }
 const slotSel = (label, path) => pSel(label, path, slotOpts(), 'int', `<span class="sw" style="background:${slotColor(getP(L, path))}"></span>`);
 const PROPERTY_OPEN = new Map();
 function rememberPropertyTree(el) {
   for(const d of el.querySelectorAll('details.property-group')) PROPERTY_OPEN.set(d.dataset.group,d.open);
+  for(const d of el.querySelectorAll('details.design-group')) if(d.children.length>1) PROPERTY_OPEN.set('section:'+d.dataset.designKind,d.open);
 }
 function propertyTree(el) {
   for(const group of [...el.querySelectorAll(':scope > .pgrp')]) {
@@ -85,19 +91,25 @@ function propertyTree(el) {
     details.open=PROPERTY_OPEN.has(key)?PROPERTY_OPEN.get(key):true;
     summary.innerHTML=heading.innerHTML; heading.remove(); details.append(summary,...group.childNodes); group.replaceWith(details);
   }
-  const details=document.createElement('details'); details.className='pgrp property-group'; details.dataset.group=L.kind+':Model visibility';
-  details.open=PROPERTY_OPEN.get(details.dataset.group)||false;
-  details.innerHTML='<summary>Model visibility and opacity</summary><div id="parttoggles"></div>';
-  el.appendChild(details); renderPartToggles();
-  const content=document.createElement('div'); content.append(...el.childNodes);
-  for(const [kind,name] of [['drawers','Drawers'],['label','Labels'],['divider','Dividers']]) {
+  const contents={assembly:document.createElement('div'),drawers:document.createElement('div'),label:document.createElement('div'),divider:document.createElement('div')};
+  for(const child of [...el.childNodes]) {
+    let target=L.kind;
+    if(L.kind==='drawers' && child.dataset && ['drawers:Layout','drawers:Housing construction','drawers:Connectors','drawers:Printer and splitting'].includes(child.dataset.group)) target='assembly';
+    contents[target].appendChild(child);
+  }
+  for(const [kind,name] of [['assembly','Assembly'],['drawers','Drawers'],['label','Labels'],['divider','Dividers']]) {
     const section=document.createElement('details'), summary=document.createElement('summary');
     section.className='pgrp design-group'; section.dataset.designKind=kind;
-    section.open=PROJECT && PROJECT.active===kind;
+    const belongs=kind==='assembly'?L.kind==='drawers':L.kind===kind;
+    section.open=belongs && (PROPERTY_OPEN.has('section:'+kind)?PROPERTY_OPEN.get('section:'+kind):true);
     summary.textContent=name; section.appendChild(summary);
-    if(section.open) section.appendChild(content);
+    if(belongs) section.appendChild(contents[kind]);
     el.appendChild(section);
   }
+  const visibility=document.createElement('details'); visibility.className='pgrp property-group visibility-group'; visibility.dataset.group='Model visibility';
+  visibility.open=PROPERTY_OPEN.get(visibility.dataset.group)||false;
+  visibility.innerHTML='<summary>Model visibility and opacity</summary><div id="parttoggles"></div>';
+  el.appendChild(visibility); renderPartToggles();
   for(const input of el.querySelectorAll('#rows input[type=number]')) {
     const key=input.dataset.if;
     input.title=input.dataset.rf==='h'?'Auto or 1 to 100%':key==='scale'?'5 to 1000%':key==='cols'?'Auto or a positive whole number':key==='size'?'Greater than 0 mm':'Any finite number';
@@ -186,8 +198,8 @@ const propsEl = $('#props');
 propsEl.addEventListener('click', e => {
   const summary=e.target.closest('details.design-group > summary');
   if(!summary) return;
-  const kind=summary.parentElement.dataset.designKind;
-  if(PROJECT && PROJECT.active!==kind) { e.preventDefault(); switchDesign(kind); }
+  const kind=summary.parentElement.dataset.designKind==='assembly'?'drawers':summary.parentElement.dataset.designKind;
+  if(PROJECT && PROJECT.active!==kind) { e.preventDefault(); summary.parentElement.open=true; switchDesign(kind); }
 });
 propsEl.addEventListener('change', e => {
   const t = e.target, p = t.dataset.p;

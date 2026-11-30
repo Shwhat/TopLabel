@@ -154,6 +154,7 @@ export const tests = {
     await t.open(); await t.pickSet('FDN');
     const z = () => t.eval(() => Object.fromEntries(MODEL.parts.map(p => [p.key, [Math.min(...p.slabs.map(s => s.z0)), Math.max(...p.slabs.map(s => s.z1))]])));
     t.eq(await z(t), { base: [0, 2], symbol: [1.5, 3], text: [1.5, 3] }, 'standard');
+    t.ok((await t.eval(() => $('#st-size').textContent)).includes('2 mm tall'), 'reported label thickness excludes raised details');
     await t.prop('depth.id', 'inlay');
     t.eq(await z(t), { base: [0, 2], symbol: [1.5, 2], text: [1.5, 2] }, 'flush inlay');
     await t.prop('depth.id', 'engraved');

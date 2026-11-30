@@ -1,5 +1,14 @@
 // ---------- views: the 2D layout (top view) and the 3D preview ----------
 let MODEL = null, MESHES = [], BUILD_ERR = '';
+let VIEW_MODEL = null, VIEW_MESHES = [], VIEW_DOC = null, VIEW_ERR = '';
+const workViewKind = () => ['assembly','drawers','label','divider'].includes(PREFS.workView) ? PREFS.workView : (L.kind==='drawers'?'assembly':L.kind);
+function setWorkView(kind) {
+  if(!['assembly','drawers','label','divider'].includes(kind)) throw new Error('Unsupported work-area view.');
+  if (!$('#aboutview').classList.contains('hidden')) closeAbout();
+  PREFS.workView=kind; savePrefs(); V3.fitted=''; scheduleBuild(); applyWorkView();
+}
+function applyWorkView() { $$('#workviews [data-workview]').forEach(b=>b.classList.toggle('on',b.dataset.workview===workViewKind())); }
+$('#workviews').addEventListener('click',e=>{ const button=e.target.closest('[data-workview]'); if(button) setWorkView(button.dataset.workview); });
 let buildTimer = 0, building = 0, pendingBuild = false;
 function scheduleBuild() { pendingBuild = true; clearTimeout(buildTimer); buildTimer = setTimeout(runBuild, 40); }
 async function runBuild() {
@@ -7,25 +16,39 @@ async function runBuild() {
   const seq = ++BUILD_SEQ; building++;
   renderStatus();
   try {
+    rememberDesign();
     const doc = clone(L);
     const projectLabel = doc.kind === 'drawers' && doc.drawers.labels.some(x => x && x.labelId === '__project') ? clone(projectDesign('label')) : null;
     const projectDivider = doc.kind === 'drawers' && doc.drawers.slotCount ? clone(projectDesign('divider')) : null;
     const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, projectLabel, projectDivider) : await buildLabel(doc);
     if (seq !== BUILD_SEQ) return;
     MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers) : partMeshes(model); BUILD_ERR = '';
+    if(!PREFS.workView) PREFS.workView=doc.kind==='drawers'?'assembly':doc.kind;
+    const viewKind=workViewKind(), targetKind=['assembly','drawers'].includes(viewKind)?'drawers':viewKind;
+    VIEW_DOC=targetKind===doc.kind?doc:clone(projectDesign(targetKind));
+    try {
+      VIEW_MODEL=targetKind===doc.kind?model:targetKind==='drawers'
+        ? await buildDrawerSystem(VIEW_DOC,clone(projectDesign('label')),clone(projectDesign('divider')))
+        : await buildLabel(VIEW_DOC);
+      if(seq!==BUILD_SEQ) return;
+      VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers):partMeshes(VIEW_MODEL);
+      if(viewKind==='drawers') VIEW_MESHES=VIEW_MESHES.filter(m=>!m.key.startsWith('label-') && m.role!=='divider' && m.role!=='card-preview');
+      VIEW_ERR='';
+    } catch(e) { if(seq!==BUILD_SEQ) return; console.error(e); VIEW_MODEL=null; VIEW_MESHES=[]; VIEW_ERR='The selected view could not be built: '+e.message; flash(VIEW_ERR); }
   } catch (e) {
     if (seq !== BUILD_SEQ) return;
-    console.error(e); MODEL = null; MESHES = []; BUILD_ERR = 'The design could not be built: ' + e.message;
+    console.error(e); MODEL = null; MESHES = []; VIEW_MODEL=null; VIEW_MESHES=[]; VIEW_ERR=''; BUILD_ERR = 'The design could not be built: ' + e.message;
   } finally { building--; }
   if (seq === BUILD_SEQ) pendingBuild = false;
-  draw2D(); draw3D(); renderStatus(); renderPartToggles();
+  const error=$('#viewerror'); error.textContent=VIEW_ERR||BUILD_ERR; error.classList.toggle('hidden',!error.textContent);
+  draw2D(); draw3D(); renderStatus(); renderPartToggles(); applyWorkView();
   if (L.kind === 'drawers') renderWarnings();
 }
 const LAYERS_OFF = new Set();
 const LAYER_OPACITY = new Map(), CARD_TEXTURES = new Map();
 const BUILTIN_CARD_BACK_URL = '/card-back.png';
 let MAGNET_VISIBILITY = null;
-const layerVisible = key => key === 'preview-magnets' && L.kind === 'drawers' ? (MAGNET_VISIBILITY === null ? L.drawers.showMagnets : MAGNET_VISIBILITY) : !LAYERS_OFF.has(key);
+const layerVisible = key => key === 'preview-magnets' && VIEW_DOC && VIEW_DOC.kind === 'drawers' ? (MAGNET_VISIBILITY === null ? VIEW_DOC.drawers.showMagnets : MAGNET_VISIBILITY) : !LAYERS_OFF.has(key);
 const previewLayerKey = m => m.role==='magnet-preview'?'preview-magnets':m.role==='cavity-preview'?'preview-cavities':m.role==='card-preview'?'preview-cards':m.key;
 const surfaceDark = () => document.documentElement.dataset.surface === 'dark';
 
@@ -33,36 +56,36 @@ const surfaceDark = () => document.documentElement.dataset.surface === 'dark';
 // The 2D layout is the top view. Items can be picked, dragged to move them, and scaled or turned with the two
 // handles of the picked item. A divider can also be shown from the back.
 let SEL2D = null; // { ri, ii } of the picked item
-const backView = () => L && L.kind === 'divider' && PREFS.side2d === 'back';
+const backView = () => VIEW_DOC && VIEW_DOC.kind === 'divider' && PREFS.side2d === 'back';
 function itemTransform(gi, over) {
   const o = Object.assign({ x: gi.x, y: gi.y, scale: gi.scale, rot: gi.rot }, over || {}), r = gi.rect, cx = r.cx, cy = -r.cy, s = clamp(o.scale, 5, 1000) / 100;
   return `translate(${o.x} ${-o.y}) rotate(${o.rot} ${cx} ${cy}) translate(${cx} ${cy}) scale(${s}) translate(${-cx} ${-cy})`;
 }
 function draw2D() {
   const svg = $('#view2d'); if (!svg) return;
-  if (!MODEL) { svg.innerHTML = ''; return; }
-  if (MODEL.kind === 'drawers') {
-    const b = meshBounds(MESHES), pad = 15;
+  if (!VIEW_MODEL) { svg.innerHTML = ''; return; }
+  if (VIEW_MODEL.kind === 'drawers') {
+    const b = meshBounds(VIEW_MESHES), pad = 15;
     svg.setAttribute('viewBox',`${b.x0-pad} ${-b.z1-pad} ${b.x1-b.x0+pad*2} ${b.z1-b.z0+pad*2}`);
-    svg.innerHTML = MESHES.filter(m => layerVisible(previewLayerKey(m))).map(m => {
+    svg.innerHTML = VIEW_MESHES.filter(m => layerVisible(previewLayerKey(m))).map(m => {
       const b = meshBounds([m]);
       return `<rect x="${b.x0}" y="${-b.z1}" width="${b.x1-b.x0}" height="${Math.max(.5,b.z1-b.z0)}" fill="${slotColor(m.slot)}" fill-opacity=".3" stroke="${slotColor(m.slot)}" stroke-width=".5"><title>${esc(m.name)}</title></rect>`;
     }).join('');
     $('#sidetabs').classList.add('hidden'); return;
   }
-  const w = num(L.size.w, 76), h = num(L.size.h, 100), pad = Math.max(w, h) * 0.1, back = backView();
+  const w = num(VIEW_DOC.size.w, 76), h = num(VIEW_DOC.size.h, 100), pad = Math.max(w, h) * 0.1, back = backView();
   svg.setAttribute('viewBox', `${-w / 2 - pad} ${-h / 2 - pad} ${w + pad * 2} ${h + pad * 2}`);
   const g = [];
-  const parts = MODEL.parts.filter(p => !LAYERS_OFF.has(p.key));
+  const parts = VIEW_MODEL.parts.filter(p => !LAYERS_OFF.has(p.key));
   const base = parts.find(p => p.key === 'base');
   g.push(`<g ${back ? 'transform="scale(-1 1)"' : ''}>`);
   if (base) g.push(`<path class="v2base" d="${gPathD(back ? base.slabs[0].paths : base.slabs[base.slabs.length - 1].paths)}" fill="${slotColor(base.slot)}"/>`);
-  if (!back) for (const e of MODEL.engraved) g.push(`<path class="v2cut" d="${gPathD(e.paths)}"/>`);
+  if (!back) for (const e of VIEW_MODEL.engraved) g.push(`<path class="v2cut" d="${gPathD(e.paths)}"/>`);
   for (const p of parts) if (p.key !== 'base' && (back ? p.side === 'bottom' : p.side !== 'bottom')) g.push(`<path class="v2part" data-part="${p.key}" d="${gPathD(p.paths)}" fill="${slotColor(p.slot)}"/>`);
-  g.push(`<path class="v2edge" d="${gPathD(MODEL.outline)}"/></g>`);
-  const R = MODEL.guides, box = (r, c, extra = '') => r ? `<rect class="v2guide ${c}" x="${r.x0}" y="${-r.y1}" width="${Math.max(0, r.w)}" height="${Math.max(0, r.h)}" ${extra}/>` : '';
+  g.push(`<path class="v2edge" d="${gPathD(VIEW_MODEL.outline)}"/></g>`);
+  const R = VIEW_MODEL.guides, box = (r, c, extra = '') => r ? `<rect class="v2guide ${c}" x="${r.x0}" y="${-r.y1}" width="${Math.max(0, r.w)}" height="${Math.max(0, r.h)}" ${extra}/>` : '';
   if (PREFS.guides && !back) g.push(box(R.inner, 'in'), box(R.pattern, 'pat'));
-  if (!back) for (const gi of R.items || []) {
+  if (!back && VIEW_DOC.kind===L.kind) for (const gi of R.items || []) {
     const sel = SEL2D && SEL2D.ri === gi.ri && SEL2D.ii === gi.ii, r = gi.rect, hs = Math.max(w, h) * 0.022;
     g.push(`<g class="v2item${sel ? ' sel' : ''}" data-ri="${gi.ri}" data-ii="${gi.ii}" transform="${itemTransform(gi)}">`);
     if (PREFS.guides || sel) g.push(box(r, { symbol: 'sym', text: 'txt', mana: 'mana', grid: 'sym' }[gi.kind]));
@@ -75,7 +98,7 @@ function draw2D() {
   g.push(`<g class="v2dim"><line x1="${-w / 2}" y1="${dy}" x2="${w / 2}" y2="${dy}"/><text x="0" y="${dy - 1}" font-size="${pad * 0.32}">${r2(w)} mm${back ? ', back' : ''}</text>`);
   g.push(`<line x1="${dx}" y1="${-h / 2}" x2="${dx}" y2="${h / 2}"/><text x="${dx - 1}" y="0" font-size="${pad * 0.32}" transform="rotate(-90 ${dx - 1} 0)">${r2(h)} mm</text></g>`);
   svg.innerHTML = g.join('');
-  const st = $('#sidetabs'); if (st) { st.classList.toggle('hidden', L.kind !== 'divider'); $$('#sidetabs [data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === (back ? 'back' : 'front'))); }
+  const st = $('#sidetabs'); if (st) { st.classList.toggle('hidden', VIEW_DOC.kind !== 'divider'); $$('#sidetabs [data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === (back ? 'back' : 'front'))); }
 }
 const selItem = () => SEL2D && L.arr.rows[SEL2D.ri] ? L.arr.rows[SEL2D.ri].items[SEL2D.ii] || null : null;
 function svgPoint(svg, e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: -q.y }; }
@@ -105,7 +128,7 @@ $('#view2d').addEventListener('pointerdown', e => {
 });
 // arrow keys move the picked item by 0.1 mm (1 mm with Shift); Delete removes it; Esc lets go of it
 document.addEventListener('keydown', e => {
-  if (!SEL2D || $('#dlg').open || PREFS.view === '3d') return;
+  if (!SEL2D || !VIEW_DOC || VIEW_DOC.kind!==L.kind || $('#dlg').open || PREFS.view === '3d') return;
   const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.ctrlKey || e.metaKey || e.altKey) return;
   const it = selItem(); if (!it) { SEL2D = null; return; }
   const st = e.shiftKey ? 1 : 0.1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, st], ArrowDown: [0, -st] }[e.key];
@@ -140,16 +163,16 @@ function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.C
 function draw3D() {
   init3D(); if (!V3.renderer) return;
   for (const c of [...V3.group.children]) { V3.group.remove(c); c.geometry.dispose(); c.material.dispose(); }
-  for (const m of MESHES) {
+  for (const m of VIEW_MESHES) {
     const layer=previewLayerKey(m);
     if (!layerVisible(layer)) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
     const ng = geo.toNonIndexed(); ng.computeVertexNormals(); geo.dispose();
     const opacity=LAYER_OPACITY.has(layer)?LAYER_OPACITY.get(layer):1;
     let texture=null;
-    if(m.role==='card-preview' && L.kind==='drawers' && L.drawers.cardImage) {
-      const upload=uploadById(L.drawers.cardImage);
-      const image=L.drawers.cardImage==='__builtin_wubrg'?{id:'__builtin_wubrg',url:BUILTIN_CARD_BACK_URL}:upload && upload.kind==='image'?{id:upload.id,url:`/api/uploads/${encodeURIComponent(upload.file)}`}:null;
+    if(m.role==='card-preview' && VIEW_DOC && VIEW_DOC.kind==='drawers' && VIEW_DOC.drawers.cardImage) {
+      const upload=uploadById(VIEW_DOC.drawers.cardImage);
+      const image=VIEW_DOC.drawers.cardImage==='__builtin_wubrg'?{id:'__builtin_wubrg',url:BUILTIN_CARD_BACK_URL}:upload && upload.kind==='image'?{id:upload.id,url:`/api/uploads/${encodeURIComponent(upload.file)}`}:null;
       if(image) {
         if(!CARD_TEXTURES.has(image.id)) {
           CARD_TEXTURES.set(image.id,null);
@@ -166,30 +189,32 @@ function draw3D() {
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?(texture?'#ffffff':'#bd9b67'):slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1 });
     const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; V3.group.add(mesh);
   }
-  const key = L.kind;
+  const key = workViewKind();
   if (V3.fitted !== key) { fit3D(); V3.fitted = key; }
   paint3D();
 }
 function fit3D() {
-  if (!V3.camera || (L.kind==='drawers'&&!MESHES.length)) return;
-  const bounds = L.kind === 'drawers' && MESHES.length ? meshBounds(MESHES) : null;
-  const w = bounds ? bounds.x1-bounds.x0 : num(L.size.w,76), h = bounds ? bounds.y1-bounds.y0 : num(L.size.h,100);
+  if (!V3.camera || !VIEW_DOC || !VIEW_MESHES.length) return;
+  const bounds = VIEW_DOC.kind === 'drawers' ? meshBounds(VIEW_MESHES) : null;
+  const w = bounds ? bounds.x1-bounds.x0 : num(VIEW_DOC.size.w,76), h = bounds ? bounds.y1-bounds.y0 : num(VIEW_DOC.size.h,100);
   const r = Math.hypot(w,h,bounds ? bounds.z1-bounds.z0 : 0)/2+2;
   const vf = V3.camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * V3.camera.aspect);
   const d = r / Math.sin(Math.min(vf, hf)) * 1.05, dir = new THREE.Vector3(0.12, -0.58, 0.8).normalize();
   const center = bounds ? new THREE.Vector3((bounds.x0+bounds.x1)/2,(bounds.y0+bounds.y1)/2,(bounds.z0+bounds.z1)/2) : new THREE.Vector3();
   V3.moved = false; V3.camera.position.copy(dir.multiplyScalar(d).add(center)); V3.controls.target.copy(center); V3.camera.lookAt(center); V3.controls.update(); paint3D();
 }
-function focusDrawerLabel(index) {
+async function focusDrawerLabel(index) {
   if (pendingBuild || building) { flash('Wait for the drawer preview to finish building.'); return; }
   if (BUILD_ERR || !MODEL) { flash(BUILD_ERR || 'The drawer preview is unavailable.'); return; }
-  const prefix=`label-${index+1}-`, labels=MESHES.filter(m=>m.key.startsWith(prefix));
+  if(workViewKind()!=='assembly') { setWorkView('assembly'); clearTimeout(buildTimer); await runBuild(); }
+  if(VIEW_ERR) { flash(VIEW_ERR); return; }
+  const prefix=`label-${index+1}-`, labels=VIEW_MESHES.filter(m=>m.key.startsWith(prefix));
   if (!labels.length) { flash('Choose a label for this drawer and enable its label attachment first.'); return; }
   init3D();
   if (!V3.renderer) { flash('The 3D preview needs WebGL.'); return; }
-  for (const m of MESHES) if (m.key.startsWith(prefix) || [`holder-${index+1}`,`front-${index+1}`,`drawer-${index+1}`].includes(m.key)) LAYERS_OFF.delete(m.key);
+  for (const m of VIEW_MESHES) if (m.key.startsWith(prefix) || [`holder-${index+1}`,`front-${index+1}`,`drawer-${index+1}`].includes(m.key)) LAYERS_OFF.delete(m.key);
   setView('3d'); size3D(); draw3D(); renderPartToggles();
-  const holder=MESHES.filter(m=>m.key===`holder-${index+1}`), b=meshBounds(holder.length?holder:labels), lb=meshBounds(labels);
+  const holder=VIEW_MESHES.filter(m=>m.key===`holder-${index+1}`), b=meshBounds(holder.length?holder:labels), lb=meshBounds(labels);
   const vf=V3.camera.fov*Math.PI/360, hf=Math.atan(Math.tan(vf)*V3.camera.aspect);
   const distance=1.2*Math.max((b.x1-b.x0)/2/Math.tan(hf),(b.z1-b.z0)/2/Math.tan(vf))+Math.max(0,lb.y1-b.y0);
   const center=new THREE.Vector3((b.x0+b.x1)/2,lb.y0,(b.z0+b.z1)/2);
@@ -198,17 +223,18 @@ function focusDrawerLabel(index) {
 }
 // a PNG of the 3D view, for previews in exports
 function snapshotPNG(size = 512) {
-  if (!V3.renderer) return null;
+  if (!V3.renderer || !VIEW_DOC || VIEW_DOC.kind!==L.kind) return null;
   return new Promise(res => V3.renderer.domElement.toBlob(b => res(b), 'image/png'));
 }
 function renderPartToggles() {
   const el = $('#parttoggles'); if (!el) return;
-  if(!MODEL) { el.innerHTML=''; return; }
+  if(!VIEW_MODEL) { el.innerHTML=''; return; }
   const items=new Map();
-  for(const p of MODEL.parts) if(!items.has(p.key)) items.set(p.key,{name:p.name,color:slotColor(p.slot)});
-  if(MODEL.kind==='drawers' && L.kind==='drawers') {
-    if(L.drawers.magnetCount) { items.set('preview-magnets',{name:'Preview magnets',color:'#b9c9d4'});items.set('preview-cavities',{name:'Magnet cavities',color:'#ff3030'}); }
-    items.set('preview-cards',{name:'Preview cards',color:'#bd9b67'});
+  const visibleKeys=new Set(VIEW_MESHES.map(m=>m.key));
+  for(const p of VIEW_MODEL.parts) if(visibleKeys.has(p.key) && !items.has(p.key)) items.set(p.key,{name:p.name,color:slotColor(p.slot)});
+  if(VIEW_MODEL.kind==='drawers' && VIEW_DOC.kind==='drawers') {
+    if(VIEW_DOC.drawers.magnetCount) { items.set('preview-magnets',{name:'Preview magnets',color:'#b9c9d4'});items.set('preview-cavities',{name:'Magnet cavities',color:'#ff3030'}); }
+    if(workViewKind()==='assembly') items.set('preview-cards',{name:'Preview cards',color:'#bd9b67'});
   }
   el.innerHTML=[...items].map(([key,p])=>`<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key)?'checked':''}><i style="background:${p.color}"></i>${esc(p.name)}</label><label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.has(key)?LAYER_OPACITY.get(key):1)*100)}" aria-label="${esc(p.name)} opacity"></label></div>`).join('');
 }

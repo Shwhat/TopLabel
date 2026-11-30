@@ -153,17 +153,17 @@ function renderStatus() {
     const d=L.drawers, dims=drawerDimensions(d);
     $('#st-size').textContent=`Interior ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm; outside ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm`;
   } else {
-    $('#st-size').textContent = `${r2(num(L.size.w))} x ${r2(num(L.size.h))} mm, ${MODEL ? r2(MODEL.height) : r2(num(L.size.t))} mm tall`;
+    $('#st-size').textContent = `${r2(num(L.size.w))} x ${r2(num(L.size.h))} mm, ${L.kind==='label' ? r2(num(L.size.t)) : MODEL ? r2(MODEL.height) : r2(num(L.size.t))} mm tall`;
   }
   const st = MESHES.length ? meshStats(MESHES) : null;
   $('#st-parts').textContent = building ? 'Building...' : st ? `${MESHES.length} parts, ${st.tris.toLocaleString()} triangles` : '';
   const n = (MODEL ? MODEL.warnings.length : 0) + (BUILD_ERR ? 1 : 0);
   $('#st-warn').textContent = n ? `${n} warning${n > 1 ? 's' : ''}` : '';
   $('#st-lib').textContent = LIB.ready ? `Library ${libDate()}, ${LIB.sets.length} sets` : 'Library not downloaded';
-  const t = (MODEL && MODEL.info) || {};
-  $('#whname').textContent = labelTitle(L);
-  $('#whsub').textContent = L.kind === 'drawers' ? 'Configurable card storage' :
-    [L.set ? `${L.set.code}, ${L.set.date || ''}` : '', L.arr.name, t.text ? `text ${t.text.size} mm` : '', t.symbol ? `symbol ${t.symbol.w} x ${t.symbol.h} mm` : '', t.mana ? `${t.mana} mana` : ''].filter(Boolean).join('  |  ');
+  const viewed=VIEW_DOC||L, t = (VIEW_MODEL && VIEW_MODEL.info) || {};
+  $('#whname').textContent = labelTitle(viewed);
+  $('#whsub').textContent = viewed.kind === 'drawers' ? 'Configurable card storage' :
+    [viewed.set ? `${viewed.set.code}, ${viewed.set.date || ''}` : '', viewed.arr.name, t.text ? `text ${t.text.size} mm` : '', t.symbol ? `symbol ${t.symbol.w} x ${t.symbol.h} mm` : '', t.mana ? `${t.mana} mana` : ''].filter(Boolean).join('  |  ');
   renderWarnings();
 }
 
