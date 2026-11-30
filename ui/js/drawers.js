@@ -26,7 +26,7 @@ function drawerDefaults(source = null) {
       frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4, frontSurroundThickness: 4, frontOverlap: true, alignFront: true, frontGap: 0.2, recessFront: true, recessFrame: false, frameWidth: 1.5,
       perforation: { floor: 'hex', sides: 'solid', w: 8.28, h: 6.35, cx: 9.1, cy: 8.06, stagger: true, border: 2 },
       outsideCorner: 'round', outsideRadius: 1, insideCorner: 'round', insideRadius: 1,
-      slotCount: 0, slotStart: 20, slotSpacing: 20, slotWidth: 2.6, slotDepth: 1.5, slotHeight: 16, slotMode: 'even', slotPositions: [], dividerExposedHeight: 10, dividerEdgeFit: true,
+      slotCount: 0, slotStart: 20, slotSpacing: 20, slotWidth: 2.6, slotDepth: 1.5, slotHeight: 16, slotMode: 'even', slotPositions: [], dividerExposedHeight: 10, dividerEdgeFit: true, dividerBottomOffset: 0.35,
       magnetCount: 0, magnetDiameter: 6, magnetThickness: 2, magnetTolerance: 0.1, magnetSkin: 0.6, showMagnets: true,
       cardWidth: 63, cardHeight: 88, cardThickness: 0.5, cardImage: '__builtin_wubrg',
       handle: 'loop', handleWidth: 63, handleHeight: 6, handleDepth: 15.9,
@@ -65,6 +65,7 @@ function normalizeDrawerSystem(doc) {
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'aboveCardClearance')) out.drawers.aboveCardClearance=0;
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'clearanceSizing')) out.drawers.clearanceSizing=false;
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'dividerExposedHeight')) out.drawers.dividerExposedHeight=0;
+  if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'dividerBottomOffset')) out.drawers.dividerBottomOffset=Number(out.drawers.clearance);
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'dividerEdgeFit')) out.drawers.dividerEdgeFit=false;
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'handleAlignBottom')) out.drawers.handleAlignBottom=false;
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'frontSurroundThickness')) out.drawers.frontSurroundThickness=out.drawers.frontThickness;
@@ -118,6 +119,8 @@ function validateDrawerSystem(d) {
   if (!Number.isFinite(Number(d.pullOut)) || d.pullOut<0) throw new Error('Drawer pull-out must be a non-negative number.');
   if (!Number.isFinite(Number(d.objectWidth)) || d.objectWidth<=0 || !Number.isFinite(Number(d.objectHeight)) || d.objectHeight<=0 || !Number.isFinite(Number(d.objectClearance)) || d.objectClearance<0 || !['vertical','horizontal'].includes(d.orientation) || typeof d.autoWallHeight!=='boolean' || typeof d.objectSizing!=='boolean') throw new Error('Choose valid object dimensions, orientation and clearance.');
   if (!Number.isFinite(Number(d.aboveCardClearance)) || d.aboveCardClearance<0 || typeof d.clearanceSizing!=='boolean' || !Number.isFinite(Number(d.wallHeightRatio)) || d.wallHeightRatio<=0 || d.wallHeightRatio>1) throw new Error('Choose a non-negative above-card clearance and a valid wall height ratio.');
+  if (!Number.isFinite(Number(d.dividerBottomOffset)) || (d.slotCount && (d.dividerBottomOffset<drawerDividerOffsetLimits(d)[0]-1e-9 || d.dividerBottomOffset>drawerDividerOffsetLimits(d)[1]+1e-9)))
+    throw new Error(`Divider bottom offset must be between the drawer clearance (${r2(drawerDividerOffsetLimits(d)[0])} mm) and the bottom of the grooves (${r2(drawerDividerOffsetLimits(d)[1])} mm).`);
   if (!Number.isFinite(Number(d.dividerExposedHeight)) || d.dividerExposedHeight<0 || d.dividerExposedHeight>300 || typeof d.dividerEdgeFit!=='boolean' || typeof d.handleAlignBottom!=='boolean') throw new Error('Choose a valid divider exposed height and handle alignment.');
   if (!Number.isFinite(Number(d.frontSurroundThickness)) || d.frontSurroundThickness<=0) throw new Error('Choose a valid front surround thickness.');
   if (!['housing','assembly'].includes(d.depthDriver) || !Number.isFinite(Number(d.housingDepth)) || !Number.isFinite(Number(d.assemblyDepth)) || d.housingDepth<=0 || d.assemblyDepth<=0) throw new Error('Choose a valid housing or overall assembly depth.');
@@ -240,7 +243,7 @@ function drawerProps() {
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>
   <div class="pgrp"><h4>Drawer corners</h4>${select('Outside', 'outsideCorner', [['round','Rounded'],['chamfer','Chamfered']])}${field('Outside size (mm)', 'outsideRadius')}${select('Inside', 'insideCorner', [['round','Rounded'],['chamfer','Chamfered']])}${field('Inside size (mm)', 'insideRadius')}
     <div class="note">Styles and sizes apply to vertical tray corners and the top rim; 0 leaves a square edge.</div></div>
-  <div class="pgrp"><h4>Divider slots</h4>${field('Quantity', 'slotCount', 'int')}${select('Positions', 'slotMode', [['even','Evenly spaced'],['individual','Individual positions']])}${d.slotMode==='even'?`<div class="prow"><label>Equal gap (mm)</label><output class="read-only-value">${r2(drawerSlotGap(d))} <small>Read-only</small></output></div><div class="prow"><label>Spacing between centers (mm)</label><output class="read-only-value">${d.slotCount>1?r2(drawerSlotGap(d)+d.slotWidth):'N/A'} <small>Read-only</small></output></div>`:drawerSlotPositions(d).map((_,i)=>field(`Slot ${i+1} position (mm)`,`slotPositions.${i}`)).join('')}${field('Width (mm)', 'slotWidth')}${field('Depth into wall (mm)', 'slotDepth')}${field('Height (mm)', 'slotHeight')}${field('Divider height above drawer (mm)', 'dividerExposedHeight')}
+  <div class="pgrp"><h4>Divider slots</h4>${field('Quantity', 'slotCount', 'int')}${select('Positions', 'slotMode', [['even','Evenly spaced'],['individual','Individual positions']])}${d.slotMode==='even'?`<div class="prow"><label>Equal gap (mm)</label><output class="read-only-value">${r2(drawerSlotGap(d))} <small>Read-only</small></output></div><div class="prow"><label>Spacing between centers (mm)</label><output class="read-only-value">${d.slotCount>1?r2(drawerSlotGap(d)+d.slotWidth):'N/A'} <small>Read-only</small></output></div>`:drawerSlotPositions(d).map((_,i)=>field(`Slot ${i+1} position (mm)`,`slotPositions.${i}`)).join('')}${field('Width (mm)', 'slotWidth')}${field('Depth into wall (mm)', 'slotDepth')}${field('Height (mm)', 'slotHeight')}${field('Divider height above drawer (mm)', 'dividerExposedHeight')}${d.slotCount?field('Divider bottom offset (mm)', 'dividerBottomOffset'):''}
     <div class="note">Matching grooves open at the top of both side walls. Position is measured from the inside front wall; equal gaps include both ends.</div></div>
   <div class="pgrp"><h4>Handle</h4>${select('Style', 'handle', DRAWER_HANDLES)}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Align to bottom', 'handleAlignBottom', 'bool')}${d.handleAlignBottom?'':field('Vertical offset (mm)', 'handleZ')}
     ${d.handle==='loop'?field('Curve shape (0-0.5)', 'handleCurve'):''}${['loop','square','angled'].includes(d.handle)?field('Grip width (mm, 0 = auto)', 'handleGrip'):''}
@@ -299,6 +302,14 @@ function applyDrawerObjectSizing(d) {
   const minimum=d.frontOverlap?d.frontThickness+d.clearance:0;
   if(d.clearanceSizing && extra<minimum-1e-8) throw new Error('Reduce the wall height or increase above-card clearance so the housing can fit the drawer.');
   d.frontExtraHeight=Math.max(minimum,extra);
+}
+// The divider's bottom edge above the drawer floor: the drawer clearance up to the bottom of the grooves.
+function drawerDividerOffsetLimits(d) { return [Number(d.clearance), Math.max(Number(d.clearance), d.height-d.slotHeight)]; }
+function drawerDividerOffset(d) { return d.slotCount ? d.dividerBottomOffset : d.clearance; }
+// Keeps the offset inside its limits after another setting moved them; returns true when it changed.
+function clampDrawerDividerOffset(d) {
+  const [low,high]=drawerDividerOffsetLimits(d), value=d.slotCount?clamp(d.dividerBottomOffset,low,high):low;
+  const changed=Math.abs(value-d.dividerBottomOffset)>1e-9; d.dividerBottomOffset=value; return changed;
 }
 function drawerHandleOffset(d, dims) { return d.handleAlignBottom ? -dims.drawerH/2+(d.handle==='knob'?Math.min(d.handleWidth,d.handleHeight):d.handleHeight)/2 : d.handleZ; }
 function drawerDepthMetrics(d) {
@@ -704,11 +715,11 @@ async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null
       const slotY=oy-dims.frontShift+d.wall+slots.reduce((best,p)=>Math.abs(p-d.depth/4)<Math.abs(best-d.depth/4)?p:best);
       const bounds=meshBounds(dividerMeshes);
       if(bounds.x1-bounds.x0>d.width+2*d.slotDepth || bounds.y1-bounds.y0>d.height+d.dividerExposedHeight || bounds.z1-bounds.z0>d.slotWidth-2*d.clearance ||
-          projectDivider.size.w-2*projectDivider.div.tabInset>d.width-2*d.clearance || projectDivider.div.tabH<d.height-d.slotHeight-d.clearance)
+          projectDivider.size.w-2*projectDivider.div.tabInset>d.width-2*d.clearance || projectDivider.div.tabH<d.height-d.slotHeight-drawerDividerOffset(d)-0.011)
         model.warnings.push(`Project divider ${suffix} may not fit the slot. Use automatic sizing or size it to the drawer.`);
       for(const source of dividerMeshes) {
         const pos=new Float32Array(source.pos),idx=new Uint32Array(source.idx);
-        for(let k=0;k<pos.length;k+=3){const x=pos[k],y=pos[k+1],z=pos[k+2];pos[k]=ox+trayW/2+x;pos[k+1]=slotY-z+(bounds.z0+bounds.z1)/2;pos[k+2]=oz+d.floor+d.clearance+y+projectDivider.size.h/2;}
+        for(let k=0;k<pos.length;k+=3){const x=pos[k],y=pos[k+1],z=pos[k+2];pos[k]=ox+trayW/2+x;pos[k+1]=slotY-z+(bounds.z0+bounds.z1)/2;pos[k+2]=oz+d.floor+drawerDividerOffset(d)+y+projectDivider.size.h/2;}
         const m=Object.assign({},source,{pos,idx,key:`divider-${i+1}-${source.key}`,name:`${source.name} ${suffix}`,role:'divider',assemblyKey:`divider-${i+1}`,assemblyName:`Divider ${suffix}`});
         drawerAddPart(model,m,1,'divider');
       }

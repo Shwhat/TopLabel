@@ -28,6 +28,7 @@ function propertyLimits(path) {
     'drawers.slotDepth':d && d.slotCount ? 'Greater than inside corner size; must leave 0.4 mm of wall' : 'Greater than 0 mm',
     'drawers.slotHeight':d && d.slotCount ? 'Greater than corner sizes; must leave 0.5 mm above the floor' : 'Greater than 0 mm',
     'drawers.dividerExposedHeight':'0 to 300 mm',
+    'drawers.dividerBottomOffset':d ? `${r2(drawerDividerOffsetLimits(d)[0])} (drawer clearance) to ${r2(drawerDividerOffsetLimits(d)[1])} mm (bottom of the grooves)` : 'From the drawer clearance to the bottom of the grooves',
     'drawers.handleX':'Must fit across the front','drawers.handleZ':'Must fit on the front',
     'drawers.handleCurve':'0 to 0.5','drawers.handleGrip':'0 for automatic, otherwise at least 0.5 mm; maximum depends on the handle',
     'drawers.holderLipWidth':d && d.labelMode==='holder' ? `0 for automatic, otherwise 0.2 to ${r2(Math.min(d.labelWidth,d.labelHeight)/4)} mm` : '0 for automatic, otherwise at least 0.2 mm',
@@ -269,9 +270,10 @@ propsEl.addEventListener('change', e => {
       }
       if(['drawers.objectWidth','drawers.objectHeight'].includes(p))candidate.preset='custom';
     }
-    let fits=[];
+    let fits=[], offsetClamped=false;
     try {
       applyDrawerObjectSizing(candidate);
+      if (p !== 'drawers.dividerBottomOffset') offsetClamped=clampDrawerDividerOffset(candidate);
       if (t.hasAttribute('data-drawer-preset') || ['drawers.objectWidth','drawers.objectHeight','drawers.orientation','drawers.autoWallHeight','drawers.height'].includes(p)) {
         const dims=drawerDimensions(candidate), wall=dims.housingWall;
         const fb=drawerFrontBounds(dims.moduleW,dims.moduleH,wall,1,1,0,0,candidate);
@@ -295,6 +297,7 @@ propsEl.addEventListener('change', e => {
       applyProjectFits(fits);
     });
     if(adjusted.length) flash('Adjusted holder or handle settings to fit the resized drawer.');
+    else if(offsetClamped && L.drawers.slotCount) flash(`Divider bottom offset changed to ${r2(L.drawers.dividerBottomOffset)} mm to stay within its limits.`);
     return;
   }
   if (rowsChange(t)) return;

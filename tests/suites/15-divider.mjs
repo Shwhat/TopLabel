@@ -2,6 +2,21 @@
 const closedEdges = t => t.eval(() => MESHES.map(m => { const c = new Map(); for (let i = 0; i < m.idx.length; i += 3) for (const [a, b] of [[m.idx[i], m.idx[i + 1]], [m.idx[i + 1], m.idx[i + 2]], [m.idx[i + 2], m.idx[i]]]) { const k = a < b ? a + ',' + b : b + ',' + a; c.set(k, (c.get(k) || 0) + 1); } return [m.name, [...c.values()].filter(n => n !== 2).length]; }).filter(x => x[1]));
 
 export const tests = {
+  'pattern holes cut off by the border keep every divider face closed': async t => {
+    await t.open(); await t.act('newProject');
+    const r=await t.eval(async()=>{
+      const out=[];
+      for(const dh of [0,20,23]) {
+        const doc=clone(projectDesign('divider')); doc.size.h-=dh;
+        for(const m of partMeshes(await buildLabel(normalizeLabel(doc)))) {
+          const e=new Map(); for(let i=0;i<m.idx.length;i+=3) for(const [a,b] of [[m.idx[i],m.idx[i+1]],[m.idx[i+1],m.idx[i+2]],[m.idx[i+2],m.idx[i]]]) { const k=a<b?a+':'+b:b+':'+a; e.set(k,(e.get(k)||0)+1); }
+          out.push({h:doc.size.h,name:m.name,open:[...e.values()].filter(n=>n!==2).length});
+        }
+      }
+      return out;
+    });
+    for(const q of r) t.eq(q.open,0,`${q.name} at ${q.h} mm has no open edges`);
+  },
   'New divider keeps the set and matches the example divider': async t => {
     await t.open(); await t.pickSet('NEO');
     await t.menu('file', 'newDivider'); await t.built();

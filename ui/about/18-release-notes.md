@@ -2,6 +2,11 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.22.0 (2026-11-29): Divider bottom offset
+
+- Divider bottom offset raises the divider's bottom edge above the drawer floor, from the drawer clearance up to the bottom of the grooves, without moving its top.
+- Fixed: some dividers and labels had open faces where pattern holes were cut off by the same border (for example the slot pattern on a shorter divider), which slicers may report as a broken mesh.
+
 ## 0.21.1 (2026-11-29): Card backs
 
 - Card back offers only the bundled WUBRG back and the Generic card. Card images can no longer be uploaded; images uploaded by earlier versions can still be deleted in Library, Uploads.

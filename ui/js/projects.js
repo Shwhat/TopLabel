@@ -257,7 +257,7 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
       doc.depth.id='custom';
     }
   } else {
-    const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = d.height - d.clearance + d.dividerExposedHeight - (d.dividerEdgeFit?0:d.clearance);
+    const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = d.height - drawerDividerOffset(d) + d.dividerExposedHeight - (d.dividerEdgeFit?0:d.clearance);
     const originalThickness=baseValue('thickness',doc.size.t);
     const originalSymbolRaise=baseValue('symbolRaise',doc.depth.symbol.raise);
     const originalTextRaise=baseValue('textRaise',doc.depth.text.raise);
@@ -280,7 +280,7 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
       doc.depth.id='custom';
     }
     doc.size.r = scaleValue('radius',doc.size.r,Math.min(sx,sy)); doc.div.band = scaleValue('band',doc.div.band,sy);
-    doc.div.tabH = d.slotCount ? fixedValue('tabH',doc.div.tabH,Math.max(0,Math.ceil((d.height-d.slotHeight-d.clearance)*100)/100),sy) : scaleValue('tabH',doc.div.tabH,sy);
+    doc.div.tabH = d.slotCount ? fixedValue('tabH',doc.div.tabH,Math.max(0,Math.ceil((d.height-d.slotHeight-drawerDividerOffset(d))*100)/100),sy) : scaleValue('tabH',doc.div.tabH,sy);
     doc.div.tabInset = d.slotCount ? fixedValue('tabInset',doc.div.tabInset,d.slotDepth,sx) : scaleValue('tabInset',doc.div.tabInset,sx);
   }
 }

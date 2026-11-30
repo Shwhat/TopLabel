@@ -1022,6 +1022,42 @@ export const tests = {
     await t.act('newProject');
     t.eq(await t.eval(()=>{const d=projectDesign('drawers').drawers;return [d.recessFront,d.recessFrame];}),[true,false],'new projects default to recessed without a frame');
   },
+  'divider bottom offset raises only the divider bottom, up to the groove bottoms': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    const state=()=>t.eval(()=>{
+      const d=L.drawers, tray=meshBounds([MODEL.meshes.find(m=>m.key==='drawer-1'&&m.role==='tray')]);
+      const parts=MODEL.meshes.filter(m=>m.role==='divider'&&m.key.startsWith('divider-1-')), b=meshBounds(parts);
+      return {bottom:b.z0-tray.z0-d.floor,top:b.z1-tray.z0,tab:projectDesign('divider').div.tabH,offset:d.dividerBottomOffset,clearance:d.clearance,
+        grooveBottom:d.height-d.slotHeight,closed:parts.every(drawerMeshIsClosed),field:!!document.querySelector('#props [data-p="drawers.dividerBottomOffset"]'),
+        hint:document.querySelector('#props [data-p="drawers.dividerBottomOffset"]')?.title||''};
+    });
+    const base=await state();
+    t.near(base.offset,base.clearance,0.001,'the default offset is the drawer clearance');
+    t.near(base.bottom,base.clearance,0.01,'the divider starts at the clearance above the floor');
+    t.ok(base.field&&base.hint.includes('bottom of the grooves'),'the field shows its limits');
+    t.ok(base.closed,'divider parts are closed');
+    await t.prop('drawers.dividerBottomOffset',base.clearance+5);
+    const raised=await state();
+    t.near(raised.bottom,base.bottom+5,0.01,'the bottom rises by the offset');
+    t.near(raised.tab,base.tab-5,0.011,'the narrow tab gets shorter by the same amount');
+    t.near(raised.top,base.top,0.01,'the top edge does not move');
+    t.ok(raised.closed,'raised divider parts are closed');
+    await t.prop('drawers.dividerBottomOffset',base.grooveBottom);
+    const top=await state();
+    t.near(top.tab,0,0.011,'at the maximum the tab height is 0');
+    t.near(top.bottom,base.grooveBottom,0.01,'at the maximum the bottom is level with the groove bottoms');
+    t.near(top.top,base.top,0.01,'the top edge still does not move');
+    t.ok(top.closed,'divider parts at the maximum are closed');
+    await t.prop('drawers.dividerBottomOffset',base.grooveBottom+1);
+    t.near((await state()).offset,base.grooveBottom,0.001,'values past the groove bottoms are refused');
+    await t.prop('drawers.dividerBottomOffset',0);
+    t.near((await state()).offset,base.grooveBottom,0.001,'values below the clearance are refused');
+    await t.prop('drawers.slotHeight',35);
+    const clamped=await state();
+    t.near(clamped.offset,clamped.grooveBottom,0.001,'a taller groove clamps the offset to the new groove bottom');
+    await t.prop('drawers.slotCount',0);
+    t.ok(!(await state()).field,'the field is hidden without divider slots');
+  },
   'a thicker rear wall keeps the inside rim blend without a ledge': async t => {
     await t.open(); await t.act('newDrawers');
     for(const style of ['round','chamfer']) {
