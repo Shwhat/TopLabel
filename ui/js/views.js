@@ -336,6 +336,9 @@ function applyView() {
   const v = PREFS.view || '3d';
   $('#work').dataset.view = v;
   $$('#viewtabs [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  if (v === 'drawings') openEngineeringDrawings();
+  if (v === 'drawings') {
+    if (pendingBuild || building) $('#drawing-status').textContent = 'Preparing model...';
+    else openEngineeringDrawings();
+  }
   requestAnimationFrame(() => { size3D(); paint3D(); });
 }

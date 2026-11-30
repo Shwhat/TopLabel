@@ -1,11 +1,19 @@
 // Engineering sheets use model coordinates in millimeters throughout.
+const DRAWING_GEOMETRY = new WeakMap();
+function drawingGeometry(mesh) {
+  if (!DRAWING_GEOMETRY.has(mesh)) DRAWING_GEOMETRY.set(mesh, { projections: new Map() });
+  return DRAWING_GEOMETRY.get(mesh);
+}
 function drawingEdges(mesh) {
+  const cached = drawingGeometry(mesh);
+  if (cached.edges) return cached.edges;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(mesh.pos, 3));
   geometry.setIndex(new THREE.BufferAttribute(mesh.idx, 1));
   const edges = new THREE.EdgesGeometry(geometry, 20);
   const points = Array.from(edges.attributes.position.array);
   edges.dispose(); geometry.dispose();
+  cached.edges = points;
   return points;
 }
 function drawingSection(mesh, axis, offset) {
@@ -22,6 +30,33 @@ function drawingSection(mesh, axis, offset) {
     if (hits.length === 2) lines.push(...hits.flat());
   }
   return lines;
+}
+function drawingProjection(mesh, view, axis, offset) {
+  const cached = drawingGeometry(mesh);
+  const key = view === 4 ? `section/${axis}/${offset}` : view;
+  if (cached.projections.has(key)) return cached.projections.get(key);
+  const source = view === 4 ? drawingSection(mesh, axis, offset) : drawingEdges(mesh);
+  const points = new Float64Array(source.length / 3 * 2);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0, j = 0; i < source.length; i += 3, j += 2) {
+    const x = source[i], y = source[i + 1], z = source[i + 2];
+    let u, v;
+    switch (view) {
+      case 0: u = x; v = -z; break;
+      case 1: u = y; v = -z; break;
+      case 2: u = x; v = -y; break;
+      case 3: u = (x - y) * .7071; v = (x + y) * .4082 - z * .8165; break;
+      case 4: u = source[i + (axis + 1) % 3]; v = -source[i + (axis + 2) % 3]; break;
+    }
+    points[j] = u; points[j + 1] = v;
+    x0 = Math.min(x0, u); y0 = Math.min(y0, v);
+    x1 = Math.max(x1, u); y1 = Math.max(y1, v);
+  }
+  if (view === 4 && cached.sectionKey) cached.projections.delete(cached.sectionKey);
+  if (view === 4) cached.sectionKey = key;
+  const result = { points, x0, y0, x1, y1 };
+  cached.projections.set(key, result);
+  return result;
 }
 const DRAWING_PAPERS = {
   letter: ["Letter (8.5 x 11 in)", 215.9, 279.4],
@@ -56,38 +91,38 @@ function engineeringPages(meshes, title, settings, notes = []) {
   const paper = DRAWING_PAPERS[settings.paper];
   const [width, height] = settings.orientation === "landscape" ? [paper[2], paper[1]] : [paper[1], paper[2]];
   const margin = settings.margin, pages = [];
+  const deferredViews = [];
   const measure = (value) => Number(value.toFixed(settings.precision)).toString();
   const newPage = (name) => {
     const page = { name, width, height, lines: [], texts: [{ x: margin, y: margin + 4, value: title }, { x: margin, y: margin + 11, value: name + " - dimensions in mm" }] };
     pages.push(page);
     return page;
   };
-  const projections = [(p) => [p[0], -p[2]], (p) => [p[1], -p[2]], (p) => [p[0], -p[1]], (p) => [(p[0] - p[1]) * 0.7071, (p[0] + p[1]) * 0.4082 - p[2] * 0.8165], (p) => [p[(settings.axis + 1) % 3], -p[(settings.axis + 2) % 3]]];
-  const edges = meshes.map(drawingEdges);
   DRAWING_VIEWS.forEach((name, index) => {
     if (!settings.views.includes(name)) return;
-    const page = newPage(name), points = [];
-    meshes.forEach((mesh, i) => {
-      const coordinates = index === 4 ? drawingSection(mesh, settings.axis, settings.offset) : edges[i];
-      for (let k = 0; k < coordinates.length; k += 3) points.push(projections[index](coordinates.slice(k, k + 3)));
-    });
-    if (!points.length) {
+    const page = newPage(name);
+    if (settings.lazyViews) { deferredViews.push({ page, name }); return; }
+    const projections = meshes.map(mesh => drawingProjection(mesh, index, settings.axis, settings.offset));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const bounds of projections) {
+      x0 = Math.min(x0, bounds.x0); y0 = Math.min(y0, bounds.y0);
+      x1 = Math.max(x1, bounds.x1); y1 = Math.max(y1, bounds.y1);
+    }
+    if (x0 === Infinity) {
       page.texts.push({ x: margin, y: margin + 25, value: "No intersections at this section position." });
       return;
-    }
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const [x, y] of points) {
-      x0 = Math.min(x0, x);
-      y0 = Math.min(y0, y);
-      x1 = Math.max(x1, x);
-      y1 = Math.max(y1, y);
     }
     const w = x1 - x0, h = y1 - y0, availableW = width - 2 * margin - 22, availableH = height - 2 * margin - 50;
     const fit = Math.min(availableW / (w || 1), availableH / (h || 1));
     const scale = settings.scale === "auto" ? fit : Number(settings.scale);
     if (scale > fit + 1e-6) throw new Error(name + " exceeds the printable area at the selected scale. Choose a smaller scale, larger paper, or automatic fit.");
     const ox = margin + (availableW - w * scale) / 2, oy = margin + 25 + (availableH - h * scale) / 2;
-    for (let i = 0; i < points.length; i += 2) page.lines.push([ox + (points[i][0] - x0) * scale, oy + (points[i][1] - y0) * scale, ox + (points[i + 1][0] - x0) * scale, oy + (points[i + 1][1] - y0) * scale]);
+    for (const { points } of projections) {
+      for (let i = 0; i < points.length; i += 4) {
+        page.lines.push([ox + (points[i] - x0) * scale, oy + (points[i + 1] - y0) * scale,
+          ox + (points[i + 2] - x0) * scale, oy + (points[i + 3] - y0) * scale]);
+      }
+    }
     page.texts.push({ x: margin, y: height - margin - 8, value: "Scale " + measure(scale) + ":1" + (index === 4 ? "   Section " + "XYZ"[settings.axis] + " = " + measure(settings.offset) + " mm" : "") });
     if (settings.dimensions && index < 3) {
       const bottom = oy + h * scale + 8, right = ox + w * scale + 8;
@@ -136,13 +171,33 @@ function engineeringPages(meshes, title, settings, notes = []) {
     }
   }
   pages.forEach((page, i) => page.texts.push({ x: margin, y: height - margin, value: "Page " + (i + 1) + " of " + pages.length }));
+  for (const { page, name } of deferredViews) {
+    const footer = page.texts[page.texts.length - 1];
+    let rendered;
+    const content = () => {
+      if (!rendered) {
+        rendered = engineeringPages(meshes, title, { ...settings, views: [name], schedule: false, lazyViews: false })[0];
+        rendered.texts[rendered.texts.length - 1] = footer;
+      }
+      return rendered;
+    };
+    Object.defineProperties(page, {
+      lines: { get: () => content().lines },
+      texts: { get: () => content().texts }
+    });
+  }
   return pages;
 }
 function engineeringSheet(meshes, title, axis = 0, offset = 0, notes = []) {
   return engineeringPages(meshes, title, { ...normalizeDrawingSettings(), axis, offset }, notes)[0];
 }
+const DRAWING_SVG = new WeakMap();
 function drawingSVG(sheet) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.width}mm" height="${sheet.height}mm" viewBox="0 0 ${sheet.width} ${sheet.height}"><rect width="100%" height="100%" fill="white"/><g stroke="black" stroke-width=".2">${sheet.lines.map(p => `<line x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}"/>`).join('')}</g><g fill="black" font-family="sans-serif" font-size="3">${sheet.texts.map(t => `<text x="${t.x}" y="${t.y}">${xmlEsc(t.value)}</text>`).join('')}</g></svg>`;
+  if (DRAWING_SVG.has(sheet)) return DRAWING_SVG.get(sheet);
+  const path = sheet.lines.map(([x, y, x2, y2]) => `M${f6(x)} ${f6(y)}L${f6(x2)} ${f6(y2)}`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.width}mm" height="${sheet.height}mm" viewBox="0 0 ${sheet.width} ${sheet.height}"><rect width="100%" height="100%" fill="white"/><path fill="none" stroke="black" stroke-width=".2" d="${path}"/><g fill="black" font-family="sans-serif" font-size="3">${sheet.texts.map(t => `<text x="${t.x}" y="${t.y}">${xmlEsc(t.value)}</text>`).join('')}</g></svg>`;
+  DRAWING_SVG.set(sheet, svg);
+  return svg;
 }
 function drawingDXF(sheet) {
   const out = ['0','SECTION','2','HEADER','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','ENTITIES'];
@@ -221,7 +276,11 @@ function showDrawingPage() {
   const settings = drawingSettings();
   settings.page = clamp(settings.page, 0, Math.max(0, drawingPages.length - 1));
   const page = drawingPages[settings.page];
-  $("#drawing-sheet").innerHTML = page ? drawingSVG(page) : esc(drawingPageError || "Select at least one component and one view or dimension schedule.");
+  try {
+    $("#drawing-sheet").innerHTML = page ? drawingSVG(page) : esc(drawingPageError || "Select at least one component and one view or dimension schedule.");
+  } catch (error) {
+    $("#drawing-sheet").textContent = error.message;
+  }
   $$("[data-drawing-page]").forEach((select) => {
     select.innerHTML = drawingPageOptions();
   });
@@ -236,7 +295,7 @@ function refreshDrawingPages(updateProperties = true) {
   drawingPages = [];
   drawingPageError = "";
   try {
-    if (meshes.length) drawingPages = engineeringPages(meshes, title, settings, notes.flatMap((list, i) => groups.has(designs[i].kind) ? list : []));
+    if (meshes.length) drawingPages = engineeringPages(meshes, title, { ...settings, lazyViews: true }, notes.flatMap((list, i) => groups.has(designs[i].kind) ? list : []));
   } catch (e) {
     drawingPageError = e.message;
   }
@@ -320,7 +379,9 @@ document.addEventListener("change", (e) => {
     if (input.checked) settings.views.push(input.dataset.drawingView);
   }
   saveDrawingSettings();
+  if (["exportFormat", "exportScope"].includes(input.dataset.drawingSetting)) return;
   if (PREFS.view !== "drawings") setView("drawings");
+  else if (input.dataset.drawingSetting === "scope" || drawingBusy) openEngineeringDrawings();
   else refreshDrawingPages(false);
 });
 document.addEventListener("click", (e) => {
@@ -362,6 +423,7 @@ async function drawingPageBlob(page, format) {
   }
 }
 async function exportDrawingPages() {
+  while (drawingBusy) await drawingBuildTask;
   if (!drawingPages.length) {
     flash(drawingPageError || "No drawing pages to export.");
     return;
@@ -370,6 +432,8 @@ async function exportDrawingPages() {
   const pages = settings.exportScope === "all" ? drawingPages : [drawingPages[settings.page]];
   const name = safeFile(drawingData.title) + " drawings";
   if (format === "pdf") {
+    // Materialize deferred views between tasks before assembling the PDF.
+    for (const page of pages) { void page.lines; await drawingYield(); }
     download(name + ".pdf", drawingPDF(pages));
     return;
   }
@@ -381,18 +445,81 @@ async function exportDrawingPages() {
   for (let i = 0; i < pages.length; i++) files.push({ name: name + " - page " + (i + 1) + "." + format, data: new Uint8Array(await (await drawingPageBlob(pages[i], format)).arrayBuffer()) });
   download(name + ".zip", await makeZip(files));
 }
-async function openEngineeringDrawings() {
+const DRAWING_MODELS = new WeakMap();
+let drawingBuildTask = null;
+let drawingBusy = false;
+function drawingYield() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+function drawingModel(project, doc, labels, divider) {
+  if (!DRAWING_MODELS.has(project)) DRAWING_MODELS.set(project, new Map());
+  const cache = DRAWING_MODELS.get(project);
+  const key = JSON.stringify([doc, labels, divider, LIB.meta, UPLOADS]);
+  if (cache.get(doc.kind)?.key === key) return cache.get(doc.kind).task;
+  const entry = { key };
+  entry.task = (async () => {
+    await drawingYield();
+    let model;
+    // Current preview geometry can also supply a drawing when its build has finished.
+    if (!pendingBuild && !building && L.kind === doc.kind && JSON.stringify(L) === JSON.stringify(doc)) model = MODEL;
+    if (!model && !pendingBuild && !building && VIEW_MODEL && JSON.stringify(VIEW_DOC) === JSON.stringify(doc)) model = VIEW_MODEL;
+    if (!model) model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, labels, divider) : await buildLabel(doc);
+    const meshes = doc.kind === 'drawers' ? model.meshes : partMeshes(model);
+    return { model, components: meshes.map(mesh => ({ ...mesh, drawingGroup: doc.kind })) };
+  })().catch(error => {
+    if (cache.get(doc.kind) === entry) cache.delete(doc.kind);
+    throw error;
+  });
+  cache.set(doc.kind, entry);
+  return entry.task;
+}
+async function prepareDrawingGeometry(components, settings, current) {
+  let deadline = performance.now() + 8;
+  const pageName = DRAWING_VIEWS.filter(name => settings.views.includes(name))[settings.page];
+  for (const mesh of components) {
+    for (let view = 0; view < DRAWING_VIEWS.length; view++) {
+      if (!current()) return;
+      if (DRAWING_VIEWS[view] === pageName) drawingProjection(mesh, view, settings.axis, settings.offset);
+      if (performance.now() >= deadline) {
+        await drawingYield();
+        deadline = performance.now() + 8;
+      }
+    }
+  }
+}
+function openEngineeringDrawings() {
+  drawingBuildTask = loadEngineeringDrawings();
+  return drawingBuildTask;
+}
+async function loadEngineeringDrawings() {
   const sequence = ++drawingBuildSequence;
   const project = PROJECT;
+  const settings = clone(drawingSettings());
+  drawingBusy = true;
+  $('#drawing-status').textContent = 'Preparing drawings...';
   if (PREFS.view === 'drawings') $('#drawing-properties')?.setAttribute('open','');
   try {
     rememberDesign();
     const designs = ['drawers','label','divider'].map(kind => clone(projectDesign(kind)));
-    const models = await Promise.all(designs.map(doc => doc.kind === 'drawers' ? buildDrawerSystem(doc, projectLabelDocs(doc), designs[2]) : buildLabel(doc)));
-    const components = models.flatMap((model,i) => (model.kind === 'drawers' ? model.meshes : partMeshes(model)).map(m => ({ ...m, drawingGroup: designs[i].kind })));
+    const models = [], components = [];
+    const labels = projectLabelDocs(designs[0]);
+    const current = () => sequence === drawingBuildSequence && PROJECT === project && PREFS.view === 'drawings';
+    for (let i = 0; i < designs.length; i++) {
+      if (!current()) return;
+      const doc = designs[i];
+      if (!['all', 'selected', doc.kind].includes(settings.scope)) { models.push(null); continue; }
+      const result = await drawingModel(project, doc, doc.kind === 'drawers' ? labels : null, doc.kind === 'drawers' ? designs[2] : null);
+      models.push(result.model);
+      components.push(...result.components);
+    }
+    if (!current()) return;
+    const selected = components.filter(mesh => settings.scope !== 'selected' || !settings.excluded.includes(drawingPartKey(mesh)));
+    await prepareDrawingGeometry(selected, settings, current);
+    if (!current()) return;
     const notes = designs.map(doc => {
       const result = [];
       const model = models[designs.indexOf(doc)];
+      if (!model) return result;
       if (model.info?.pattern) result.push(`${doc.kind} pattern quantity ${model.info.pattern.holes} places`);
       for (const part of model.parts || []) for (const pocket of part.solid?.pockets || []) {
         const b = gBounds(pocket.paths);
@@ -417,7 +544,18 @@ async function openEngineeringDrawings() {
     if (sequence !== drawingBuildSequence || PROJECT !== project || PREFS.view !== 'drawings') return;
     drawingData = { project: PROJECT, title: labelTitle(L), components, notes, designs };
     refreshDrawingPages();
-  } catch (e) { if (sequence !== drawingBuildSequence) return; console.error(e); flash('Could not build drawings: '+e.message); }
+  } catch (e) {
+    if (sequence !== drawingBuildSequence) return;
+    drawingPages = [];
+    drawingPageError = 'Could not build drawings: ' + e.message;
+    showDrawingPage();
+    console.error(e); flash(drawingPageError);
+  } finally {
+    if (sequence === drawingBuildSequence) {
+      drawingBusy = false;
+      $('#drawing-status').textContent = '';
+    }
+  }
 }
 $('#drawing-viewport').addEventListener('wheel', e => {
   if (!e.ctrlKey && !e.metaKey) return;
