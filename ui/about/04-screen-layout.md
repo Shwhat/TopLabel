@@ -30,7 +30,7 @@ The Drawers, Labels and Dividers headings in the Properties tree switch between 
 | View | Shows |
 |---|---|
 | 2D layout | The label from above in its filament colors, with its width and height. Layout guides show the margin (white), the symbol area (blue), the text area (orange) and, on dividers, the pattern area (green). Engraved parts are shown darker. Items can be picked, moved, scaled and turned here (see [Layout rows and auto-fit](/about/layout)). For a divider, Back shows the back face as seen from behind. |
-| 3D preview | The label as it will print. Drag to turn it, right drag or Shift drag to move it, and use the wheel to zoom. Model visibility and opacity in Properties controls the preview. |
+| 3D preview | The label as it will print. Drag to turn it, right drag or Shift drag to move it, and use the wheel to zoom. Model visibility and opacity in Properties controls the preview. Right-click a part (a click without dragging) for its menu. |
 
 ## Properties panel
 
@@ -54,6 +54,35 @@ The three panels (Sets, Properties, Saved labels) sit in three docks: left, righ
 | Drag the inner edge of a dock | Resizes it |
 | View, Hide or Show each panel | Hides and shows the panels |
 | Workspace, Reset panel layout | Restores the selected built-in panel layout, or Design when using a saved workspace |
+
+## Model visibility and the part menu
+
+**Model visibility and opacity** in Properties lists every part of the preview with a checkbox and an opacity slider, followed by preview-only items such as preview cards, magnets and magnet cavities. **Show all** and **Hide all** at the top of the list act on every entry; hiding does not change opacity.
+
+Right-click a row of the list, or a part in the 3D preview, to open its menu:
+
+| Item | What it does |
+|---|---|
+| Show only | Hides every other entry and shows this one |
+| Show all | Shows every entry |
+| Hide | Hides this part |
+| Color | Swatches of the filament slots; picking one sets the part's slot |
+
+The 3D preview picks the nearest part under the pointer that is shown and not fully transparent. Right-clicking empty space offers only Show all. Esc or a click elsewhere closes the menu. Preview-only items have no Color choice because they are not printed.
+
+Color changes the setting behind the part, so it shows in Properties, the preview and every color export, and can be undone. The menu names that setting when it covers more than the clicked part:
+
+| Part | Setting |
+|---|---|
+| Housing | Housing color |
+| Tray, front or label holder | Drawer color (all drawers) |
+| Handle | Handle color (all handles) |
+| Label or divider base | Base color of that label or divider |
+| Symbol, symbol fill or symbol grid | That symbol's color in that label or divider |
+| Text | The color of every text item on that slot in that label or divider |
+| Mana | The color of every mana symbol on that slot |
+
+A change to the project label or divider made from the assembly is recorded in that design's own undo history.
 
 Where each panel is, which tab is in front, sizes and visibility are remembered per user.
 

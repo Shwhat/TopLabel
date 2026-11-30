@@ -2,6 +2,12 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.24.0 (2026-11-29): Visibility and part menu
+
+- Show all and Hide all in Model visibility and opacity.
+- Right-click a part in the visibility list or the 3D preview to show only it, show all, hide it or change its color.
+- Handle color sets the filament slot of the drawer handles.
+
 ## 0.23.0 (2026-11-29): Front edges, handle fillets and automatic edge sizes
 
 - Front edges rounds or chamfers the top, left and right edges of each drawer front on its face and back; the bottom edge stays square.

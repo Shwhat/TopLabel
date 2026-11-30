@@ -4,6 +4,7 @@ Open
 
 Done
 
+- DONE (0.24.0): Add Show all and Hide all to Model visibility, and a right-click part menu (visibility list and 3D preview) to show only, hide or change a part's color.
 - DONE (0.23.0): Round or chamfer drawer front edges on the face and back (bottom square) and round the front's top corners.
 - DONE (0.23.0): Blend every handle into the front face with a fillet.
 - DONE (0.23.0): Add automatic edge sizes for the tray, front and handle fillet.

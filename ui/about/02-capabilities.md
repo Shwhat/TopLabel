@@ -51,7 +51,8 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 - Choose surface fronts, recessed fronts inside adjustable housing frames, or recessed fronts without a frame that reach over the housing walls; preview cards, magnet cavities and one half-open drawer.
 - Every drawer front is the same size and centered on its tray, so drawers are interchangeable between slots.
-- Collapse Properties groups and adjust preview visibility and opacity per part.
+- Collapse Properties groups and adjust preview visibility and opacity per part; show or hide every part at once.
+- Right-click a part in the visibility list or the 3D preview to show only it, hide it or change its color.
 - Size new drawers from the selected object and orientation, with a toploader-sized minimum, independent side and above-card clearances and automatic or manual interior wall height. Drive drawer depth from the outside housing or overall closed assembly including the handle.
 - Set row and column counts and choose individual stackable modules or one housing with repeated openings. The panel reports drawer usable space and calculated outside dimensions.
 - Adjust wall and floor thickness, divider-style floor and side perforations, per-side drawer clearance, handle type and position, curved-pull shape and grip width, holder lip width and thickness, and optional module connectors.
