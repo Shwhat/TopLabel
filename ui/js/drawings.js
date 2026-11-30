@@ -330,6 +330,7 @@ function renderDrawingProperties(container) {
   if (!PROJECT) return;
   const settings = drawingSettings();
   const existing = container.querySelector("#drawing-properties");
+  if(existing) rememberPropertyDetails(container);
   const root = document.createElement("details");
   root.id = "drawing-properties";
   root.className = "pgrp property-group";
@@ -351,6 +352,7 @@ function renderDrawingProperties(container) {
     <details open><summary>Export</summary>${select("Format", "exportFormat", [["pdf", "PDF"], ["svg", "SVG"], ["dxf", "DXF"], ["png", "PNG"]])}${select("Pages", "exportScope", [["current", "Current page"], ["all", "All pages"]])}<button type="button" class="btn" data-drawing-export>Export drawing</button></details>`;
   if (existing) existing.replaceWith(root);
   else container.appendChild(root);
+  syncPropertyTree(container);
 }
 function saveDrawingSettings() {
   projectChanged();

@@ -111,3 +111,7 @@ The Workspace menu lists Design, Focused, Library and saved workspaces for quick
 ## About screen
 
 Help, About TopLabel opens this guide in the work area. Close it with Escape or Close.
+
+## Expanding the settings tree
+
+Use **Expand all** or **Collapse all** at the top of Properties for the complete tree. Each main section also has + (Expand all) and - (Collapse all) buttons beside its heading, available even when collapsed. Their tooltips name the action and section. They affect that section and its nested groups. These actions keep the current design and workspace view and preserve model visibility. Open and closed groups stay that way through normal panel updates, including drawing and preview controls.

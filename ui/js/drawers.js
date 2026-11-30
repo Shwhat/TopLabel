@@ -153,7 +153,7 @@ function validateDrawerSystem(d) {
   for (const k of ['frontExtraWidth', 'frontExtraHeight']) if (!Number.isFinite(Number(d[k])) || Number(d[k]) < 0 || Number(d[k]) > 300) throw new Error(`${k} must be between 0 and 300 mm.`);
   if (!Number.isFinite(Number(d.frontGap)) || d.frontGap<0 || d.frontGap>=d.frontThickness) throw new Error('Front edge gap must be non-negative and less than the front thickness.');
   if (typeof d.frontOverlap !== 'boolean' || typeof d.alignFront !== 'boolean' || typeof d.recessFront !== 'boolean' || typeof d.recessFrame !== 'boolean') throw new Error('Choose a valid front overlap, alignment and front position.');
-  if (!Number.isFinite(Number(d.frameWidth)) || d.frameWidth<0.4 || (d.frontOverlap && d.alignFront && d.recessFront && d.recessFrame && d.frameWidth+d.frontGap>=d.housingWall/2)) throw new Error('Housing frame width must be at least 0.4 mm and fit within half the housing wall.');
+  if (drawerFrameActive(d) && (!Number.isFinite(Number(d.frameWidth)) || d.frameWidth<0.4 || Number(d.frameWidth)+d.frontGap>=d.housingWall/2)) throw new Error('Frame width must be at least 0.4 mm, and Frame width plus Front edge gap must be less than half of Housing wall thickness.');
   if (d.frontOverlap && d.frontExtraHeight < d.frontThickness+d.clearance) throw new Error('Increase extra front height to leave room for the top overlap and drawer clearance.');
   for (const k of ['outsideCorner','insideCorner']) if (!['round','chamfer'].includes(d[k])) throw new Error('Choose a rounded or chamfered corner style.');
   for (const k of ['outsideRadius','insideRadius']) if (!Number.isFinite(Number(d[k])) || d[k]<0 || d[k]>d.wall) throw new Error('Corner sizes must be between 0 and the wall thickness.');
@@ -217,6 +217,21 @@ function validateDrawerSystem(d) {
   }
   if (!['warn', 'split'].includes(p.mode)) throw new Error('Choose warning-only or automatic splitting mode.');
 }
+// One style drives the standard overlap, alignment and recess rules.
+function drawerFrontStyle(d) {
+  return !d.frontOverlap||!d.alignFront?'custom':!d.recessFront?'surface':d.recessFrame?'framed':'frameless';
+}
+function setDrawerFrontStyle(d,style) {
+  d.frontOverlap=style!=='custom';d.alignFront=style!=='custom';
+  d.recessFront=style==='framed'||style==='frameless';d.recessFrame=style==='framed';
+}
+function drawerFrameActive(d) {return d.frontOverlap&&d.alignFront&&d.recessFront&&d.recessFrame;}
+function fitDrawerFrame(d) {
+  const maximum=d.housingWall/2-d.frontGap;
+  if(maximum<=0.4) throw new Error('Recessed with frame needs room for a 0.4 mm frame. Increase Housing wall thickness or reduce Front edge gap.');
+  if(Number.isFinite(Number(d.frameWidth))&&d.frameWidth>=0.4&&d.frameWidth<maximum) {d.frameWidth=Number(d.frameWidth);return false;}
+  d.frameWidth=Math.max(0.4,Math.min(1,Math.floor((maximum-0.001)*100)/100));return true;
+}
 function drawerProps() {
   const d = L.drawers, projectLabels = PROJECT ? designList('label') : [];
   const opts = xs => xs.map(([v, n]) => [v, n]);
@@ -234,9 +249,9 @@ function drawerProps() {
     const position=`${Math.floor(i/d.columns)+1}-${i%d.columns+1}`;
     return `<div class="prow"><label>Drawer ${position}</label><div class="pair"><select data-drawer-label="${i}" aria-label="Label for drawer ${position}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${selected === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button class="btn small" type="button" data-drawer-focus="${i}" title="View this drawer's label in its slot">View</button></div></div>`;
   }).join('');
-  const dims = drawerDimensions(d), position = !d.recessFront ? 'surface' : d.recessFrame ? 'framed' : 'frameless';
-  const positions = [['surface','Surface'],['framed','Recessed with frame'],['frameless','Recessed without frame']];
-  const frontPosition = `<div class="prow" title="Choices: ${positions.map(x=>x[1]).join(', ')}"><label>Front position</label><div class="pair"><select data-p="drawers.frontPosition" data-t="str" aria-label="Front position">${positions.map(([v,n])=>`<option value="${v}" ${v===position?'selected':''}>${n}</option>`).join('')}</select></div></div>`;
+  const dims = drawerDimensions(d), position = drawerFrontStyle(d);
+  const positions = [['surface','Surface'],['framed','Recessed with frame'],['frameless','Recessed without frame'],['custom','Custom (Advanced)']];
+  const frontPosition = `<div class="prow" title="Choices: ${positions.map(x=>x[1]).join(', ')}"><label>Front style</label><div class="pair"><select data-p="drawers.frontPosition" data-t="str" aria-label="Front style">${positions.map(([v,n])=>`<option value="${v}" ${v===position?'selected':''}>${n}</option>`).join('')}</select></div></div>`;
   return `<div class="ident">${esc(L.name || 'Card drawer system')}</div><div class="sub">Interior measurements are the minimum clear space inside each drawer.</div><div id="propwarn"></div>
   <div class="pgrp"><h4>Interior size</h4>${preset}${field('Object width (mm)', 'objectWidth')}${field('Object height (mm)', 'objectHeight')}${select('Orientation', 'orientation', [['vertical','Vertical'],['horizontal','Horizontal']])}${field('Card clearance per side (mm)', 'objectClearance')}${field('Clearance above card (mm)', 'aboveCardClearance')}${field(`Automatic wall height (${r2(d.wallHeightRatio*100)}%)`, 'autoWallHeight', 'bool')}
     <div class="prow"><label>Calculated width (mm)</label><output class="read-only-value">${r2(d.width)} <small>Read-only</small></output></div><div class="prow"><label>Calculated depth (mm)</label><output class="read-only-value">${r2(d.depth)} <small>Read-only</small></output></div>${d.autoWallHeight?`<div class="prow"><label>Calculated wall height (mm)</label><output class="read-only-value">${r2(d.height)} <small>Read-only</small></output></div>`:field('Interior wall height (mm)', 'height')}
@@ -245,8 +260,11 @@ function drawerProps() {
   <div class="pgrp"><h4>Layout</h4>${field('Columns', 'columns', 'int')}${field('Rows', 'rows', 'int')}${select('Construction', 'housing', DRAWER_HOUSINGS)}${select('Depth driver', 'depthDriver', [['housing','Outside housing'],['assembly','Overall closed assembly']])}${d.depthDriver==='housing'?field('Outside housing depth (mm)', 'housingDepth'):`<div class="prow"><label>Outside housing depth (mm)</label><output class="read-only-value">${r2(d.housingDepth)} <small>Read-only</small></output></div>`}${d.depthDriver==='assembly'?field('Overall closed depth (mm)', 'assemblyDepth'):`<div class="prow"><label>Overall closed depth (mm)</label><output class="read-only-value">${r2(d.assemblyDepth)} <small>Read-only</small></output></div>`}
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div></div>
   <div class="pgrp"><h4>Drawer construction</h4>${slotSel('Drawer color', 'drawers.drawerSlot')}${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}${field('Front plate thickness (mm)', 'frontThickness')}</div>
-  <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Overlap housing on three sides', 'frontOverlap', 'bool')}${d.frontOverlap?field('Align fronts to housing', 'alignFront', 'bool')+(d.alignFront?field('Front edge gap (mm)', 'frontGap')+frontPosition+(d.recessFront&&d.recessFrame?field('Frame width per edge (mm)', 'frameWidth'):''):''):field('Extra front width (mm)', 'frontExtraWidth')}${field('Drawer clearance per side (mm)', 'clearance')}
-    <div class="note">Housing wall thickness controls the side, top, bottom and shared walls independently of the tray wall. Overlap keeps this thickness. Surface fronts sit in front of the housing. Recessed fronts sit flush with the housing face, inside a frame on the top and sides or, without a frame, reaching over the housing walls. Recessed opening floors stay level. The front bottom uses the front edge gap while the tray keeps its own clearance. Every front is the same size and centered on its tray. The gap is per edge; handles project forward. Clearance is applied on each side of the tray.</div></div>
+  <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}
+    <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray.</div></div>
+  <div class="pgrp"><h4>Drawer front</h4>${frontPosition}${position!=='custom'?field('Front edge gap (mm)', 'frontGap'):''}${drawerFrameActive(d)?field('Frame width (mm)', 'frameWidth'):''}
+    <div class="note">${position==='surface'?'The front covers the housing face.':position==='framed'?'The front sits flush inside a frame on the top and sides.':position==='frameless'?'The front sits flush, reaching over the top and side walls without a frame.':'Custom sizing uses independent front dimensions.'} Front edge gap and tray fit clearance are independent.</div>
+    <details${position==='custom'?' open':''}><summary>Advanced front sizing</summary><div class="note">Choose Custom (Advanced) in Front style to set the front width independently. Editing the custom width enables independent sizing. Standard styles fit and center every front automatically.</div>${position==='custom'?field('Extra front width (mm)', 'frontExtraWidth'):''}</details></div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
     ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>

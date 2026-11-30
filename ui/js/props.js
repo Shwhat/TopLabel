@@ -84,7 +84,47 @@ function pSel(label, path, opts, type = 'str', after = '') {
 }
 const slotSel = (label, path) => pSel(label, path, slotOpts(), 'int', `<span class="sw" style="background:${slotColor(getP(L, path))}"></span>`);
 const PROPERTY_OPEN = new Map();
+// Expansion is interface state and never changes a design or workspace view.
+const PROPERTY_DETAIL_OPEN = new Map(), PROPERTY_SCOPE_OPEN = new Map();
+function rememberPropertyDetails(el) {
+  for(const detail of el.querySelectorAll('details[data-tree-key]')) {
+    if(detail.matches('.design-group')&&detail.children.length===1&&!PROPERTY_DETAIL_OPEN.has(detail.dataset.treeKey)) continue;
+    PROPERTY_DETAIL_OPEN.set(detail.dataset.treeKey,detail.open);
+  }
+}
+function syncPropertyTree(el) {
+  if(!el) return;
+  for(const detail of el.querySelectorAll('details')) {
+    const summary=detail.querySelector(':scope > summary'); if(!summary) continue;
+    const parent=detail.parentElement.closest('details');
+    const name=detail.dataset.designKind||detail.dataset.group||detail.dataset.pos||summary.childNodes[0].textContent.trim();
+    const scope=parent?parent.dataset.treeScope:name;
+    const key=parent?parent.dataset.treeKey+'/'+name:name;
+    const initialized=detail.dataset.treeKey===key;
+    detail.dataset.treeScope=scope; detail.dataset.treeKey=key;
+    if(!initialized && PROPERTY_DETAIL_OPEN.has(key)) detail.open=PROPERTY_DETAIL_OPEN.get(key);
+    else if(!initialized && PROPERTY_SCOPE_OPEN.has(scope)) detail.open=PROPERTY_SCOPE_OPEN.get(scope);
+    else if(!initialized && PROPERTY_SCOPE_OPEN.has('*')) detail.open=PROPERTY_SCOPE_OPEN.get('*');
+    if(!parent && !summary.querySelector('[data-tree-action]')) {
+      const controls=document.createElement('span');controls.className='tree-section-actions';
+      controls.innerHTML=propertyTreeButtons(name);summary.appendChild(controls);
+    }
+  }
+}
+function propertyTreeButtons(name='') {
+  return ['expand','collapse'].map(action=>`<button class="btn small" type="button" data-tree-action="${action}" title="${action==='expand'?'Expand':'Collapse'} all${name?' in '+esc(name):' settings'}" aria-label="${action==='expand'?'Expand':'Collapse'} all${name?' in '+esc(name):' settings'}">${name?(action==='expand'?'+':'-'):(action==='expand'?'Expand all':'Collapse all')}</button>`).join('');
+}
+function setPropertyTreeOpen(button) {
+  const el=$('#props'), root=button.closest('details'), open=button.dataset.treeAction==='expand';
+  const scope=root?root.dataset.treeScope:'*';
+  if(!root) {PROPERTY_SCOPE_OPEN.clear();PROPERTY_DETAIL_OPEN.clear();}
+  else for(const key of PROPERTY_DETAIL_OPEN.keys()) if(key===root.dataset.treeKey||key.startsWith(root.dataset.treeKey+'/')) PROPERTY_DETAIL_OPEN.delete(key);
+  PROPERTY_SCOPE_OPEN.set(scope,open);
+  for(const detail of root?[root,...root.querySelectorAll('details')]:el.querySelectorAll('details')) detail.open=open;
+  rememberPropertyTree(el);
+}
 function rememberPropertyTree(el) {
+  rememberPropertyDetails(el);
   for(const d of el.querySelectorAll('details.property-group')) PROPERTY_OPEN.set(d.dataset.group,d.open);
   for(const d of el.querySelectorAll('details.design-group')) if(d.children.length>1) PROPERTY_OPEN.set('section:'+d.dataset.designKind,d.open);
 }
@@ -106,7 +146,7 @@ function propertyTree(el) {
     const section=document.createElement('details'), summary=document.createElement('summary');
     section.className='pgrp design-group'; section.dataset.designKind=kind;
     const belongs=kind==='assembly'?L.kind==='drawers':L.kind===kind;
-    section.open=belongs && (PROPERTY_OPEN.has('section:'+kind)?PROPERTY_OPEN.get('section:'+kind):true);
+    section.open=PROPERTY_OPEN.has('section:'+kind)?PROPERTY_OPEN.get('section:'+kind):belongs;
     summary.textContent=name; section.appendChild(summary);
     if(belongs && PROJECT && LISTED_KINDS.includes(kind)) section.appendChild(designListBlock(kind));
     if(belongs) section.appendChild(contents[kind]);
@@ -117,6 +157,8 @@ function propertyTree(el) {
   visibility.open=PROPERTY_OPEN.get(visibility.dataset.group)||false;
   visibility.innerHTML='<summary>Model visibility and opacity</summary><div id="parttoggles"></div>';
   el.appendChild(visibility); renderPartToggles();
+  const controls=document.createElement('div');controls.className='btnrow tree-actions';controls.innerHTML=propertyTreeButtons();el.prepend(controls);
+  syncPropertyTree(el);
   for(const input of el.querySelectorAll('#rows input[type=number]')) {
     const key=input.dataset.if;
     input.title=input.dataset.rf==='h'?'Auto or 1 to 100%':key==='scale'?'5 to 1000%':key==='cols'?'Auto or a positive whole number':key==='size'?'Greater than 0 mm':'Any finite number';
@@ -212,7 +254,12 @@ function matchDepth() {
 function matchSize() { if (L.kind === 'divider') return; const m = SIZE_PRESETS.concat(SAVED.presets.sizes || []).find(q => q.w === L.size.w && q.h === L.size.h && q.t === L.size.t); L.size.preset = m ? m.id : 'custom'; }
 const EDGE_OPTS = [['none', 'Square'], ['round', 'Rounded'], ['chamfer', 'Chamfered']];
 const propsEl = $('#props');
+propsEl.addEventListener('toggle', e => {
+  if(e.target.matches('details[data-tree-key]') && propsEl.contains(e.target)) PROPERTY_DETAIL_OPEN.set(e.target.dataset.treeKey,e.target.open);
+},true);
 propsEl.addEventListener('click', e => {
+  const tree=e.target.closest('[data-tree-action]');
+  if(tree) {e.preventDefault();e.stopPropagation();setPropertyTreeOpen(tree);return;}
   const pick=e.target.closest('[data-design-pick]'), act=e.target.closest('[data-design-act]');
   if(pick||act) {
     const kind=e.target.closest('[data-list-kind]').dataset.listKind;
@@ -264,8 +311,9 @@ propsEl.addEventListener('change', e => {
       if ((type === 'num' || type === 'int') && (!t.value.trim() || !Number.isFinite(value) || (type === 'int' && !Number.isInteger(value)))) {
         flash(type === 'int' ? 'Enter a whole number.' : 'Enter a finite number.'); renderProps(); return;
       }
-      if (p === 'drawers.frontPosition') { candidate.recessFront = value !== 'surface'; candidate.recessFrame = value === 'framed'; }
+      if (p === 'drawers.frontPosition') setDrawerFrontStyle(candidate,value);
       else setP(candidate,p.replace(/^drawers\./,''),value);
+      if(p==='drawers.frontExtraWidth') {candidate.frontOverlap=false;candidate.alignFront=false;}
       if (p === 'drawers.aboveCardClearance') { candidate.objectSizing=true; candidate.clearanceSizing=true; }
       if (p === 'drawers.dividerExposedHeight') candidate.dividerEdgeFit=true;
       if (['drawers.objectWidth','drawers.objectHeight','drawers.objectClearance','drawers.orientation','drawers.autoWallHeight'].includes(p)) candidate.objectSizing=true;
@@ -290,8 +338,9 @@ propsEl.addEventListener('change', e => {
       }
       if(['drawers.objectWidth','drawers.objectHeight'].includes(p))candidate.preset='custom';
     }
-    let fits=[], offsetClamped=false;
+    let fits=[], offsetClamped=false, frameAdjusted=false;
     try {
+      if(p==='drawers.frontPosition' && drawerFrameActive(candidate)) frameAdjusted=fitDrawerFrame(candidate);
       applyDrawerObjectSizing(candidate);
       applyDrawerAutoEdges(candidate);
       if (p !== 'drawers.dividerBottomOffset') offsetClamped=clampDrawerDividerOffset(candidate);
@@ -311,13 +360,17 @@ propsEl.addEventListener('change', e => {
     }
     catch (err) { flash(err.message); renderProps(); return; }
     const adjusted=['labelWidth','labelHeight','handleX','handleZ'].filter(key=>p!==`drawers.${key}`&&candidate[key]!==L.drawers[key]);
+    if(p==='drawers.frontPosition' && drawerFrontStyle(candidate)==='custom') {
+      const advanced=$('[data-group="drawers:Drawer front"] details');if(advanced) advanced.open=true;
+    }
     commit(() => {
       L.drawers = candidate;
       L.drawers.labels.length = L.drawers.columns * L.drawers.rows;
       L.drawers.labels = Array.from({ length: L.drawers.columns * L.drawers.rows }, (_, i) => L.drawers.labels[i] || null);
       applyProjectFits(fits);
     });
-    if(adjusted.length) flash('Adjusted holder or handle settings to fit the resized drawer.');
+    if(frameAdjusted) flash(`Frame width adjusted to ${r2(candidate.frameWidth)} mm to fit the housing and front gap.`);
+    else if(adjusted.length) flash('Adjusted holder or handle settings to fit the resized drawer.');
     else if(offsetClamped && L.drawers.slotCount) flash(`Divider bottom offset changed to ${r2(L.drawers.dividerBottomOffset)} mm to stay within its limits.`);
     return;
   }

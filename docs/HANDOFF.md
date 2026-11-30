@@ -1,6 +1,12 @@
 # TopLabel handoff
 
-Version 0.27.1, 2026-11-30. This document is updated with every build.
+Version 0.28.0, 2026-11-30. This document is updated with every build.
+
+## Settings tree and housing review in 0.28.0
+
+Implemented items 5-7 of `UPGRADE_BUGS_AND_UPGRADES.md`. Properties has global and per-main-section expansion controls. `PROPERTY_DETAIL_OPEN` tracks nested details and `PROPERTY_SCOPE_OPEN` retains bulk choices for sections populated later. Drawing and preview control replacement restores their expansion state. Only newly created details restore cached state, so a refresh cannot close an existing section before its native toggle event is delivered. Tree buttons prevent summary navigation and never select a design, change the workspace view or rebuild geometry.
+
+Housing construction now contains housing walls, color and tray clearance. Drawer front uses `drawerFrontStyle` and `setDrawerFrontStyle` to coordinate standard overlap, alignment and recess choices. Custom width remains under Advanced; old documents retain their underlying geometry. `drawerFrameActive` gates all frame validation. `fitDrawerFrame` explicitly repairs an inactive stored width when switching to framed fronts and reports the new width. If the wall and front gap leave no room for a 0.4 mm frame, the edit is refused and the prior style is restored. Independent gaps and 0.27.1 floor geometry remain intact. No keyboard shortcuts changed.
 
 ## Housing and blend ridges in 0.27.1
 

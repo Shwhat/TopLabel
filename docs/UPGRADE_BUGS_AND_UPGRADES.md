@@ -1,8 +1,8 @@
 # TopLabel bugs and upgrades
 
-Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1.
+Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1. Items 5 through 7 implemented in 0.28.0.
 
-Base version: 0.25.0. Latest delivered version: 0.27.1.
+Base version: 0.25.0. Latest delivered version: 0.28.0.
 
 The app is in development and has no existing user projects. Changes do not need migration or backward compatibility for saved designs.
 
@@ -14,6 +14,9 @@ The app is in development and has no existing user projects. Changes do not need
 | 2 | Bug | Maintain tray-to-housing clearance as dimensions change | Done in 0.27.1 |
 | 3 | Bug | Ridges remain in both recessed front positions | Done in 0.27.1 |
 | 4 | Bug | Ridge at the start of the handle blend | Done in 0.27.1 |
+| 5 | Feature | Expand and collapse the settings tree globally and by main section | Done in 0.28.0 |
+| 6 | Usability | Review and simplify housing construction and drawer-front controls | Done in 0.28.0 |
+| 7 | Bug | Selecting Recessed without frame fails with a frame-width error | Done in 0.28.0 |
 
 ---
 
@@ -191,3 +194,81 @@ Implemented in 0.27.1. See the implementation decisions below.
 - Frameless stacked openings retain the open face between rows. No unsupported face strip is introduced. The interior floor remains level.
 - The handle blend formerly used a single face section at every depth, creating a discontinuity against curved handle profiles. It now samples the actual handle section at every blend depth and connects adjacent sections, keeping separate feet, colors and closed meshes.
 - Regression coverage measures tray gaps and housing floors across single and modular housings, 1 x 1 and 2 x 2 layouts, different wall sizes and gaps, all front positions, and printable housing STL roundtrips. Handle coverage compares source and blended sections for all six styles at 0.5, 2 and 5 mm fillets.
+
+## 5. Expand and collapse the settings tree
+
+### Requested behavior
+
+- Add Expand all and Collapse all for the complete Properties settings tree.
+- Provide the same two actions for each main section, including Assembly, Drawers, Labels, Dividers, Drawings and Model visibility where present.
+- A section action affects only that section and its nested groups. Expanding a section opens its root and descendants; collapsing it closes its descendants and root, with its heading still available.
+- Tree actions only change which settings are open. They do not switch the workspace view, select another design, change settings or rebuild geometry.
+- Keep these actions available when a section is collapsed, and distinguish them from model Show all and Hide all.
+- Preserve the chosen expansion state through normal panel updates, following the existing tree-state behavior.
+
+Implemented in 0.28.0. See the implementation decisions below.
+
+## 6. Review and simplify housing construction and drawer-front controls
+
+### Report
+
+The Housing construction screenshot shows overlapping choices for Overlap housing on three sides, Align fronts to housing and Front position, followed by a long explanatory note. The user requests fewer redundant controls and a clearer interface.
+
+### Findings
+
+The checkboxes currently select different geometry paths, so simply hiding them without settling their behavior would leave hidden choices driving the model. Front position is effective only when overlap and alignment are both enabled. Housing wall thickness, front edge gap and tray clearance control distinct physical dimensions and must remain independent.
+
+The follow-up report in item 7 expands this review beyond wording and control grouping. Review the complete housing/front path together: settings state, normalization, style changes, validation, derived opening dimensions, recess generation and error recovery. Rewrite the shared logic where needed so the interface and geometry use the same style rules.
+
+### Proposed interface for review before building
+
+- Keep Housing construction focused on housing wall thickness, housing color and tray fit clearance. Keep the existing rear-wall and magnet relationships coordinated with their relevant controls.
+- Group drawer-front settings separately, with one Front style choice: Surface, Recessed with frame, or Recessed without frame.
+- Derive standard front overlap and alignment automatically from the chosen style, removing the two checkboxes from the normal interface.
+- Show Front edge gap with the front settings. Show Frame width only for Recessed with frame.
+- Use clearer labels and short field-specific help instead of the long paragraph. Describe tray clearance as the space at the tray sides and underneath, and front gap as the space around the front.
+- Retain independent housing wall thickness, tray clearance and front edge gap, including the 0.27.1 flat recessed opening floors.
+- Decision still open: whether to retain manually sized or unaligned fronts in an Advanced section, or remove those alternatives completely. Recommendation: keep the normal three styles automatic; expose custom geometry only if the user wants that capability.
+
+### Acceptance checks for the eventual build
+
+- Each displayed choice has a direct visible effect, with no inactive front-position selector or conflicting hidden checkbox state.
+- All three standard styles retain the intended geometry, independent gaps, interchangeable fronts, holder fit and closed printable meshes.
+- Unrelated housing, tray and magnet dimensions stay independent of front style except for their explicitly defined fit relationships.
+- Update the guide and settings descriptions together with the interface.
+
+Implemented in 0.28.0 with the decisions below.
+
+## 7. Selecting Recessed without frame fails with a frame-width error
+
+### Report
+
+The user selects Recessed without frame, the model does not update, and the status bar reports: "Housing frame width must be at least 0.4 mm and fit within half the housing wall." The screenshot shows the frameless selection and 0.35 mm tray clearance. The full saved configuration and hidden frame width are not supplied.
+
+### Source inspection
+
+- `ui/js/props.js` maps the frameless selection to `recessFront = true` and `recessFrame = false` before validation.
+- `validateDrawerSystem` in `ui/js/drawers.js` checks whether `frameWidth` is finite and at least 0.4 mm even when a frame is not active. Only the upper fit limit is conditional on the framed style.
+- This can block frameless or surface choices because of an unused frame width. It is a confirmed validation weakness; reproducing the exact screenshot still requires the hidden setting values or a matching fixture.
+- The property handler refuses the edit when validation throws. Review failed-selection feedback and state consistency so the dropdown, saved style and displayed model cannot misleadingly disagree.
+
+### Intended behavior and acceptance checks
+
+- Frame-width restrictions apply when a frame is actually used. An inactive frame setting must not block switching to frameless or surface fronts.
+- Selecting any valid style commits that style and updates the model. Invalid active dimensions identify the relevant visible field and explain the needed correction.
+- Switching back to framed fronts validates or explicitly resolves the frame width before building, without silently changing unrelated gaps or wall dimensions.
+- Add regression coverage for switching among all three styles with inactive frame widths below the minimum, above the framed fit limit, and missing or invalid values where settings normalization permits them.
+- Verify the control selection, stored style, geometry and status feedback agree after both accepted and rejected edits.
+- Include single and modular housings, multiple rows, and front gaps such as the previously shown 1 mm with a 3 mm housing wall.
+
+Coordinate this fix with the housing construction review in item 6. Implemented in 0.28.0. See the implementation decisions below.
+
+## Implementation decisions in 0.28.0
+
+- Add global Expand all and Collapse all buttons and compact + / - buttons with tooltips and accessible names on each main section heading. Bulk actions preserve the active design, workspace view, document and model. Scope defaults also apply when a section is populated later.
+- Remember nested expansion through panel refreshes, including drawing and preview controls. Give layout-item position controls their own stable keys.
+- Separate Housing construction from Drawer front. Keep housing walls, color and tray clearance together. One Front style selector coordinates standard overlap, alignment and recess rules.
+- Retain custom front width under Advanced, opening those controls when Custom (Advanced) is selected. Existing custom documents retain their geometry until a standard style is chosen.
+- Frame validation applies only to active frames. When switching to framed, an unusable inactive width is adjusted to fit and the status message states the new width. If a 0.4 mm frame cannot fit, the edit is rejected and the prior selected style is restored. Front gap, tray clearance and wall thickness are not silently changed.
+- Add browser regressions for global and section tree actions, deferred section expansion, nested state persistence, invalid inactive frame widths, the reported 1 mm gap with 3 mm walls, accepted and refused style transitions, modular geometry, and undo/redo.
+- No keyboard shortcuts changed.

@@ -326,3 +326,7 @@ details.ipos summary{cursor:pointer;color:var(--muted);font-size:11.5px}
 .preview-position .pair{display:flex;gap:6px;align-items:center}
 .preview-position input[type=number],.preview-position select{padding:3px 6px;border:1px solid var(--line);border-radius:3px;background:var(--panel)}
 .preview-position select{flex:none}
+
+.tree-actions{position:sticky;top:0;background:var(--panel);z-index:1;padding:4px 0}
+.tree-section-actions{float:right;display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:8px;vertical-align:middle}
+.tree-section-actions .btn{font-size:10px;padding:1px 4px;font-weight:normal}

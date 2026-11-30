@@ -2,6 +2,12 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.28.0 (2026-11-30): Settings tree and housing controls
+
+- Add Expand all and Collapse all for the complete settings tree and each main section, preserving the current design, view and expansion choices through panel updates.
+- Separate housing construction from drawer-front settings. Replace the normal overlap and alignment checkboxes with one Front style selector and retain custom front width under Advanced.
+- Apply frame-width limits only to active frames. Report any frame-width adjustment when switching to framed fronts, and restore the previous selection if the requested frame cannot fit.
+
 ## 0.27.1 (2026-11-30): Housing clearance and blend ridges
 
 - Level the lower housing opening through both recessed front positions, removing the step where front gap and tray clearance differed.
