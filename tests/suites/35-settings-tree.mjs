@@ -19,6 +19,7 @@ export const tests = {
     await t.page.click('.visibility-group > summary [data-tree-action="expand"]');
     await t.eval(()=>renderPartToggles());
     t.ok(await t.eval(()=>[...$('.visibility-group').querySelectorAll('details')].every(d=>d.open)),'visibility children retain expansion');
+    t.ok(await t.eval(()=>{const root=$('.visibility-group');root.open=false;rememberPropertyDetails($('#props'));root.open=true;renderPartToggles();return root.open;}),'a refresh keeps a section opened before its toggle event fires');
     // A section that has not been populated yet still uses the global expansion choice.
     await t.page.click('[data-design-kind="label"] > summary');await t.built();
     t.eq(await t.eval(()=>[...$('[data-design-kind="label"]').querySelectorAll('details')].filter(d=>!d.open).map(d=>({key:d.dataset.treeKey,scope:d.dataset.treeScope}))),[],'newly populated section follows expand all');

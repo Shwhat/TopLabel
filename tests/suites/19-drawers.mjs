@@ -1068,7 +1068,7 @@ export const tests = {
         frameField:!!document.querySelector('#props [data-p="drawers.frameWidth"]')};
     }); };
     const framed=await state('framed'), frameless=await state('frameless');
-    t.eq(framed.options,['Surface','Recessed with frame','Recessed without frame']);
+    t.eq(framed.options,['Surface','Recessed with frame','Recessed without frame','Custom (Advanced)']);
     t.ok(framed.frameField&&!frameless.frameField,'frame width shows only with a frame');
     t.near(frameless.front.x1-frameless.front.x0,framed.front.x1-framed.front.x0+2*framed.frame,0.001,'frameless front is wider by both frames');
     t.near(frameless.front.z1-frameless.front.z0,framed.front.z1-framed.front.z0+framed.frame,0.001,'frameless front is taller by the top frame');

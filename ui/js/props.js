@@ -100,10 +100,11 @@ function syncPropertyTree(el) {
     const name=detail.dataset.designKind||detail.dataset.group||detail.dataset.pos||summary.childNodes[0].textContent.trim();
     const scope=parent?parent.dataset.treeScope:name;
     const key=parent?parent.dataset.treeKey+'/'+name:name;
+    const initialized=detail.dataset.treeKey===key;
     detail.dataset.treeScope=scope; detail.dataset.treeKey=key;
-    if(PROPERTY_DETAIL_OPEN.has(key)) detail.open=PROPERTY_DETAIL_OPEN.get(key);
-    else if(PROPERTY_SCOPE_OPEN.has(scope)) detail.open=PROPERTY_SCOPE_OPEN.get(scope);
-    else if(PROPERTY_SCOPE_OPEN.has('*')) detail.open=PROPERTY_SCOPE_OPEN.get('*');
+    if(!initialized && PROPERTY_DETAIL_OPEN.has(key)) detail.open=PROPERTY_DETAIL_OPEN.get(key);
+    else if(!initialized && PROPERTY_SCOPE_OPEN.has(scope)) detail.open=PROPERTY_SCOPE_OPEN.get(scope);
+    else if(!initialized && PROPERTY_SCOPE_OPEN.has('*')) detail.open=PROPERTY_SCOPE_OPEN.get('*');
     if(!parent && !summary.querySelector('[data-tree-action]')) {
       const controls=document.createElement('span');controls.className='tree-section-actions';
       controls.innerHTML=propertyTreeButtons(name);summary.appendChild(controls);
