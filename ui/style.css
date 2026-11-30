@@ -57,11 +57,12 @@ input,textarea{user-select:text}
 #center{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 
 /* work area */
-#workhead{display:flex;gap:10px;align-items:center;background:var(--panel);border-bottom:1px solid var(--line);min-height:32px;padding:0 10px;white-space:nowrap;overflow:hidden;flex:none}
+#workhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--panel);border-bottom:1px solid var(--line);min-height:32px;padding:2px 10px;flex:none}
 .whname{font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis}
 .whsub{color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0}
 .whsp{flex:1}
 #work{flex:1;display:flex;min-height:0;position:relative;background:var(--canvas)}
+#viewerror{position:absolute;top:10px;left:10px;right:10px;padding:8px;background:var(--panel);color:var(--text);border:1px solid var(--line);z-index:2}
 .pane{flex:1;position:relative;min-width:0;min-height:0}
 #work[data-view="2d"] #pane3d,#work[data-view="3d"] #pane2d{display:none}
 #work[data-view="both"] #pane2d{border-right:1px solid var(--line)}
@@ -84,6 +85,9 @@ input,textarea{user-select:text}
 #parttoggles label{display:flex;gap:4px;align-items:center;cursor:pointer}
 #parttoggles i{display:inline-block;width:10px;height:10px;border:1px solid rgba(0,0,0,.4);border-radius:2px}
 .property-group>summary{cursor:pointer;font-weight:600;list-style:revert}
+.design-group>summary{cursor:pointer;font-weight:600}
+.design-group>div,.visibility-group>div{margin-left:12px}
+.design-group .property-group> :not(summary){margin-left:12px}
 .part-control{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .part-control input[type=range]{width:75px}
 
@@ -123,6 +127,8 @@ input,textarea{user-select:text}
 .prow input[type=checkbox]{justify-self:start;width:auto}
 .prow .pair{display:flex;gap:6px;align-items:center;min-width:0}
 .prow .pair select{flex:1}
+.read-only-value{min-width:0;overflow-wrap:anywhere}
+.read-only-value small{color:var(--muted);font-size:10px;white-space:nowrap}
 .ident{font-size:15px;font-weight:600;margin:2px 0 2px;word-break:break-word}
 .sub{color:var(--muted);margin-bottom:6px}
 .lnrow{display:grid;grid-template-columns:110px 1fr 20px;gap:4px;align-items:center;margin:3px 0}

@@ -97,7 +97,7 @@ function switchDesign(kind) {
   PROJECT.active = kind;
   const tab = PROJECT.tabs[kind];
   L = tab.doc; labelId = tab.id; dirty = tab.dirty; undoStack = tab.undo; redoStack = tab.redo;
-  V3.fitted = ''; render(); scheduleAutosave();
+  render(); scheduleAutosave();
 }
 function saveProject() {
   rememberDesign();
@@ -154,6 +154,7 @@ function openProjectFile() {
 }
 function openProject(doc, id) {
   initProject({ schema: doc.schema, active: doc.active, tabs: doc.tabs, id, dirty: false });
+  PREFS.workView=PROJECT.active==='drawers'?'assembly':PROJECT.active; savePrefs();
   V3.fitted = ''; render(); scheduleAutosave();
 }
 function newProject(profile = null) {
@@ -172,6 +173,7 @@ function newProject(profile = null) {
     for (const kind of DESIGN_KINDS) projectDesign(kind);
     applyNewProjectDefaults();
   }
+  PREFS.workView='assembly'; savePrefs();
   V3.fitted=''; render(); scheduleAutosave(); flash('New project');
 }
 function saveProjectProfile() {

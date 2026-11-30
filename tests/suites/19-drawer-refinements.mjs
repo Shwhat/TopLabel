@@ -156,17 +156,35 @@ export const tests = {
     t.ok((await t.page.locator('[data-p="drawers.holderLipThickness"]').getAttribute('title')).includes('0.2 to 5'),'lip limits are shown');
     await t.prop('drawers.autoWallHeight',false);
     t.ok((await t.page.locator('[data-p="drawers.height"]').getAttribute('title')).includes('3 to 300'),'interior height limits are shown');
-    t.ok(!await t.page.locator('[data-p="drawers.holderBackThickness"]').isEditable(),'linked back is read-only');
+    t.ok((await t.page.locator('output[data-p="drawers.holderBackThickness"]').textContent()).includes('Read-only'),'linked back is labeled read-only without an input');
     await t.prop('drawers.holderThicknessLinked',false);
     t.ok(await t.page.locator('[data-p="drawers.holderBackThickness"]').isEditable(),'unlinked back is editable');
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
-    t.ok(!await t.page.locator('[data-p="size.w"]').isEditable(),'auto-fitted divider width is read-only');
+    t.ok((await t.page.locator('output[data-p="size.w"]').textContent()).includes('Read-only'),'auto-fitted divider width is labeled read-only');
     await t.act('sizeDlg');
-    t.ok(!await t.page.locator('#dlg [name="w"]').isEditable() && !await t.page.locator('#dlg [name="scale"]').isEditable(),'driven sizing is also read-only in the size dialog');
+    t.eq(await t.page.locator('#dlg input[type="hidden"][name="w"], #dlg input[type="hidden"][name="scale"]').count(),2,'driven sizing has no visible inputs in the size dialog');
+    t.ok((await t.page.locator('#dlg output').first().textContent()).includes('Read-only'),'dialog labels driven values read-only');
     await t.key('Escape');
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built(); await t.prop('drawers.autoFit',false);
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     t.ok(await t.page.locator('[data-p="size.w"]').isEditable(),'manual divider width is editable');
+  },
+  'work-area views stay independent of settings navigation': async t => {
+    await t.open(); await t.act('newProject');
+    await t.page.click('[data-workview="label"]'); await t.built();
+    const camera=await t.eval(()=>{V3.camera.position.x+=10;V3.controls.update();V3.moved=true;return V3.camera.position.toArray();});
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    t.eq(await t.eval(()=>[L.kind,workViewKind(),VIEW_DOC.kind]),['drawers','label','label'],'editing drawers does not leave the selected label view');
+    t.eq(await t.eval(()=>V3.camera.position.toArray()),camera,'settings navigation does not reset the view camera');
+    await t.page.click('[data-workview="drawers"]'); await t.built();
+    const r=await t.eval(()=>({view:workViewKind(),roles:VIEW_MESHES.map(m=>m.role),keys:VIEW_MESHES.map(m=>m.key)}));
+    t.eq(r.view,'drawers');
+    t.ok(r.roles.includes('tray')&&r.roles.includes('housing'),'drawer view includes bodies and housing');
+    t.ok(!r.roles.includes('divider')&&!r.roles.includes('card-preview')&&!r.keys.some(k=>k.startsWith('label-')),'drawer view excludes labels, dividers and cards');
+    t.eq(await t.page.locator('.visibility-group').count(),1,'model visibility has one shared section');
+    await t.page.click('[data-design-kind="label"] > summary'); await t.built();
+    t.eq(await t.eval(async()=>await exportLabel('png')),null,'PNG export does not capture an unrelated preview');
+    t.ok((await t.page.locator('#st-msg').textContent()).includes('matching work-area view'),'PNG mismatch is explained');
   },
   'projects can be saved to a chosen file and reopened': async t => {
     await t.open(); await t.act('newProject');

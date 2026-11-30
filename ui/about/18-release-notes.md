@@ -2,6 +2,12 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.19.0 (2026-11-29): Independent work-area views
+
+- Choose Assembly, Drawers, Labels or Dividers independently of the hierarchical settings tree; preserve the selected view and camera while navigating settings.
+- Group preview visibility controls together and display driven values as labeled read-only text.
+- Report and check label base thickness without counting raised text or symbols.
+
 ## 0.18.0 (2026-11-29): Project settings and previews
 
 - Group project designs in the Properties tree, show numeric limits on hover and make driven values read-only.

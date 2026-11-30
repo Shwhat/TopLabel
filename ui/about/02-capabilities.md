@@ -58,7 +58,7 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Drawer fronts and top-loading label holders fuse with their trays into one body for export; handles remain separately colorable and label inserts remain separate. Link or independently adjust holder front and back thickness and change the slot gap.
 - Align fronts to housing edges with an adjustable per-edge gap and handles to the bottom. Set divider groove positions individually or with equal gaps, adjust divider height above the drawer, preview a project divider per drawer, and automatically resize the project designs with adjustable label clearances.
 - Optional rear magnet pockets drive both rear wall thicknesses from magnet dimensions and enclosed filament skin; preview-only magnets and reported pause heights help setup. Slicer and physical print verification are necessary.
-- Choose a project or saved label for each drawer and view it straight on in its slot. Resize the project label and divider for the holder and grooves. Raised symbols and text are excluded from label depth scaling, with a warning if the complete label exceeds the slot; unsupported base fits and handle collisions are rejected.
+- Choose a project or saved label for each drawer and view it straight on in its slot. Resize the project label and divider for the holder and grooves. Raised symbols and text are excluded from label dimensions and holder-depth checks; unsupported base fits and handle collisions are rejected.
 - Select separate drawer and housing filament colors, including in color-capable exports. A bundled WUBRG card back is used by default in new drawers.
 - Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.
 - Set printer width, depth, height and plate margin. Warning mode identifies oversized parts on all three axes. Automatic split mode divides oversized tray and housing solids into closed pieces, verifies each piece fits, and gives flat-face adhesive assembly guidance. It refuses cuts through a tray's usable cavity and refuses to split labels, handles, holders and connectors.
@@ -66,9 +66,10 @@ This page lists what TopLabel does in the current version, followed by what is p
 ### Views
 
 - 2D layout with dimensions and layout guides, 3D preview with orbit, pan and zoom, or both side by side.
+- Choose Assembly, Drawers, Labels or Dividers independently of the settings tree; Drawers shows the bodies and housing without labels, dividers or preview cards.
 - Parts can be hidden in the views one by one.
 - Light and dark theme with individually configurable preview background colors.
-- A component settings tree, read-only driven fields and hover hints for numeric limits.
+- A hierarchical component settings tree, a shared visibility section, visibly read-only driven values and hover hints for numeric limits.
 - Panels can be moved to the left, right or bottom dock or floated, by dragging or from a menu, and share a dock as tabs. Named workspaces save panel arrangements and the selected view.
 
 ### Export

@@ -1,12 +1,22 @@
 Feature Requests
 
 Open
-
-- Verify the reported front lip preview scaling visually. Geometry tests confirm that holder, tray, and housing width and height and housing depth remain unchanged when lip thickness changes.
+- Add automatic engineering-style drawings:
+    - Add a drawing view without replacing the existing 2D views.
+    - Include front, side, top and isometric views, plus section views where needed to show hidden features such as magnet cavities.
+    - Dimension all manufacturable features in millimeters. Use quantity and spacing callouts for repeated features.
+    - Dimension the overall bounds, placement and depth of label text and symbols, rather than individual glyph contours.
+    - Let users choose the complete project or selected components for drawing display and export.
+    - Offer PDF, SVG, DXF and PNG exports.
 
 Done
 
-- DONE: Exclude raised text and symbols from label holder depth fitting, restore the base thickness when the holder deepens, and warn when the complete insert exceeds the slot.
+- DONE: Exclude raised text and symbols from a label's reported dimensions and holder-depth checks; raised details alone do not trigger the slot-depth warning.
+- DONE: Label driven values as read-only and display them without editable-looking input boxes.
+- DONE: Group model visibility controls in one section and organize the settings tree hierarchically under Assembly, Drawers, Labels, Dividers and Model Visibility.
+- DONE: Add Assembly, Drawers, Labels and Dividers work-area views; Drawers excludes labels, dividers and preview cards. Keep the chosen view and camera when navigating settings.
+- DONE: Verify the front lip preview scaling report visually; confirmed working. Geometry tests also confirm that holder, tray and housing width and height and housing depth remain unchanged when lip thickness changes.
+- DONE: Exclude raised text and symbols from label holder depth fitting and restore the base thickness when the holder deepens. The warning for raised details is now requested for removal.
 - DONE: With magnets enabled, drive and lock both rear walls from magnet dimensions, clearance, and enclosing skin.
 - DONE: Add theme-matched configurable preview backgrounds and separately selectable drawer and housing colors for preview and color exports.
 - DONE: Bundle the permitted WUBRG card back and use it for new drawers while preserving existing selections.
@@ -14,7 +24,7 @@ Done
 - DONE: Correct the divider preview orientation while retaining its print orientation.
 - DONE: Apply applicable supplied vertical toploader settings as new-project defaults.
 - DONE: Prompt for a project save destination and support reopening a chosen project file.
-- DONE: Exclude raised symbols from label holder depth scaling, retain raised text in the calculation, and warn if the complete label exceeds the slot depth.
+- DONE: Exclude raised symbols from label holder depth scaling. The later fix also excludes raised text; the warning for raised details is now requested for removal.
 - DONE: Automatically space divider slots with equal gaps, including at the front and back of the drawer, when Evenly spaced is selected. Show the calculated spacing as read-only.
 - DONE: Add an adjustable divider height above the drawer edge, defaulting to 10 mm. Extend the divider upward while keeping its bottom fitted inside the drawer.
 - DONE: Add an above-card clearance separate from side clearance, measured from the card top to the housing interior above it, defaulting to 5 mm.

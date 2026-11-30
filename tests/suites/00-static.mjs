@@ -45,7 +45,7 @@ export const tests = {
   },
   'app starts with the design tree, panels and a built label': async t => {
     await t.open();
-    t.eq(await t.eval(() => [...document.querySelectorAll('[data-design-kind] > summary')].map(x => x.textContent)), ['Drawers', 'Labels', 'Dividers']);
+    t.eq(await t.eval(() => [...document.querySelectorAll('[data-design-kind] > summary')].map(x => x.textContent)), ['Assembly', 'Drawers', 'Labels', 'Dividers']);
     t.ok(await t.eval(() => !document.querySelector('#toolbar')), 'no ribbon');
     t.ok(await t.eval(() => MODEL.parts.length >= 2 && MESHES.length >= 2), 'parts built');
     t.ok(await t.eval(() => LIB.ready && LIB.sets.length > 5 && LIB.fonts.length === 33), 'library and fonts');

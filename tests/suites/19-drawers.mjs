@@ -29,7 +29,7 @@ export const tests = {
     await t.act('undo'); await t.act('undo');
     t.near(await t.eval(()=>projectDesign('divider').size.w),78.4,0.011,'undo resizes project divider');
     await t.page.click('[data-design-kind="label"] > summary'); await t.built();
-    t.ok(await t.page.locator('[data-p="size.w"]').isEditable()===false,'automatic label width is read-only');
+    t.ok(await t.page.locator('output[data-p="size.w"]').count()===1,'automatic label width is displayed as read-only text');
     t.near(await t.eval(()=>L.size.w),76.19,0.011,'automatic sizing continues on the label tab');
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     await t.prop('depth.symbol.raise',1);
@@ -239,7 +239,7 @@ export const tests = {
       return {rear:d.drawerRearWall,housingRear:d.housingRearWall,required:d.magnetThickness+2*d.magnetTolerance+2*d.magnetSkin,depth:dims.trayD,interior:d.depth,side:d.wall,closed:drawerMeshIsClosed(tray)&&drawerMeshIsClosed(housing)};
     });
     t.near(r.rear,r.required,0.001,'drawer rear wall follows magnets'); t.near(r.housingRear,r.required,0.001,'housing rear wall follows magnets');
-    t.ok(!await t.page.locator('[data-p="drawers.drawerRearWall"]').isEditable() && !await t.page.locator('[data-p="drawers.housingRearWall"]').isEditable(),'magnet-driven walls are read-only');
+    t.eq(await t.page.locator('output[data-p="drawers.drawerRearWall"], output[data-p="drawers.housingRearWall"]').count(),2,'magnet-driven walls are displayed as read-only text');
     t.near(r.depth-r.side-r.rear,r.interior,0.001,'rear thickness preserves interior depth');
     t.ok(r.closed,'both magnet-bearing parts remain closed');
     await t.prop('drawers.magnetCount',0);
@@ -370,7 +370,7 @@ export const tests = {
     t.near(r.thickness,1.4,0.001,'lip thickness');
     t.near(r.back,1.4,0.001,'linked back matches the front lip'); t.near(r.front,5.2,0.001,'face grows while preserving the slot gap');
     t.ok(r.depth<=r.gap-0.2+0.001&&r.clear,'base fits without intersecting the holder');
-    t.ok(r.warning.some(w=>w.includes('including raised symbols')),'an oversized symbol produces a warning');
+    t.ok(!r.warning.some(w=>w.includes('including raised symbols')),'raised symbols do not produce a holder-depth warning');
     await t.prop('drawers.holderThicknessLinked',false); await t.prop('drawers.holderBackThickness',1);
     await t.prop('drawers.holderSlotGap',3);
     t.near(await t.eval(()=>L.drawers.frontThickness),5.4,0.001,'independent back and gap drive face thickness');
@@ -566,10 +566,11 @@ export const tests = {
       return {error,depth:b.y1-b.y0,warnings:model.warnings};
     });
     t.ok(/does not fit.*insert depth/.test(r.error),'original-size inserts that are too thick are rejected');
+    t.ok(r.error.includes('40 x 50 x 4 mm'),'fit error reports base thickness rather than raised details');
     t.ok(r.depth<=2.501,'scale-to-fit reduces the base depth');
-    t.ok(r.warnings.some(w=>w.includes('including raised symbols')),'raised symbol overhang is reported');
+    t.ok(!r.warnings.some(w=>w.includes('including raised symbols')),'raised details do not produce a holder-depth warning');
   },
-  'label holder fitting excludes raised symbols and warns about physical depth': async t => {
+  'label holder fitting excludes raised symbols and text from dimensions': async t => {
     await t.open(); await t.pickSet('NEO');
     const r=await t.eval(async()=>{
       const doc=drawerDefaults(),d=doc.drawers,label=clone(L);
@@ -601,14 +602,14 @@ export const tests = {
     t.near(r.fitSymbol,3,0.001,'project fitting retains symbol height');
     t.near(r.baseDepth,1.5,0.01,'drawer scaling ignores raised symbol depth');
     t.near(r.symbolRaise,3,0.01,'drawer scaling retains the raised symbol');
-    t.ok(r.warning.some(w=>w.includes('including raised symbols'))&&r.originalWarning.some(w=>w.includes('including raised symbols')),'both fit modes warn about physical interference');
+    t.ok(!r.warning.some(w=>w.includes('holder depth'))&&!r.originalWarning.some(w=>w.includes('holder depth')),'neither fit mode warns about raised details');
     t.ok(r.thickBase<4&&r.thickText===3&&r.thickSync,'base fits while raised text and linked depths remain unchanged');
     t.near(r.thickSymbol,3,0.001,'project depth fitting does not shrink the symbol');
     t.near(r.scaledSymbolRaise,3,0.01,'drawer depth fitting does not shrink the symbol');
-    t.ok(r.scaledWarnings.some(w=>w.includes('including raised symbols')),'depth-scaled labels still warn');
-    t.ok(r.projectWarnings.some(w=>w.includes('including raised symbols')),'automatically fitted project labels warn too');
+    t.ok(!r.scaledWarnings.some(w=>w.includes('holder depth')),'depth-scaled labels do not warn about raised details');
+    t.ok(!r.projectWarnings.some(w=>w.includes('holder depth')),'automatically fitted project labels do not warn about raised details');
     t.eq([r.textBase,r.textRaise],[1.5,3],'raised text does not affect project base fitting');
-    t.ok(r.textWarnings.some(w=>w.includes('raised symbols and text')),'raised text alone triggers the physical-depth warning');
+    t.ok(!r.textWarnings.some(w=>w.includes('holder depth')),'raised text alone does not trigger a depth warning');
   },
   'floor and side patterns cut watertight holes independently': async t => {
     await t.open(); await t.act('newDrawers');

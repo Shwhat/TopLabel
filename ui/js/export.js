@@ -219,6 +219,7 @@ function dxfText(model) {
 }
 // a picture of the 3D preview, 1600 pixels wide; without WebGL, a picture of the top view
 async function pngImage(model, name) {
+  if(VIEW_DOC && VIEW_DOC.kind!==L.kind && L.kind!=='drawers') throw new Error('Select the matching work-area view before exporting a PNG.');
   if (V3.renderer) {
     const r = V3.renderer, el = r.domElement, w0 = el.clientWidth || 800, h0 = el.clientHeight || 600, W = 1600, H = Math.round(W * h0 / w0);
     r.setSize(W, H, false); V3.camera.aspect = W / H; V3.camera.updateProjectionMatrix(); paint3D();
@@ -267,8 +268,11 @@ async function exportLabel(fmt = PREFS.exportFmt) {
     if (fmt !== 'bambu') { flash('Drawer systems export as Bambu Studio 3MF only.'); return null; }
     return exportDrawers();
   }
-  if (building || !MODEL) { await runBuild(); }
-  if (!MESHES.length) { flash('Nothing to export'); return null; }
+  if (pendingBuild || building || !MODEL) { await runBuild(); }
+  if (!MESHES.length) { flash(BUILD_ERR || 'Nothing to export'); return null; }
+  if (fmt === 'png' && VIEW_DOC && VIEW_DOC.kind !== L.kind) {
+    flash('Select the matching work-area view before exporting a PNG.'); return null;
+  }
   const file = await exportFile(L, MODEL, MESHES, fmt, fmt === 'bambu' ? await snapshotPNG() : null);
   download(file.name, file.blob);
   flash('Exported ' + file.name);
