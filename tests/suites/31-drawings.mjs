@@ -17,6 +17,7 @@ export const tests = {
     t.eq(await t.page.getAttribute("#work", "data-view"), "drawings");
     t.eq(await t.page.locator("#dlg").evaluate((dialog) => dialog.open), false);
     await t.page.selectOption("#drawing-scope", "label");
+    await t.page.waitForFunction(() => !drawingBusy);
     const count = await t.eval(() => drawingPages.length);
     t.ok(count > 5, "separate view and schedule pages");
     t.eq(await t.eval(() => [drawingPages[0].width, drawingPages[0].height]), [279.4, 215.9]);
@@ -46,6 +47,7 @@ export const tests = {
       t.ok(zip.bytes.includes(Buffer.from("page " + count + "." + format)));
     }
     await t.page.selectOption("#drawing-scope", "selected");
+    await t.page.waitForFunction(() => !drawingBusy);
     await t.page.locator("[data-drawing-part]").evaluateAll((inputs) => {
       window.drawingTestKeys = inputs.map((input) => input.dataset.partKey);
     });
@@ -68,6 +70,7 @@ export const tests = {
     await t.page.fill('[data-drawing-setting="margin"]', "15");
     await t.page.locator('[data-drawing-setting="margin"]').dispatchEvent("change");
     await t.page.selectOption("#drawing-scope", "divider");
+    await t.page.waitForFunction(() => !drawingBusy);
     await t.page.click('[data-drawing-page-button="1"]');
     t.eq(await t.eval(() => [drawingPages[0].width, drawingPages[0].height]), [279.4, 431.8]);
     t.eq(await t.eval(() => PROJECT.drawings.page), 1, "selected page before save");
