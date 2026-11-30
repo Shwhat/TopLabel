@@ -6,7 +6,7 @@ TopLabel has a menu bar, the Sets panel on the left, the work area in the middle
 
 | Menu | Items |
 |---|---|
-| File | New label, New divider, New drawer system, Open saved design or project, Open project file, Save, Save as, Save project, Rename label, Delete saved label |
+| File | New label, New divider, New drawer system, Open saved design or project, Open project or settings file, Save, Save as, Save project, Rename label, Delete saved label |
 | Edit | Undo, Redo, Add a set symbol row, Add a text row, Add a set code row, Add a mana symbols row, Add a symbol grid row, Reset label to defaults |
 | Label | Size, Layout, Save layout, Make layout the default, Manage layouts, Depth, Save depth profile, Save size preset, Save divider shape, Manage presets, Filament colors, Two-tone symbol on or off |
 | Library | Refresh library, Library information, Fonts, Upload SVG symbol, Upload font, Uploads, Show sets, Show lands and watermarks |
@@ -30,7 +30,7 @@ The Drawers, Labels and Dividers headings in the Properties tree switch between 
 | View | Shows |
 |---|---|
 | 2D layout | The label from above in its filament colors, with its width and height. Layout guides show the margin (white), the symbol area (blue), the text area (orange) and, on dividers, the pattern area (green). Engraved parts are shown darker. Items can be picked, moved, scaled and turned here (see [Layout rows and auto-fit](/about/layout)). For a divider, Back shows the back face as seen from behind. |
-| 3D preview | The label as it will print. Drag to turn it, right drag or Shift drag to move it, and use the wheel to zoom. Model visibility and opacity in Properties controls the preview. Right-click a part (a click without dragging) for its menu. |
+| 3D preview | The label as it will print. Drag to turn it, right drag or Shift drag to move it, and use the wheel to zoom. Model visibility and opacity in Properties controls the preview. Right-click a part (a click without dragging) for its menu. Click a face of the orientation cube for a straight-on view, **Iso** for an isometric view, or **Fit** to reset the camera and fit the model. |
 
 ## Properties panel
 
@@ -57,9 +57,9 @@ The three panels (Sets, Properties, Saved labels) sit in three docks: left, righ
 
 ## Preview positions
 
-Under **Model visibility and opacity**, **Preview positions** selects a drawer by its row-column name. **Drawer opening** ranges from closed at 0% to the full tray length at 100%, with a millimeter option. Switching units keeps the physical position. The bottom-right drawer starts 50% open and the others closed.
+Under **Model visibility and opacity**, **Preview positions** selects a drawer by its row-column name. **Drawer opening** ranges from closed at 0% to the full tray length at 100%, with a millimeter option. Switching units keeps the physical position. Drawer 1-1 starts 50% open and the others closed. Saved preview positions are restored when a project opens.
 
-Each drawer has its own **Divider depth from front**, **Divider lift**, **Card depth from front**, and **Card lift** controls. Depth is measured along the usable interior from its front. Lift is measured upward from the original seated position, with 100% equal to the displayed object's height. Each control supports percent or millimeters. Divider positioning can show it between slots. The divider and example card follow the drawer as it opens. Enable divider slots to show its controls.
+Each drawer has its own **Divider slot**, **Divider lift**, **Card depth from front**, and **Card lift** controls. Divider slots are numbered from the front. Previously saved divider depths snap to the nearest slot when a project opens. Card depth and lift support percent or millimeters. Lift is measured upward from the seated position. The divider and example card follow the drawer as it opens. Enable divider slots to show its controls.
 
 The controls update the preview directly and keep the camera. **Reset this drawer** restores its initial opening and the original divider and card positions. Settings save with the project. Printable meshes retain their original placement; existing current-view image exports reflect the visible view.
 

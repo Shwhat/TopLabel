@@ -80,6 +80,18 @@ input,textarea{user-select:text}
 #view2d{position:absolute;inset:0;width:100%;height:100%;display:block}
 #view3d{position:absolute;inset:0}
 #view3d canvas{display:block}
+.view-cube-nav{position:absolute;top:8px;right:8px;display:grid;justify-items:center}
+.view-cube-stage{width:90px;height:83px;display:grid;place-items:center;perspective:320px;pointer-events:none}
+.view-cube{position:relative;width:42px;height:42px;transform-style:preserve-3d}
+.view-cube button{position:absolute;inset:0;border:1px solid #626e7d;background:#e5edf7;color:#202a36;font:600 10px system-ui;cursor:pointer;backface-visibility:hidden;pointer-events:auto}
+.view-cube button:hover,.view-cube button:focus-visible{background:#b2d2ff}
+.view-cube [data-cube-view=front]{transform:translateZ(21px)}
+.view-cube [data-cube-view=back]{transform:rotateY(180deg) translateZ(21px)}
+.view-cube [data-cube-view=left]{transform:rotateY(-90deg) translateZ(21px)}
+.view-cube [data-cube-view=right]{transform:rotateY(90deg) translateZ(21px)}
+.view-cube [data-cube-view=top]{transform:rotateX(90deg) translateZ(21px)}
+.view-cube [data-cube-view=bottom]{transform:rotateX(-90deg) translateZ(21px)}
+.view-cube-actions{display:flex;gap:4px}
 .v3msg{padding:30px;color:#fff;max-width:420px}
 .v2base{stroke:none}
 .v2part{stroke:none}

@@ -2,6 +2,14 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.29.0 (2026-11-30): Project saves, divider controls and 3D navigation
+
+- Download project files when the native file picker is unavailable. Keep server storage and supported native file saving available.
+- Repair point contacts in the Mountain symbol and its base pocket so both meshes can be exported.
+- Open drawer 1-1 halfway by default. Select divider preview slots by number and fit dividers automatically to 3 mm below the housing ceiling, with a manual height option.
+- Restore filament colors, part opacity and drawer label assignments from settings JSON.
+- Add an orientation cube to each 3D preview and simplify the label holder and pull handle names in the parts list.
+
 ## 0.28.2 (2026-11-30): Audit fixes and drawing documentation
 
 - Protect saved stores after read failures, keep failed label saves out of the saved list, and retain the unsaved marker for edits made during saving.

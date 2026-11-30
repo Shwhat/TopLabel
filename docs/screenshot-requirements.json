@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.29.0": {
+      "reason": "The 3D orientation cube, divider slot selector, automatic divider height and simplified part names change the visible drawer workspace.",
+      "screenshots": [
+        "drawer-assembly",
+        "drawer-preview-positions",
+        "drawer-grooves",
+        "workspace-visibility"
+      ]
+    },
     "0.28.2": {
       "reason": "Audit fixes add visible mesh warnings and export protection; the new drawing guide documents overall dimension schedules. Storage/import recovery and stale-drawing blocking are primarily failure safeguards rather than new normal workflows.",
       "screenshots": [

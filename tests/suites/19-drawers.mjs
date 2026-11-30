@@ -145,14 +145,14 @@ export const tests = {
     await t.prop('drawers.slotCount',0);
     t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='divider').length),0);
   },
-  'preview opens only the bottom-right drawer without changing exported parts': async t => {
+  'preview opens only drawer 1-1 without changing exported parts': async t => {
     await t.open(); await t.act('newDrawers'); await t.prop('drawers.rows',2);
     const r=await t.eval(()=>{
       const d=L.drawers, tray=i=>MODEL.meshes.find(m=>m.key===`drawer-${i}`), shown=i=>MESHES.find(m=>m.key===`drawer-${i}`);
       return Array.from({length:4},(_,i)=>meshBounds([shown(i+1)]).y0-meshBounds([tray(i+1)]).y0);
     });
     const d=await t.eval(()=>L.drawers);
-    for(let i=0;i<4;i++) t.near(r[i],d.pullOut-(i===1?(d.depth+d.drawerRearWall)/2:0),0.001,'preview-only drawer offset');
+    for(let i=0;i<4;i++) t.near(r[i],d.pullOut-(i===0?(d.depth+d.drawerRearWall)/2:0),0.001,'preview-only drawer offset');
     t.ok(await t.eval(()=>MODEL.meshes.every(m=>m.role!=='card-preview'&&m.role!=='cavity-preview')),'preview aids are excluded from print exports');
   },
   'preview controls independently change opacity and cavity visibility': async t => {

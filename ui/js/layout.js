@@ -295,7 +295,7 @@ async function buildLabel(l) {
   // keep every element inside the label (a divider's content stays in its solid top band)
   let keep = isDiv ? gInter(shape, gRect(size.w, num(l.div.band, 12), 0, 0, size.h / 2 - num(l.div.band, 12) / 2)) : outline;
   if (edge) keep = gInter(keep, insetOutline(outline, edge.r + 0.05));
-  for (const e of elements) { e.paths = gInter(e.paths, keep); e.side = 'top'; }
+  for (const e of elements) { e.paths = separateOutlineContacts(gInter(e.paths, keep)); e.side = 'top'; }
   // a divider can carry the same content on its back, mirrored so it reads from behind, flush or engraved
   if (isDiv && l.div.back && l.div.back.mode !== 'off') {
     const bs = Math.max(0, num(l.div.back.sink, 0.5));
