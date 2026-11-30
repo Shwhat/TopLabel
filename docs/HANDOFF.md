@@ -1,6 +1,10 @@
 # TopLabel handoff
 
-Version 0.26.0, 2026-11-30. This document is updated with every build.
+Version 0.27.0, 2026-11-30. This document is updated with every build.
+
+## Adjustable preview positions in 0.27.0
+
+`PROJECT.preview` stores per-row-column preview positions independently of design documents. `preview.js` normalizes the settings, measures travel and object bounds, renders controls in Model visibility and opacity, and translates copies of assembled meshes. Full drawer opening uses tray length, front-to-back positioning uses usable interior depth, and lift uses the displayed object's height. Percent/mm switching preserves physical distance. The bottom-right drawer defaults to 50% and others to closed. Divider and card defaults retain their previous automatic placement. Position changes update existing Three.js object transforms, preserve the camera and skip solid rebuilds. Model/export meshes stay untouched. Current-view image exports continue to depict the preview. Project saves, files, profiles and autosaves include preview settings.
 
 ## Housing wall upgrade in 0.26.0
 
