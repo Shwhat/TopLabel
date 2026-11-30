@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.22.0, 2026-11-29. This document is updated with every build.
+Version 0.23.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -100,6 +100,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
 - The Mountain basic land label's base and symbol each have one edge not shared by exactly two triangles (the engraved Foundations demo was fixed in 0.22.0 by the triangulation fallback). They export and slice as labels; since 0.19.1 drawer labels have their own `label` role and are never sent to the drawer body union, so this no longer blocks drawer exports.
 
+## Resolved reports in 0.23.0
+
+- Front edges (`frontEdge` square, round or chamfer; `frontEdgeSize`), front corner radius (`frontCornerRadius`), handle fillet (`handleFillet`) and `autoEdges`. Limits come from `drawerEdgeLimits`; `applyDrawerAutoEdges` drives the sizes when `autoEdges` is on (called from the Properties change handler, new drawers and new projects).
+- `drawerShapeEdges` runs after every drawer is built. It intersects each front plate and holder piece with a convex envelope (`drawerFrontEnvelope`, the hull of inset rings at the face and back), adds each handle's fillet (slices of the handle at the face, hulled per convex piece, offset in eight concave steps, clipped to the flat face), and in the framed position adds rounded corner fillers to the housing recesses. The shaped meshes keep their keys and roles, so the fused export body and separate handle stay as before.
+- The curved pull profile has 24 sides instead of 12.
+
 ## Resolved reports in 0.22.0
 
 - Divider bottom offset (`dividerBottomOffset`, default the clearance): `drawerDividerOffset`, `drawerDividerOffsetLimits` and `clampDrawerDividerOffset` in `drawers.js`; used by divider fitting in `projects.js` (height and tab height) and placement. Out-of-range input is refused by validation; other edits clamp it with a message.
@@ -174,7 +180,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1, 0.21.1 builds item 3 and 0.22.0 builds item 5 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
+0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1, 0.21.1 builds item 3, 0.22.0 builds item 5 and 0.23.0 builds items 6, 7 and 8 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
 
 0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; since 0.21.1 card backs cannot be uploaded.
 

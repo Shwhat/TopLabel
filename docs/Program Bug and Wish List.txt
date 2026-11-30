@@ -4,6 +4,9 @@ Open
 
 Done
 
+- DONE (0.23.0): Round or chamfer drawer front edges on the face and back (bottom square) and round the front's top corners.
+- DONE (0.23.0): Blend every handle into the front face with a fillet.
+- DONE (0.23.0): Add automatic edge sizes for the tray, front and handle fillet.
 - DONE (0.22.0): Add a divider bottom offset from the drawer floor, limited to the bottom of the divider grooves.
 - DONE (0.22.0): Fix open divider and label faces where pattern holes are cut off by the same border.
 - DONE (0.21.1): Remove card image uploads; Card back is the bundled WUBRG back or the Generic card.

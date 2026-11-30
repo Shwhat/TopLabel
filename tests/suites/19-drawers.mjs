@@ -320,18 +320,20 @@ export const tests = {
       }
       const oriented = [...edges.values()].every(value=>value===0);
       geometry.dispose(); mesh.material.dispose();
-      return { interior: MODEL.info.interior, body: [b.x1-b.x0,b.y1-b.y0,b.z1-b.z0], front: [f.x1-f.x0,f.z1-f.z0], depth: b.y1-holder.y0, handle: [h.x1-h.x0,holder.y0-h.y0,h.z1-h.z0], empty, oriented };
+      return { interior: MODEL.info.interior, body: [b.x1-b.x0,b.y1-b.y0,b.z1-b.z0], front: [f.x1-f.x0,f.z1-f.z0], depth: b.y1-holder.y0, handle: [h.x1-h.x0,holder.y0-h.y0,h.z1-h.z0], empty, oriented, fillet: L.drawers.handleFillet };
     });
     t.eq(result.interior,[76.7,220,65]);
     result.body.forEach((v,i)=>t.near(v,[83.7,223.5,67][i],0.01,'tray exterior'));
     result.front.forEach((v,i)=>t.near(v,[92.35,115.15][i],0.01,'front exterior'));
     t.near(result.depth,227.5,0.01,'drawer depth excluding pull');
-    result.handle.forEach((v,i)=>t.near(v,[63,15.9,6][i],0.15,'pull dimensions'));
+    t.near(result.fillet,2,0.001,'the automatic fillet is half the grip, at most 2 mm');
+    result.handle.forEach((v,i)=>t.near(v,[63+2*result.fillet,15.9,6+result.fillet][i],0.15,'pull dimensions with the fillet at the front'));
     t.ok(result.empty,'the curved pull has an open grip');
     t.ok(result.oriented,'the pull has consistent mesh winding');
   },
   'curved pull shape and grip width change a closed handle and survive project saving': async t => {
     await t.open(); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    await t.prop('drawers.autoEdges',false); await t.prop('drawers.handleFillet',0);
     const before=await t.eval(()=>Array.from(MODEL.meshes.find(m=>m.key==='handle-1').pos));
     await t.prop('drawers.handleCurve',0.5); await t.prop('drawers.handleGrip',4);
     const r=await t.eval(async()=>{
@@ -1057,6 +1059,77 @@ export const tests = {
     t.near(clamped.offset,clamped.grooveBottom,0.001,'a taller groove clamps the offset to the new groove bottom');
     await t.prop('drawers.slotCount',0);
     t.ok(!(await state()).field,'the field is hidden without divider slots');
+  },
+  'front edges and top corners shape the face and back and keep the fused body closed': async t => {
+    await t.open(); await t.act('newDrawers'); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
+    await t.prop('drawers.autoEdges',false);
+    const square=await t.eval(()=>meshBounds(MODEL.meshes.filter(m=>m.key==='front-1'||m.key==='holder-1')));
+    const measure=()=>t.eval(async()=>{
+      const d=L.drawers, s=d.frontEdge==='square'?0:d.frontEdgeSize, front=MODEL.meshes.find(m=>m.key==='front-1');
+      const pieces=MODEL.meshes.filter(m=>m.key==='front-1'||m.key==='holder-1'), b=meshBounds(pieces), yf=b.y0, yb=meshBounds([front]).y1;
+      const at=y=>{const out=[];for(const m of pieces)for(let i=0;i<m.pos.length;i+=3)if(Math.abs(m.pos[i+1]-y)<1e-3)out.push([m.pos[i],m.pos[i+2]]);return out;};
+      const face=at(yf), back=at(yb).filter(([x,z])=>true);
+      const fused=await drawerFuseGroup(drawerExportGroups(MODEL).find(g=>g.key==='drawer-1')), body=fused.meshes.find(m=>m.role==='tray');
+      return {s,b,face:{x0:Math.min(...face.map(p=>p[0])),x1:Math.max(...face.map(p=>p[0])),z0:Math.min(...face.map(p=>p[1])),z1:Math.max(...face.map(p=>p[1]))},
+        backX0:Math.min(...at(yb).map(p=>p[0])),corner:face.some(([x,z])=>Math.hypot(x-(b.x0+s),z-(b.z1-s))<0.1),
+        closed:pieces.every(drawerMeshIsClosed)&&drawerMeshIsClosed(body),housingClosed:MODEL.meshes.filter(m=>m.role==='housing').every(drawerMeshIsClosed),
+        limit:drawerEdgeLimits(d)};
+    });
+    for(const style of ['round','chamfer']) {
+      await t.prop('drawers.frontEdge',style); await t.prop('drawers.frontEdgeSize',0.3); await t.prop('drawers.frontCornerRadius',2);
+      const r=await measure();
+      t.near(r.s,0.3,0.001,`${style} edge size is set`);
+      for(const k of ['x0','x1','y0','z0','z1']) t.near(r.b[k],square[k],0.001,`${style}: the front keeps its outer size (${k})`);
+      t.near(r.face.x0,r.b.x0+0.3,0.002,`${style}: the face is inset on the left`); t.near(r.face.x1,r.b.x1-0.3,0.002,`${style}: the face is inset on the right`);
+      t.near(r.face.z1,r.b.z1-0.3,0.002,`${style}: the face is inset at the top`); t.near(r.face.z0,r.b.z0,0.002,`${style}: the bottom edge stays square`);
+      t.near(r.backX0,r.b.x0+0.3,0.002,`${style}: the back edges match the face`);
+      t.ok(!r.corner,`${style}: the top corners are rounded`);
+      t.ok(r.closed,`${style}: front, holder and fused drawer body are closed`);
+    }
+    const limit=(await measure()).limit.edge;
+    await t.prop('drawers.frontEdgeSize',limit+0.5);
+    t.near(await t.eval(()=>L.drawers.frontEdgeSize),0.3,0.001,'sizes over the limit are refused');
+    await t.prop('drawers.frontPosition','framed'); await t.prop('drawers.frameWidth',1.5);
+    t.ok((await measure()).housingClosed,'the framed housing with rounded recess corners is closed');
+  },
+  'handle fillets blend every handle style into the front without going below it': async t => {
+    await t.open(); await t.act('newDrawers'); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
+    for(const style of ['loop','square','angled','bar','knob','recessed']) {
+      await t.prop('drawers.handle',style);
+      const info=()=>t.eval(()=>{const hs=MODEL.meshes.filter(m=>m.key==='handle-1'), f=meshBounds([MODEL.meshes.find(m=>m.key==='front-1')]), b=meshBounds(hs);
+        return {w:b.x1-b.x0,z0:b.z0,y1:b.y1,frontZ0:f.z0,face:f.y0,closed:hs.every(drawerMeshIsClosed),fillet:L.drawers.handleFillet,parts:MODEL.parts.filter(p=>p.key==='handle-1').length};});
+      const withFillet=await info();
+      await t.prop('drawers.autoEdges',false); await t.prop('drawers.handleFillet',0);
+      const plain=await info();
+      await t.prop('drawers.autoEdges',true);
+      t.ok(withFillet.fillet>0,`${style}: an automatic fillet is set`);
+      t.ok(withFillet.w>plain.w+withFillet.fillet*0.5,`${style}: the fillet flares the handle at the front`);
+      t.ok(withFillet.closed,`${style}: the handle with its fillet is closed`);
+      t.ok(withFillet.z0>=withFillet.frontZ0-1e-3,`${style}: the fillet does not go below the front`);
+      t.ok(withFillet.y1<=withFillet.face+0.051,`${style}: the fillet does not reach into the front`);
+      t.eq(withFillet.parts,plain.parts,`${style}: the handle stays a separate part`);
+    }
+  },
+  'automatic edge sizes follow the drawer and stay within their limits': async t => {
+    await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    const sizes=()=>t.eval(()=>{const d=L.drawers;return {auto:d.autoEdges,outside:d.outsideRadius,inside:d.insideRadius,edge:d.frontEdgeSize,corner:d.frontCornerRadius,fillet:d.handleFillet,
+      readonly:['outsideRadius','insideRadius','handleFillet'].every(k=>document.querySelector(`#props output[data-p="drawers.${k}"]`)),
+      closed:MODEL.meshes.filter(m=>['tray','front','holder','handle'].includes(m.role)).every(drawerMeshIsClosed)};});
+    let r=await sizes();
+    t.ok(r.auto&&r.readonly,'automatic sizes are on by default and read-only');
+    t.near(r.outside,0.77,0.001,'tray edges are 25% of the 3.1 mm wall'); t.near(r.inside,0.77,0.001,'inside edge matches');
+    t.near(r.fillet,2,0.001,'the fillet is half the grip, at most 2 mm');
+    t.eq([r.edge,r.corner],[0,0],'square fronts have no edge size or corner radius');
+    await t.prop('drawers.frontEdge','round');
+    r=await sizes();
+    t.near(r.edge,0.6,0.001,'front edges are 25% of the front thickness, reduced to keep 0.4 mm of the label lip');
+    t.near(r.corner,0.6,0.001,'the corner radius follows the front edge size');
+    t.ok(r.closed,'the drawer parts are closed');
+    for(const wall of [2,6]) { await t.prop('drawers.wall',wall); r=await sizes(); t.near(r.outside,Math.min(0.25*wall,(wall-0.4)/2,1.19),0.011,`tray edges follow a ${wall} mm wall`); t.ok(r.closed,`parts are closed with a ${wall} mm wall`); }
+    await t.prop('drawers.autoEdges',false);
+    const off=await sizes();
+    t.ok(!off.readonly,'turning automatic sizes off makes them editable');
+    t.eq([off.outside,off.edge,off.fillet],[r.outside,r.edge,r.fillet],'the last automatic sizes are kept');
   },
   'a thicker rear wall keeps the inside rim blend without a ledge': async t => {
     await t.open(); await t.act('newDrawers');

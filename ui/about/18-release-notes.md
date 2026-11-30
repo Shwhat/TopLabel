@@ -2,6 +2,14 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.23.0 (2026-11-29): Front edges, handle fillets and automatic edge sizes
+
+- Front edges rounds or chamfers the top, left and right edges of each drawer front on its face and back; the bottom edge stays square.
+- Front corner radius rounds the front's top corners; the framed housing recess follows it.
+- Every handle blends into the front with a fillet, set by Fillet to front.
+- Automatic edge sizes (on by default) sets the tray, front and fillet sizes from the wall, front and handle thickness.
+- The curved pull has a smoother cross-section.
+
 ## 0.22.0 (2026-11-29): Divider bottom offset
 
 - Divider bottom offset raises the divider's bottom edge above the drawer floor, from the drawer clearance up to the bottom of the grooves, without moving its top.

@@ -38,7 +38,7 @@ function applyNewProjectDefaults() {
     holderLipWidth:3,holderLipThickness:1,holderBackThickness:1,holderSlotGap:2.3,holderThicknessLinked:true,
     connectors:false,depthDriver:'housing',housingDepth:295,labels:[{labelId:'__project',labelName:'Project label'}]});
   d.drawerRearWall=d.housingRearWall=d.magnetThickness+2*d.magnetTolerance+2*d.magnetSkin;
-  applyDrawerObjectSizing(d); syncDrawerDepth(d); validateDrawerSystem(d);
+  applyDrawerObjectSizing(d); applyDrawerAutoEdges(d); syncDrawerDepth(d); validateDrawerSystem(d);
   fitDocumentToDrawer(label,d,true); fitDocumentToDrawer(divider,d,true);
 }
 function projectDesign(kind) {

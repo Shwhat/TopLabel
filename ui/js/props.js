@@ -28,6 +28,9 @@ function propertyLimits(path) {
     'drawers.slotDepth':d && d.slotCount ? 'Greater than inside corner size; must leave 0.4 mm of wall' : 'Greater than 0 mm',
     'drawers.slotHeight':d && d.slotCount ? 'Greater than corner sizes; must leave 0.5 mm above the floor' : 'Greater than 0 mm',
     'drawers.dividerExposedHeight':'0 to 300 mm',
+    'drawers.frontEdgeSize':d ? `0, or 0.2 to ${r2(drawerEdgeLimits(d).edge)} mm` : '0, or at least 0.2 mm',
+    'drawers.frontCornerRadius':d ? `0 to ${r2(drawerEdgeLimits(d).corner)} mm` : '0 mm or more',
+    'drawers.handleFillet':'0 to 5 mm',
     'drawers.dividerBottomOffset':d ? `${r2(drawerDividerOffsetLimits(d)[0])} (drawer clearance) to ${r2(drawerDividerOffsetLimits(d)[1])} mm (bottom of the grooves)` : 'From the drawer clearance to the bottom of the grooves',
     'drawers.handleX':'Must fit across the front','drawers.handleZ':'Must fit on the front',
     'drawers.handleCurve':'0 to 0.5','drawers.handleGrip':'0 for automatic, otherwise at least 0.5 mm; maximum depends on the handle',
@@ -273,6 +276,7 @@ propsEl.addEventListener('change', e => {
     let fits=[], offsetClamped=false;
     try {
       applyDrawerObjectSizing(candidate);
+      applyDrawerAutoEdges(candidate);
       if (p !== 'drawers.dividerBottomOffset') offsetClamped=clampDrawerDividerOffset(candidate);
       if (t.hasAttribute('data-drawer-preset') || ['drawers.objectWidth','drawers.objectHeight','drawers.orientation','drawers.autoWallHeight','drawers.height'].includes(p)) {
         const dims=drawerDimensions(candidate), wall=dims.housingWall;
