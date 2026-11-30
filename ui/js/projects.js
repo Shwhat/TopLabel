@@ -30,7 +30,7 @@ function applyNewProjectDefaults() {
     doc.symbol.slot=slot(2); doc.symbol.slot2=slot(3); doc.text.slot=slot(2);
     for(const item of textItems(doc)) item.slot=slot(2);
   }
-  Object.assign(d,{columns:1,rows:1,housing:'single',wall:3.1,frontThickness:4.3,frontSurroundThickness:4.2,frontGap:1,frameWidth:0.8,
+  Object.assign(d,{columns:1,rows:1,housing:'single',wall:3.1,frontThickness:4.3,frontSurroundThickness:4.2,frontGap:1,recessFront:true,recessFrame:false,frameWidth:0.8,
     perforation:{floor:'square',sides:'solid',w:6,h:6,cx:8,cy:8,stagger:true,border:2},outsideRadius:1.5,
     slotCount:27,slotWidth:2,slotDepth:1.2,slotHeight:30,magnetCount:2,
     cardWidth:76,cardHeight:100,cardThickness:1.6,handleWidth:63,handleHeight:6,handleDepth:15.9,

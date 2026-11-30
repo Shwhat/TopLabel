@@ -4,6 +4,8 @@ Open
 
 Done
 
+- DONE (0.21.0): Make every drawer front the same size and centered on its tray so any drawer fits any slot.
+- DONE (0.21.0): Add Front position with a Recessed without frame choice that removes the frame on the top and sides, keeps the housing below the front, and is the default.
 - DONE (0.19.1): Fix entire drawer system export failing with "Base 1-1 is not a closed mesh"; drawer labels export as separate colored parts, face up.
 - DONE (0.19.1): Blend the inside rim of a thicker rear wall like the side walls, without a ledge.
 - DONE: Add automatic engineering-style drawings:

@@ -2,6 +2,12 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.21.0 (2026-11-29): Interchangeable drawers and frameless fronts
+
+- Front position replaces Recess fronts into housing, with Surface, Recessed with frame and Recessed without frame. Without a frame, the front reaches over the housing walls on the top and sides while the housing below the front stays unchanged.
+- New drawers and new projects use Recessed without frame.
+- Fixed: in housings with several columns or rows, fronts were off center and drawers from different slots were different parts. Every front is now the same size and centered on its tray, so any drawer fits any slot.
+
 ## 0.19.1 (2026-11-29): Drawer export and rim fixes
 
 - Fixed: exporting an entire drawer system could stop with "Base 1-1 is not a closed mesh" for some labels, such as basic land labels.

@@ -10,7 +10,17 @@ Choose a toploader (100 x 76 mm) or sleeved card (93 x 67 mm) or enter a custom 
 
 Choose either outside housing depth or closed overall assembly depth as the editable depth. Overall depth includes the handle and any rear connectors. The other depth and the usable drawer depth are calculated. A standalone new drawer starts with a 76.7 x 220 x 65 mm interior; a new project starts with a 295 mm outside housing depth. Dimensions are starting points, not fit guarantees; test the actual cards and print.
 
-The system derives the tray outside dimensions from the interior and its walls and floor, then derives each housing opening and the housing exterior from per-side clearance. **Overlap housing on three sides** makes the front cover the housing at the left, right and top; its bottom stays aligned with the tray. **Align fronts to housing** sizes fronts to the housing. New designs use **Recess fronts into housing**, leaving an adjustable frame around each face so the closed face sits flush with the housing. Front edge gap is per edge (0.2 mm by default). Existing designs retain their alignment and recess settings. The face replaces the tray front wall; its height is calculated from the object size. Turn overlap off for the independent front-width setting.
+The system derives the tray outside dimensions from the interior and its walls and floor, then derives each housing opening and the housing exterior from per-side clearance. **Overlap housing on three sides** makes the front cover the housing at the left, right and top; its bottom stays aligned with the tray. **Align fronts to housing** sizes fronts to the housing, and **Front position** chooses how they sit:
+
+| Front position | What it does |
+|---|---|
+| Surface | The front sits in front of the housing face and covers it. |
+| Recessed with frame | The closed front sits flush with the housing face, inside a frame on the top and sides. **Frame width per edge** sets the frame. |
+| Recessed without frame | The closed front sits flush with the housing face and reaches over the housing walls on the top and sides, where the frame would be. This is the default for new drawers and new projects. |
+
+In both recessed positions the housing below each front is unchanged. Front edge gap is per edge (0.2 mm by default) and applies on every edge, including the outer edges of the housing.
+
+Every front in a system is the same size and is centered on its own tray, so any drawer fits any slot. In a housing with one column, fronts reach the housing's left and right edges; with several columns, every front reaches the middle of the walls on both sides, which leaves a border of half a wall at the outer edges. With several rows, every front has the height of the lowest limit, so the top row matches the others. The face replaces the tray front wall; its height is calculated from the object size. Turn overlap off for the independent front-width setting.
 
 Rows and columns can create individual stackable modules or one housing with repeated openings and shared walls. Wall and floor thickness and drawer clearance are adjustable. Clearance is per side, so the total added opening width or height is twice the displayed value.
 

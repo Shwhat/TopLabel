@@ -322,7 +322,7 @@ export const tests = {
     });
     t.eq(result.interior,[76.7,220,65]);
     result.body.forEach((v,i)=>t.near(v,[83.7,223.5,67][i],0.01,'tray exterior'));
-    result.front.forEach((v,i)=>t.near(v,[93.525,113.65][i],0.01,'front exterior'));
+    result.front.forEach((v,i)=>t.near(v,[92.35,115.15][i],0.01,'front exterior'));
     t.near(result.depth,227.5,0.01,'drawer depth excluding pull');
     result.handle.forEach((v,i)=>t.near(v,[63,15.9,6][i],0.15,'pull dimensions'));
     t.ok(result.empty,'the curved pull has an open grip');
@@ -409,7 +409,7 @@ export const tests = {
     t.ok(r.separate&&r.labelTop<=r.slotTop+0.001,'the insert remains separate and fits the open-top slot');
   },
   'front overlaps each housing opening on three sides without colliding when closed': async t => {
-    await t.open(); await t.act('newDrawers'); await t.prop('drawers.recessFront',false); await t.prop('drawers.rows',2); await t.prop('drawers.holderSlotGap',3.4);
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.frontPosition','surface'); await t.prop('drawers.rows',2); await t.prop('drawers.holderSlotGap',3.4);
     await t.eval(()=>{L.drawers.pullOut=0.1;scheduleBuild();}); await t.built();
     for (const construction of ['single','modular']) {
       await t.prop('drawers.housing',construction);
@@ -422,7 +422,7 @@ export const tests = {
           const f=meshBounds([MODEL.meshes.find(m=>m.name===`Front plate ${row+1}-${col+1}`)]);
           out.push({row,col,x,z,f});
         }
-        return {out,dim,gap,clearance:d.clearance,edge:d.frontGap};
+        return {out,dim,gap,clearance:d.clearance,edge:d.frontGap,wall:dim.housingWall};
       });
       for(const {row,col,x,z,f} of r.out){
         t.ok(f.x0<x && f.x1>x+r.dim.openW && f.z1>z+r.dim.openH,'front overlaps the opening on three sides');
@@ -433,17 +433,17 @@ export const tests = {
           t.near(f.x1,(col+1)*r.dim.moduleW+col*r.gap-r.edge,0.001,'module right edge gap');
           t.near(f.z1,(row+1)*r.dim.moduleH+row*r.gap-r.edge,0.001,'module top edge gap');
         } else {
-          if(col===0) t.near(f.x0,r.edge,0.001,'housing left edge gap');
-          if(col===1) t.near(f.x1,r.dim.housingW-r.edge,0.001,'housing right edge gap');
+          t.near((f.x0+f.x1)/2,x+r.dim.openW/2,0.001,'front is centered on its opening');
+          if(col===0) t.near(f.x0,r.wall/2+r.edge,0.001,'outer fronts reach the middle of the housing wall width');
           if(row===1) t.near(f.z1,r.dim.housingH-r.edge,0.001,'housing top edge gap');
           if(col===0) t.near(r.out.find(q=>q.row===row&&q.col===1).f.x0-f.x1,2*r.edge,0.001,'gap between fronts');
-          if(row===0) t.near(r.out.find(q=>q.row===1&&q.col===col).f.z0-f.z1,2*r.edge,0.001,'gap between rows');
+          if(row===0) t.ok(r.out.find(q=>q.row===1&&q.col===col).f.z0-f.z1>=2*r.edge-0.001,'gap between rows');
         }
       }
     }
   },
   'recessed fronts sit flush inside closed one-piece housing frames': async t => {
-    await t.open(); await t.act('newDrawers'); await t.prop('drawers.rows',2);
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.frontPosition','framed'); await t.prop('drawers.rows',2);
     await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
     for (const construction of ['single','modular']) {
       await t.prop('drawers.housing',construction);
@@ -970,6 +970,55 @@ export const tests = {
     maxs.forEach((v,i)=>t.near(v-mins[i],expected[i],0.01,'exported housing print orientation'));
     for (const x of [mins[0],maxs[0]]) for (const y of [mins[1],maxs[1]])
       t.ok(vertices.some(v=>Math.abs(v[0]-x)<0.001&&Math.abs(v[1]-y)<0.001&&Math.abs(v[2]-mins[2])<0.001),'closed-back corners are on the build plate');
+  },
+  'every drawer front is identical and centered on its tray in every layout and front position': async t => {
+    await t.open(); await t.act('newDrawers'); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
+    for(const [columns,rows] of [[2,1],[3,1],[2,2]]) for(const position of ['surface','framed','frameless']) {
+      await t.prop('drawers.columns',columns); await t.prop('drawers.rows',rows); await t.prop('drawers.frontPosition',position);
+      const r=await t.eval(()=>{
+        const d=L.drawers, out=[];
+        for(let i=0;i<d.columns*d.rows;i++){
+          const tray=meshBounds([MODEL.meshes.find(m=>m.key===`drawer-${i+1}`&&m.role==='tray')]);
+          const front=meshBounds([MODEL.meshes.find(m=>m.key===`front-${i+1}`)]);
+          const body=meshBounds(drawerExportGroups(MODEL).find(g=>g.key===`drawer-${i+1}`).meshes);
+          out.push({w:front.x1-front.x0,h:front.z1-front.z0,dx:(front.x0+front.x1)/2-(tray.x0+tray.x1)/2,dz:front.z0-tray.z0,
+            body:[body.x0-tray.x0,body.x1-tray.x0,body.z0-tray.z0,body.z1-tray.z0,body.y0-tray.y0,body.y1-tray.y0]});
+        }
+        return {out,closed:MODEL.meshes.filter(m=>m.role==='housing').every(drawerMeshIsClosed)};
+      });
+      const first=r.out[0], label=`${columns} x ${rows} ${position}`;
+      for(const q of r.out){
+        t.near(q.dx,0,0.001,`${label}: front centered on its tray`);
+        t.near(q.w,first.w,0.001,`${label}: same front width`); t.near(q.h,first.h,0.001,`${label}: same front height`);
+        t.near(q.dz,first.dz,0.001,`${label}: same front height position`);
+        q.body.forEach((v,k)=>t.near(v,first.body[k],0.001,`${label}: identical drawer body`));
+      }
+      t.ok(r.closed,`${label}: housing stays closed`);
+    }
+  },
+  'recessed fronts without a frame reach over the housing walls and keep the housing below': async t => {
+    await t.open(); await t.act('newDrawers'); await t.prop('drawers.columns',1); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
+    const state=async position=>{ await t.prop('drawers.frontPosition',position); return t.eval(()=>{
+      const housing=MODEL.meshes.find(m=>m.role==='housing'), front=meshBounds([MODEL.meshes.find(m=>m.key==='front-1')]);
+      const p=housing.pos; let below=false;
+      for(let i=0;i<p.length;i+=3) if(Math.abs(p[i+1])<1e-4&&p[i+2]<front.z0-0.01&&p[i+2]>0.01) below=true;
+      return {front,housing:meshBounds([housing]),below,closed:drawerMeshIsClosed(housing),frame:L.drawers.frameWidth,
+        options:[...document.querySelectorAll('#props [data-p="drawers.frontPosition"] option')].map(o=>o.textContent),
+        frameField:!!document.querySelector('#props [data-p="drawers.frameWidth"]')};
+    }); };
+    const framed=await state('framed'), frameless=await state('frameless');
+    t.eq(framed.options,['Surface','Recessed with frame','Recessed without frame']);
+    t.ok(framed.frameField&&!frameless.frameField,'frame width shows only with a frame');
+    t.near(frameless.front.x1-frameless.front.x0,framed.front.x1-framed.front.x0+2*framed.frame,0.001,'frameless front is wider by both frames');
+    t.near(frameless.front.z1-frameless.front.z0,framed.front.z1-framed.front.z0+framed.frame,0.001,'frameless front is taller by the top frame');
+    t.near(frameless.front.z0,framed.front.z0,0.001,'front bottom is unchanged');
+    t.near(frameless.front.y0,framed.front.y0,0.001,'front face position is unchanged');
+    for(const k of ['x0','x1','y0','y1','z0','z1']) t.near(frameless.housing[k],framed.housing[k],0.001,`housing ${k} is unchanged`);
+    t.ok(framed.below&&frameless.below,'the housing below the front stays at the housing face');
+    t.ok(framed.closed&&frameless.closed,'housings stay closed');
+    t.eq(await t.eval(()=>drawerDefaults().drawers.recessFrame),false,'new drawers default to recessed without a frame');
+    await t.act('newProject');
+    t.eq(await t.eval(()=>{const d=projectDesign('drawers').drawers;return [d.recessFront,d.recessFrame];}),[true,false],'new projects default to recessed without a frame');
   },
   'a thicker rear wall keeps the inside rim blend without a ledge': async t => {
     await t.open(); await t.act('newDrawers');

@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.19.1, 2026-11-29. This document is updated with every build.
+Version 0.21.0, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -100,6 +100,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
 - Some label bases (for example the Mountain basic land label and the engraved Foundations demo) do not pass the strict `drawerMeshIsClosed` check (every edge shared by exactly two triangles). They export and slice as labels; since 0.19.1 drawer labels have their own `label` role and are never sent to the drawer body union, so this no longer blocks drawer exports.
 
+## Resolved reports in 0.21.0
+
+- Fronts in multi-column and multi-row single housings were sized to the walls next to them, so they were off center and drawers differed by slot. `drawerFrontBounds` now gives every front the same size and offset from its opening (one column: housing edges; several: mid-wall; several rows: the lower of the housing-top and next-row limits).
+- Front position (`recessFront` plus new `recessFrame`): Surface, Recessed with frame, Recessed without frame (default). Without a frame, `drawerRecessedHousing` also cuts the face strip between rows when no frame is left, which would otherwise touch the wall only along an edge.
+- 0.20.0 was left for the engineering drawing work in progress on another branch.
+
 ## Resolved reports in 0.19.1
 
 - Entire drawer system export failed with "Base 1-1 is not a closed mesh": label pieces used the label mode (`holder`) as their role, so `drawerFuseGroup` tried to union the label's base, symbol and text. Labels now use the `label` role, keep separate colored parts and are laid face up by `drawerPrintMesh`.
@@ -159,7 +165,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.19.1 fixes items 11 and 4 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
+0.19.1 fixes items 11 and 4 and 0.21.0 builds items 2 and 1 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
 
 0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; users may also upload card backs they have permission to use.
 
