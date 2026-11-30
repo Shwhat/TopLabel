@@ -243,7 +243,8 @@ propsEl.addEventListener('change', e => {
       if ((type === 'num' || type === 'int') && (!t.value.trim() || !Number.isFinite(value) || (type === 'int' && !Number.isInteger(value)))) {
         flash(type === 'int' ? 'Enter a whole number.' : 'Enter a finite number.'); renderProps(); return;
       }
-      setP(candidate,p.replace(/^drawers\./,''),value);
+      if (p === 'drawers.frontPosition') { candidate.recessFront = value !== 'surface'; candidate.recessFrame = value === 'framed'; }
+      else setP(candidate,p.replace(/^drawers\./,''),value);
       if (p === 'drawers.aboveCardClearance') { candidate.objectSizing=true; candidate.clearanceSizing=true; }
       if (p === 'drawers.dividerExposedHeight') candidate.dividerEdgeFit=true;
       if (['drawers.objectWidth','drawers.objectHeight','drawers.objectClearance','drawers.orientation','drawers.autoWallHeight'].includes(p)) candidate.objectSizing=true;

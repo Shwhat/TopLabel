@@ -10,8 +10,8 @@ The app is in development and has no existing user projects. Changes do not need
 
 | # | Type | Title | Status |
 |---|---|---|---|
-| 1 | Feature | Frameless recessed drawer fronts | Specified |
-| 2 | Bug | Drawer fronts are off-center and differ by slot | Specified |
+| 1 | Feature | Frameless recessed drawer fronts | Done in 0.21.0 |
+| 2 | Bug | Drawer fronts are off-center and differ by slot | Done in 0.21.0 |
 | 3 | Change | Remove card image uploads; card back is Generic or the bundled WUBRG | Specified |
 | 4 | Bug | Tray rear wall rim has a ledge instead of the edge blend | Done in 0.19.1 |
 | 5 | Feature | Divider bottom offset from the drawer floor | Specified |
