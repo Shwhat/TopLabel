@@ -20,7 +20,7 @@ The floor and both long sides can independently use the divider's hexagon, circl
 
 ### Drawer corners and divider slots
 
-Choose rounded or chamfered inside and outside edges and their sizes independently. They shape the vertical tray corners and top rim; set either size to 0 for square edges. The choices must leave material at the rim and stay within the perforation border.
+Choose rounded or chamfered inside and outside edges and their sizes independently. They shape the vertical tray corners and top rim; set either size to 0 for square edges. The inside rim blend follows each wall's own thickness, so a thicker rear wall has the same blend as the side walls. The choices must leave material at the rim and stay within the perforation border.
 
 **Divider slots** cuts matching top-opening grooves into both side walls. Quantity 0 disables them. Even spacing calculates equal clear gaps between grooves and at both ends; the gap and center spacing are shown read-only. Alternatively set each position individually, measured from the inside front wall to the groove centre. Older evenly spaced designs retain their positions as individual slots. Width, depth into the wall and height are adjustable. The adjustable divider height above the drawer edge defaults to 10 mm and applies when sizing the project divider. Slots must leave material at the outside wall and above the floor, remain clear of the corners, and be deeper than the inside rim blend. Side perforations in the slot or upper-rim region are omitted with a warning. When slots exist, one project divider appears in the slot nearest one-quarter depth in each drawer and exports as a separate printable part. A warning identifies a divider that may not fit.
 

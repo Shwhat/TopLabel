@@ -2,6 +2,13 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.19.1 (2026-11-29): Drawer export and rim fixes
+
+- Fixed: exporting an entire drawer system could stop with "Base 1-1 is not a closed mesh" for some labels, such as basic land labels.
+- Fixed: a drawer label's base, symbol and text could be merged into one part in the drawer export, losing their separate colors.
+- Drawer labels are laid face up for printing in drawer exports.
+- Fixed: a rear wall thicker than the side walls had a flat ledge at the top of its inside rim instead of the rounded or chamfered blend.
+
 ## 0.19.0 (2026-11-29): Independent work-area views
 
 - Choose Assembly, Drawers, Labels or Dividers independently of the hierarchical settings tree; preserve the selected view and camera while navigating settings.
