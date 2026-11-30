@@ -108,22 +108,24 @@ export const tests = {
     await t.page.locator('#parttoggles [data-opacity="housing"]').dispatchEvent('change');
     t.near(await t.eval(()=>V3.group.children.find(m=>m.userData.key==='housing').material.opacity),0.4,0.001,'housing opacity');
   },
-  'uploaded card backs and sleeve dimensions are preview only': async t => {
+  'card backs are Generic or the bundled WUBRG and sleeve dimensions are preview only': async t => {
     await t.open(); await t.act('newDrawers');
+    t.eq(await t.eval(()=>[...document.querySelectorAll('#props [data-p="drawers.cardImage"] option')].map(o=>o.textContent)),['Generic','WUBRG'],'only the two card backs are offered');
+    t.ok(!(await t.eval(()=>!!document.querySelector('#props [data-card-upload]'))),'there is no card upload button');
+    t.ok(await t.eval(()=>{try{const d=clone(L.drawers);d.cardImage='upload-id';validateDrawerSystem(d);return false;}catch(e){return e.message.includes('Generic or WUBRG');}}),'other card backs are rejected');
     await t.prop('drawers.cardWidth',65); await t.prop('drawers.cardHeight',90);
     await t.prop('drawers.slotCount',1); await t.prop('drawers.slotMode','individual'); await t.prop('drawers.slotPositions.0',55);
-    const chooser=t.page.waitForEvent('filechooser');
-    await t.page.click('[data-card-upload]');
-    await (await chooser).setFiles({name:'card.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC','base64')});
-    await t.page.waitForFunction(()=>L.drawers.cardImage && CARD_TEXTURES.get(L.drawers.cardImage),null,{timeout:20000}); await t.built();
+    await t.page.waitForFunction(()=>L.drawers.cardImage==='__builtin_wubrg' && CARD_TEXTURES.get('__builtin_wubrg'),null,{timeout:20000}); await t.eval(()=>draw3D()); await t.built();
     const r=await t.eval(()=>{
       const card=MESHES.find(m=>m.role==='card-preview'),b=meshBounds([card]);
       const object=V3.group.children.find(m=>m.userData.key===card.key), tray=meshBounds([MESHES.find(m=>m.key==='drawer-1')]);
       return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardY:b.y0,slotY:tray.y0+drawerSlotPositions(L.drawers)[0]+L.drawers.slotWidth/2};
     });
     t.near(r.width,65,0.001,'sleeve width');t.near(r.height,90,0.001,'sleeve height');
-    t.ok(r.texture&&r.uv&&!r.exported,'uploaded image and UV coordinates are shown only in preview');
+    t.ok(r.texture&&r.uv&&!r.exported,'the bundled card back and UV coordinates are shown only in preview');
     t.ok(r.cardY>r.slotY,'card does not intersect the divider at quarter depth');
+    await t.prop('drawers.cardImage','');
+    t.ok(await t.eval(()=>{const card=MESHES.find(m=>m.role==='card-preview');return !V3.group.children.find(m=>m.userData.key===card.key).material.map;}),'the Generic card has no image');
   },
   'new projects and shared profiles restore all three designs': async t => {
     await t.open(); await t.prop('size.w',88); await t.act('saveProjectProfile');

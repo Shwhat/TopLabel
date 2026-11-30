@@ -325,17 +325,6 @@ propsEl.addEventListener('change', e => {
   }
 });
 propsEl.addEventListener('click', e => {
-  if(e.target.closest('[data-card-upload]')) {
-    if(!host.has) { flash('Card image uploads require the server.'); return; }
-    const doc=L;
-    const input=document.createElement('input'); input.type='file';input.accept='image/png,image/jpeg';
-    input.onchange=async()=>{
-      const file=input.files[0];if(!file)return;
-      try { const up=await host.upload('image',file.name,file);if(L===doc && L.kind==='drawers') commit(()=>{L.drawers.cardImage=up.id;});else flash('Card image uploaded. Select it in the Drawers settings.'); }
-      catch(err) { flash('Could not upload card image: '+err.message); }
-    };
-    input.click();return;
-  }
   const focus = e.target.closest('[data-drawer-focus]');
   if (focus && L.kind === 'drawers') { focusDrawerLabel(Number(focus.dataset.drawerFocus)); return; }
   rowsClick(e.target);

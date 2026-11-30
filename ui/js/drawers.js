@@ -168,7 +168,7 @@ function validateDrawerSystem(d) {
   if (!Number.isSafeInteger(Number(d.magnetCount)) || d.magnetCount<0) throw new Error('Magnet quantity must be a non-negative whole number.');
   for (const k of ['magnetDiameter','magnetThickness','magnetSkin']) if (!Number.isFinite(Number(d[k])) || d[k]<=0) throw new Error(`${k} must be greater than zero.`);
   for (const k of ['cardWidth','cardHeight','cardThickness']) if (!Number.isFinite(Number(d[k])) || d[k]<=0 || d[k]>500) throw new Error('Card preview dimensions must be greater than 0 and no more than 500 mm.');
-  if(typeof d.cardImage!=='string') throw new Error('Choose a valid card preview image.');
+  if(!['','__builtin_wubrg'].includes(d.cardImage)) throw new Error('Choose the Generic or WUBRG card back.');
   if (![d.drawerSlot,d.housingSlot].every(n=>Number.isSafeInteger(n) && n>=1)) throw new Error('Choose valid drawer and housing filament slots.');
   if (!Number.isFinite(Number(d.magnetTolerance)) || d.magnetTolerance<0 || d.magnetSkin<0.2 || typeof d.showMagnets!=='boolean') throw new Error('Use a non-negative magnet clearance and a skin of at least 0.2 mm.');
   if (d.magnetCount) {
@@ -247,8 +247,8 @@ function drawerProps() {
     <div class="note">A handle extending below the drawer is trimmed flat at its bottom.</div></div>
   <div class="pgrp"><h4>Rear magnets</h4>${field('Pairs per drawer', 'magnetCount', 'int')}${field('Diameter (mm)', 'magnetDiameter')}${field('Thickness (mm)', 'magnetThickness')}${field('Clearance per side (mm)', 'magnetTolerance')}${field('Enclosing skin (mm)', 'magnetSkin')}${field('Drawer rear wall (mm)', 'drawerRearWall')}${field('Housing rear wall (mm)', 'housingRearWall')}
     <div class="note">With magnets enabled, rear wall thickness is determined by magnet thickness, clearance, and skin. Pause each print before its cavity roof and insert magnets with matching polarity. Preview magnets are not exported. Verify pause layers and fit in the slicer.</div></div>
-  <div class="pgrp"><h4>Card preview</h4>${field('Sleeved width (mm)', 'cardWidth')}${field('Sleeved height (mm)', 'cardHeight')}${field('Sleeved thickness (mm)', 'cardThickness')}${select('Card back', 'cardImage', [['','Generic'],['__builtin_wubrg','WUBRG']].concat(UPLOADS.filter(u=>u.kind==='image').map(u=>[u.id,u.name])))}
-    <div class="btnrow"><button class="btn small" type="button" data-card-upload>Upload card back...</button></div><div class="note">Preview only. Upload images you have permission to use.</div></div>
+  <div class="pgrp"><h4>Card preview</h4>${field('Sleeved width (mm)', 'cardWidth')}${field('Sleeved height (mm)', 'cardHeight')}${field('Sleeved thickness (mm)', 'cardThickness')}${select('Card back', 'cardImage', [['','Generic'],['__builtin_wubrg','WUBRG']])}
+    <div class="note">Preview only.</div></div>
   <div class="pgrp"><h4>Label holder</h4>${select('Attachment', 'labelMode', DRAWER_LABEL_MODES)}${select('Label sizing', 'labelFit', DRAWER_FIT_MODES)}${field('Automatically size project designs', 'autoFit', 'bool')}
     ${field('Holder width (mm)', 'labelWidth')}${field('Holder height (mm)', 'labelHeight')}${d.labelMode==='holder'?`${field('Lip width (mm, 0 = auto)', 'holderLipWidth')}${field('Link front and back thickness', 'holderThicknessLinked', 'bool')}${field('Front lip thickness (mm)', 'holderLipThickness')}${field('Back thickness (mm)', 'holderBackThickness')}${field('Label slot gap (mm)', 'holderSlotGap')}`:''}${labelSelects}
     ${field('Label horizontal clearance per side (mm)', 'labelClearX')}${field('Label vertical clearance per side (mm)', 'labelClearY')}${field('Label depth clearance (mm)', 'labelClearDepth')}
@@ -678,7 +678,6 @@ async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null
   const front = d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0, frontThickness = front ? d.frontThickness : 0;
   const openW = dims.openW, openH = dims.openH;
   const wall = dims.housingWall, grid = d.columns * d.rows;
-  if(d.cardImage && d.cardImage!=='__builtin_wubrg' && (!uploadById(d.cardImage) || uploadById(d.cardImage).kind!=='image')) model.warnings.push('The card preview image is unavailable. Upload or choose another image.');
   const dividerMeshes=projectDivider && d.slotCount ? partMeshes(await buildLabel(normalizeLabel(clone(projectDivider)))) : [];
   if (d.housing === 'single') {
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');

@@ -12,7 +12,7 @@ The app is in development and has no existing user projects. Changes do not need
 |---|---|---|---|
 | 1 | Feature | Frameless recessed drawer fronts | Done in 0.21.0 |
 | 2 | Bug | Drawer fronts are off-center and differ by slot | Done in 0.21.0 |
-| 3 | Change | Remove card image uploads; card back is Generic or the bundled WUBRG | Specified |
+| 3 | Change | Remove card image uploads; card back is Generic or the bundled WUBRG | Done in 0.21.1 |
 | 4 | Bug | Tray rear wall rim has a ledge instead of the edge blend | Done in 0.19.1 |
 | 5 | Feature | Divider bottom offset from the drawer floor | Specified |
 | 6 | Feature | Rounded or chamfered drawer front face edges | Specified |
@@ -191,7 +191,7 @@ Server:
 
 - `uploads.go`: remove the `image` case (about line 121), `maxImageUpload`, the larger body limit for `kind=image` (about line 182), and the `image` package imports if they are no longer used.
 - `main.go`: keep the `GET /card-back.png` route.
-- Card images uploaded during development: delete them from the Uploads dialog before the build. The dialog will not list them afterwards. No migration code.
+- Card images uploaded during development: still listed as Card image in the Uploads dialog so they can be deleted (as built). No migration code.
 
 Tests:
 

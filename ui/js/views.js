@@ -172,8 +172,7 @@ function draw3D() {
     const opacity=LAYER_OPACITY.has(layer)?LAYER_OPACITY.get(layer):1;
     let texture=null;
     if(m.role==='card-preview' && VIEW_DOC && VIEW_DOC.kind==='drawers' && VIEW_DOC.drawers.cardImage) {
-      const upload=uploadById(VIEW_DOC.drawers.cardImage);
-      const image=VIEW_DOC.drawers.cardImage==='__builtin_wubrg'?{id:'__builtin_wubrg',url:BUILTIN_CARD_BACK_URL}:upload && upload.kind==='image'?{id:upload.id,url:`/api/uploads/${encodeURIComponent(upload.file)}`}:null;
+      const image=VIEW_DOC.drawers.cardImage==='__builtin_wubrg'?{id:'__builtin_wubrg',url:BUILTIN_CARD_BACK_URL}:null;
       if(image) {
         if(!CARD_TEXTURES.has(image.id)) {
           CARD_TEXTURES.set(image.id,null);
