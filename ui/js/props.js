@@ -106,6 +106,7 @@ function propertyTree(el) {
     if(belongs) section.appendChild(contents[kind]);
     el.appendChild(section);
   }
+  renderDrawingProperties(el);
   const visibility=document.createElement('details'); visibility.className='pgrp property-group visibility-group'; visibility.dataset.group='Model visibility';
   visibility.open=PROPERTY_OPEN.get(visibility.dataset.group)||false;
   visibility.innerHTML='<summary>Model visibility and opacity</summary><div id="parttoggles"></div>';
@@ -203,6 +204,7 @@ propsEl.addEventListener('click', e => {
 });
 propsEl.addEventListener('change', e => {
   const t = e.target, p = t.dataset.p;
+  if (t.closest('#drawing-properties')) return;
   if(t.dataset.layer) {
     const key=t.dataset.layer;
     if(key==='preview-magnets') MAGNET_VISIBILITY=t.checked;

@@ -46,7 +46,7 @@ function projectDesign(kind) {
   return PROJECT.tabs[kind].doc;
 }
 function initProject(saved = null) {
-  const project = { active: L.kind, tabs: {}, id: '', fileSaved: false, dirty: false, revision: 0 };
+  const project = { active: L.kind, tabs: {}, id: '', fileSaved: false, dirty: false, revision: 0, drawings: normalizeDrawingSettings(saved && saved.drawings) };
   if (saved) {
     if (saved.schema !== 1 || !DESIGN_KINDS.includes(saved.active) || !saved.tabs) throw new Error('Unsupported or invalid project.');
     project.id = saved.id || '';
@@ -75,7 +75,7 @@ function projectAutosave() {
     const tab = PROJECT.tabs[kind];
     if (tab) tabs[kind] = { doc: clone(tab.doc), id: tab.id, dirty: tab.dirty };
   }
-  return { schema: 1, active: PROJECT.active, id: PROJECT.id, fileSaved: PROJECT.fileSaved, dirty: PROJECT.dirty, tabs };
+  return { schema: 1, active: PROJECT.active, id: PROJECT.id, fileSaved: PROJECT.fileSaved, dirty: PROJECT.dirty, drawings: clone(PROJECT.drawings), tabs };
 }
 function standaloneDesign() {
   const doc = clone(L);
@@ -106,7 +106,7 @@ function saveProject() {
   const persist = async name => {
     const currentProject = PROJECT, revision = PROJECT.revision;
     const snapshot = projectAutosave();
-    const project = { kind: 'project', schema: 1, active: snapshot.active, tabs: snapshot.tabs };
+    const project = { kind: 'project', schema: 1, active: snapshot.active, drawings: snapshot.drawings, tabs: snapshot.tabs };
     const item = { id: existing ? existing.id : 'p_' + uid(), name, updated: new Date().toISOString(), label: project };
     const saved = existing ? SAVED.labels.map(x => x.id === item.id ? item : x) : SAVED.labels.concat([item]);
     try {
@@ -122,7 +122,7 @@ function saveProject() {
       return;
     }
     const currentProject=PROJECT, revision=PROJECT.revision, snapshot=projectAutosave();
-    const project={format:'TopLabel project',version:APP_VERSION,project:{kind:'project',schema:1,active:snapshot.active,tabs:snapshot.tabs}};
+    const project={format:'TopLabel project',version:APP_VERSION,project:{kind:'project',schema:1,active:snapshot.active,drawings:snapshot.drawings,tabs:snapshot.tabs}};
     try {
       const handle=await window.showSaveFilePicker({suggestedName:safeFile(name)+'.toplabel.json',types:[{description:'TopLabel project',accept:{'application/json':['.json']}}]});
       const writable=await handle.createWritable();
@@ -153,7 +153,7 @@ function openProjectFile() {
   input.click();
 }
 function openProject(doc, id) {
-  initProject({ schema: doc.schema, active: doc.active, tabs: doc.tabs, id, dirty: false });
+  initProject({ schema: doc.schema, active: doc.active, tabs: doc.tabs, drawings: doc.drawings, id, dirty: false });
   PREFS.workView=PROJECT.active==='drawers'?'assembly':PROJECT.active; savePrefs();
   V3.fitted = ''; render(); scheduleAutosave();
 }
