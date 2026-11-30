@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "reviewedThrough": "0.28.1",
+  "releaseReviews": {},
+  "items": [
+    {
+      "id": "set-library",
+      "title": "Set library",
+      "group": "Labels and library",
+      "priority": "High",
+      "capture": "Full set browser with search, set filters, symbols and a generated label.",
+      "file": "docs/assets/screenshots/set-library.png"
+    },
+    {
+      "id": "label-workspace",
+      "title": "Label design workspace",
+      "group": "Labels and library",
+      "priority": "High",
+      "capture": "Full desktop view with an MTG set label, Properties, 2D dimensions and 3D preview.",
+      "file": "docs/assets/screenshots/label-workspace.png"
+    },
+    {
+      "id": "label-layout",
+      "title": "Custom layout rows",
+      "group": "Labels and library",
+      "priority": "High",
+      "capture": "Multiple rows with set symbols, set code, text and mana symbols; show drag handles.",
+      "file": "docs/assets/screenshots/label-layout.png"
+    },
+    {
+      "id": "label-symbol-grid",
+      "title": "Symbol grid and variants",
+      "group": "Labels and library",
+      "priority": "Medium",
+      "capture": "Several set symbols or a symbol grid with a rarity or optimized variant selector.",
+      "file": "docs/assets/screenshots/label-symbol-grid.png"
+    },
+    {
+      "id": "label-depth-colors",
+      "title": "Depth and filament colors",
+      "group": "Labels and library",
+      "priority": "High",
+      "capture": "Raised or inlaid design with visible color slots, depth profile and preview.",
+      "file": "docs/assets/screenshots/label-depth-colors.png"
+    },
+    {
+      "id": "library-uploads",
+      "title": "Custom symbols and fonts",
+      "group": "Labels and library",
+      "priority": "Medium",
+      "capture": "Library uploads with a sample SVG and font; avoid private names.",
+      "file": "docs/assets/screenshots/library-uploads.png"
+    },
+    {
+      "id": "divider-workspace",
+      "title": "Patterned card divider",
+      "group": "Dividers",
+      "priority": "High",
+      "capture": "Tabbed divider with a patterned body, dimensioned layout and 3D preview.",
+      "file": "docs/assets/screenshots/divider-workspace.png"
+    },
+    {
+      "id": "divider-faces",
+      "title": "Double-sided divider",
+      "group": "Dividers",
+      "priority": "Medium",
+      "capture": "Front/back selector and flush content on both faces.",
+      "file": "docs/assets/screenshots/divider-faces.png"
+    },
+    {
+      "id": "drawer-assembly",
+      "title": "Complete drawer assembly",
+      "group": "Drawer systems",
+      "priority": "High",
+      "capture": "Full multi-row or multi-column assembly with different labels, one open drawer, cards and divider.",
+      "file": "docs/assets/screenshots/drawer-assembly.png"
+    },
+    {
+      "id": "drawer-construction",
+      "title": "Housing and tray sizing",
+      "group": "Drawer systems",
+      "priority": "High",
+      "capture": "Properties showing independent housing wall thickness, tray clearance and driven dimensions.",
+      "file": "docs/assets/screenshots/drawer-construction.png"
+    },
+    {
+      "id": "drawer-front-styles",
+      "title": "Drawer front styles and fit",
+      "group": "Drawer systems",
+      "priority": "High",
+      "capture": "Current front style selector and close view of intact housing walls and aligned front/holder/tray bottoms.",
+      "file": "docs/assets/screenshots/drawer-front-styles.png"
+    },
+    {
+      "id": "drawer-preview-positions",
+      "title": "Adjustable preview positions",
+      "group": "Drawer systems",
+      "priority": "High",
+      "capture": "Open drawer with divider and card at different positions; show percent or millimeter controls.",
+      "file": "docs/assets/screenshots/drawer-preview-positions.png"
+    },
+    {
+      "id": "drawer-handles",
+      "title": "Handles and edge profiles",
+      "group": "Drawer systems",
+      "priority": "Medium",
+      "capture": "Curved pull with blended fillet and rounded/chamfered front edge settings.",
+      "file": "docs/assets/screenshots/drawer-handles.png"
+    },
+    {
+      "id": "drawer-magnets",
+      "title": "Magnet pockets and connectors",
+      "group": "Drawer systems",
+      "priority": "High",
+      "capture": "Rear magnet pocket preview and pause-height guidance, with housing hidden if needed.",
+      "file": "docs/assets/screenshots/drawer-magnets.png"
+    },
+    {
+      "id": "drawer-grooves",
+      "title": "Divider grooves and clearance",
+      "group": "Drawer systems",
+      "priority": "Medium",
+      "capture": "Tray with individually positioned or equally spaced grooves and a fitted divider.",
+      "file": "docs/assets/screenshots/drawer-grooves.png"
+    },
+    {
+      "id": "drawer-perforations",
+      "title": "Perforated trays",
+      "group": "Drawer systems",
+      "priority": "Medium",
+      "capture": "Tray floor and wall patterns visible with their controls.",
+      "file": "docs/assets/screenshots/drawer-perforations.png"
+    },
+    {
+      "id": "project-labels",
+      "title": "Multi-label project",
+      "group": "Projects and workspace",
+      "priority": "High",
+      "capture": "Several project labels and dividers with assigned drawer labels in the Properties tree.",
+      "file": "docs/assets/screenshots/project-labels.png"
+    },
+    {
+      "id": "project-from-sets",
+      "title": "Create labels from sets",
+      "group": "Projects and workspace",
+      "priority": "High",
+      "capture": "Set selection and resulting populated drawer labels in top-row-first order.",
+      "file": "docs/assets/screenshots/project-from-sets.png"
+    },
+    {
+      "id": "workspace-visibility",
+      "title": "Visibility and part menu",
+      "group": "Projects and workspace",
+      "priority": "Medium",
+      "capture": "Right-click part menu and individual opacity controls with one isolated component.",
+      "file": "docs/assets/screenshots/workspace-visibility.png"
+    },
+    {
+      "id": "workspace-layout",
+      "title": "Workspace customization",
+      "group": "Projects and workspace",
+      "priority": "Medium",
+      "capture": "Docked or floating panels, expanded settings tree and independent work-area view selection.",
+      "file": "docs/assets/screenshots/workspace-layout.png"
+    },
+    {
+      "id": "drawing-orthographic",
+      "title": "Engineering drawing workspace",
+      "group": "Engineering drawings",
+      "priority": "High",
+      "capture": "Paper-sized orthographic sheet with dimensions, page tree and drawing settings.",
+      "file": "docs/assets/screenshots/drawing-orthographic.png"
+    },
+    {
+      "id": "drawing-section",
+      "title": "Engineering section view",
+      "group": "Engineering drawings",
+      "priority": "High",
+      "capture": "Section through a drawer or magnet pocket with section axis and offset controls.",
+      "file": "docs/assets/screenshots/drawing-section.png"
+    },
+    {
+      "id": "drawing-scope",
+      "title": "Drawing selection and export",
+      "group": "Engineering drawings",
+      "priority": "High",
+      "capture": "Selected components, paper settings and drawing export format controls.",
+      "file": "docs/assets/screenshots/drawing-scope.png"
+    },
+    {
+      "id": "export-dialog",
+      "title": "Printable export dialog",
+      "group": "Export and printing",
+      "priority": "High",
+      "capture": "Entire system or individual pieces with format and printer settings.",
+      "file": "docs/assets/screenshots/export-dialog.png"
+    },
+    {
+      "id": "export-batch",
+      "title": "Batch export",
+      "group": "Export and printing",
+      "priority": "High",
+      "capture": "Export many dialog with selected sets, lands or watermarks and output options.",
+      "file": "docs/assets/screenshots/export-batch.png"
+    },
+    {
+      "id": "export-slicer",
+      "title": "Multicolor slicer project",
+      "group": "Export and printing",
+      "priority": "High",
+      "capture": "Actual Bambu Studio or OrcaSlicer project with separate filament parts and populated plates.",
+      "file": "docs/assets/screenshots/export-slicer.png"
+    },
+    {
+      "id": "export-build-volume",
+      "title": "Build-volume checks and splitting",
+      "group": "Export and printing",
+      "priority": "High",
+      "capture": "Oversized part warning or supported split preview and printer dimensions.",
+      "file": "docs/assets/screenshots/export-build-volume.png"
+    },
+    {
+      "id": "printed-storage",
+      "title": "Physical printed example",
+      "group": "Export and printing",
+      "priority": "Medium",
+      "capture": "Photo of an actual printed label, divider or assembled drawer system; no render.",
+      "file": "docs/assets/screenshots/printed-storage.png"
+    },
+    {
+      "id": "workspace-light",
+      "title": "Light theme",
+      "group": "Projects and workspace",
+      "priority": "Lower",
+      "capture": "Populated design workspace using the light theme.",
+      "file": "docs/assets/screenshots/workspace-light.png"
+    }
+  ]
+}

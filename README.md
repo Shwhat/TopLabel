@@ -1,36 +1,208 @@
-# TopLabel
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="TopLabel — Design it. Print it. Organize it." width="100%">
+</p>
 
-TopLabel makes 3D-printable labels and drawer dividers for Magic: The Gathering card storage, such as a full toploader replacement. Choose a set and TopLabel builds the label: a flat base with the set symbol and the set name and code raised or inlaid, each part on its own filament slot, ready for Bambu Studio, OrcaSlicer or any other slicer.
+<h1 align="center">TopLabel</h1>
+<p align="center"><strong>Self-hosted design software for 3D-printable Magic: The Gathering card storage.</strong></p>
 
-Set symbols come from [mtg-vectors](https://github.com/Investigamer/mtg-vectors) and the set list from [Scryfall](https://scryfall.com). Both are downloaded by the server and refreshed with one button.
+<p align="center">
+  <a href="https://github.com/Shwhat/TopLabel/pkgs/container/toplabel"><img alt="Docker container" src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&amp;logoColor=white"></a>
+  <a href="ui/about/18-release-notes.md"><img alt="Application version" src="https://img.shields.io/github/package-json/v/Shwhat/TopLabel?label=version"></a>
+  <a href="ui/about/01-overview.md"><img alt="User guide" src="https://img.shields.io/badge/Documentation-User%20Guide-2867C7?logo=gitbook&amp;logoColor=white"></a>
+  <a href="https://github.com/Shwhat/TopLabel/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Shwhat/TopLabel?style=flat&amp;logo=github"></a>
+</p>
 
-The full user guide is built into the program: Help, About TopLabel.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#drawer-systems">Drawers</a> ·
+  <a href="#engineering-drawings">Drawings</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#documentation">User guide</a> ·
+  <a href="ui/about/18-release-notes.md">Release notes</a> ·
+  <a href="https://github.com/Shwhat/TopLabel/issues">Report an issue</a>
+</p>
+
+## What is TopLabel?
+
+TopLabel turns Magic: The Gathering set symbols into customizable, 3D-printable labels, patterned card dividers and complete modular drawer systems. Pick a set, customize the design, preview it in 2D or 3D, then export printable parts for your slicer. No manual drawing of set symbols or text is required.
+
+Design individual toploader replacements or build an entire card catalog with interchangeable drawers, coordinated labels, dividers and housings. The browser-based workspace runs on your own server and keeps saved projects, profiles and preferences there.
+
+<img src="docs/assets/feature-overview.svg" alt="Browse sets, design labels, customize dividers, build drawers, create engineering drawings and export for printing" width="100%">
+
+## Recent updates
+
+**Highlights through v0.28.1 (November 30, 2026)**
+
+| Version | Highlights |
+| --- | --- |
+| **0.28.1** | Narrower frameless fronts preserve housing wall thickness; aligned front, holder and tray bottoms; fitted project labels and holders. |
+| **0.28.0** | Global and per-section settings-tree expansion controls; unified front-style selector; independent housing construction settings and frame validation. |
+| **0.27.0–0.27.1** | Adjustable per-drawer preview opening, divider/card depth and lift in percent or millimeters; level opening floors and improved handle blends. |
+| **0.25.0–0.26.0** | Multiple labels and dividers per project; set-based drawer filling; independently configurable housing wall thickness. |
+| **0.19.0–0.24.0** | Independent work-area views, interchangeable drawers, improved printable meshes, divider offsets, front edge profiles, handle fillets and per-part visibility/color controls. |
+| **0.6.0–0.18.0** | Configurable drawer systems, coordinated projects, dockable workspaces, modular housings, magnet pockets, label holders and printer-volume splitting. |
+
+See the [complete release notes](ui/about/18-release-notes.md). Container images are published through [GitHub Container Registry](https://github.com/Shwhat/TopLabel/pkgs/container/toplabel). The engineering drawing workspace is also present in the current main-branch source; see its separate section below.
 
 ## Features
 
-- Symbol library from mtg-vectors and Scryfall: Refresh library button, automatic first download, Scryfall icons for sets mtg-vectors does not have yet, every rarity, basic lands and watermarks.
-- Sets panel: search by name or code, sort by code, name or date, filter by set type, year and symbol.
-- Automatic labels: pick a set and the label is built; symbol and text scale to fit any label size; long names wrap.
-- Layout rows: each row holds set symbols, text, set codes, mana symbols or symbol grids side by side; add, move and remove rows and items; seven presets; save layouts by name and pick a default.
-- Move, scale and turn any item: Position fields, or drag the item and its handles in the 2D layout; arrow keys nudge it.
-- Several symbols per label: each symbol item uses the label's symbol, another set, a land or watermark, or an uploaded SVG, in its own style and colors. Symbol grids show many sets in rows and columns.
-- Uploads: your own SVG symbols and fonts (TTF, OTF, WOFF), shared on the server.
-- Mana symbols from Scryfall, any number in a row, each with its own color and pip or icon style, with guild, shard and wedge presets.
-- Sizes: toploader replacement (76 x 100 mm), card size, small card, square tile, mini tile, or any custom size; scale by percentage; square, rounded or chamfered top edge.
-- Depth profiles: standard (2 mm base, symbol and text 0.5 mm sunk and 1 mm above, 3 mm in all), low, bold, flush inlay, engraved; the symbol and text share one depth unless Same depth is turned off; save profiles by name.
-- Dividers: Card catalog divider shape (71.92 x 72 x 2.16 mm with a narrower tab), hexagon, circle, square, diamond, slot or solid patterns, symbol and text in the top band on one or both faces (flush by default), front or back in the 2D layout, saved divider shapes.
-- Drawer systems: a single front-style selector, independent housing and tray fit controls, and custom front sizing under Advanced; per-drawer preview opening and divider/card depth and lift in percent or millimeters; independent housing wall thickness (3 mm default), separate tray and rear walls, rounded or chamfered front edges and top corners, handles blended into the front with a fillet, and automatic edge sizes; size trays to a vertical or horizontal object with a toploader-sized minimum, independent side and above-card clearances and configurable wall height. Drive depth from the housing or the closed assembly, including its handle. Choose surface fronts or recessed fronts with or without a housing frame, level opening floors, aligned front and tray bottoms, independent side/top front gaps and tray clearances, and full-thickness housing walls with frameless fronts; every front is the same size and centered on its tray, so drawers fit any slot. Configure equal or individually positioned divider grooves, exposed divider height, a divider bottom offset up to the groove bottoms, bottom-aligned handles, perforations, magnet-driven rear walls and linked or independent holder thicknesses. Label fitting and reported size use the base thickness without counting raised symbols and text. Printable drawer bodies fuse the tray, face and holder; handles remain separately colorable.
-- Projects hold several labels and dividers (add, duplicate, rename, delete, copy in saved designs, or create one label per set and fill the drawers top row first); each drawer chooses a project label. Labels, Dividers and Drawers share a component settings tree with hover limits and read-only driven values. New project creates coordinated defaults for all three, Save project offers server storage or a chosen computer location, and named default profiles are shared on the server. Export each design's settings or all settings together. Standalone new drawers default to a 76.7 x 220 x 65 mm interior, a top-loading label holder and open curved pull. New projects use a 295 mm housing depth. Use the Export dialog for the entire system or individual printable pieces. The one-piece housing exports closed back down. Test fits, magnet pause layers and part strength in the slicer and with real prints.
-- Symbol styles: detailed (symbol without its border), silhouette, two-tone.
-- Text lines from the set name, short set name (automatic or saved per set), code, year, date, type, rarity, card count or custom text; 33 built-in free fonts with bold, italic and capitals.
-- Filament palette of up to 16 slots with saved color sets.
-- 2D layout with guides and dimensions, 3D preview, or both; independent Assembly, Drawers, Labels and Dividers work-area views; a hierarchical Properties tree with Expand all and Collapse all globally and per main section, shared preview visibility and opacity, Show all and Hide all, and a right-click part menu to show only, hide or recolor a part; theme-matched customizable backgrounds, a built-in card back and separate drawer and housing filament colors; panels dock as tabs or float, with named workspaces.
-- Export: Bambu Studio and OrcaSlicer 3MF project (parts on their filament slots), standard 3MF, STL, STL per color, OBJ and AMF with colors, SVG top view, DXF outlines, PNG picture.
-- Export many at once: sets, basic lands and watermarks together, built from the open label, a saved label or a divider shape, as one Bambu project with labels packed onto plates or one plate per item, or a zip of files.
-- Drawer systems include all-axis build-volume checks. Oversized tray and housing bodies can be split into capped flat-face pieces for adhesive assembly; unsupported cuts through labels, handles, holders and connectors stop with an error. Physical joint strength requires print testing.
-- Accounts, saved labels and preferences on the server, undo and redo, keyboard shortcuts.
+| Feature | What you can do |
+| --- | --- |
+| **Set and symbol library** | Search and filter Magic sets from Scryfall; use mtg-vectors symbols, rarity variants, basic lands, watermarks and mana symbols. Refresh the cached library on demand. |
+| **Automatic label design** | Generate set-name and code labels, including toploader replacements (76 × 100 mm), card sizes, tiles and custom dimensions. Text wraps and scales automatically. |
+| **Custom layouts** | Arrange text, symbols, set codes, mana pips and symbol grids in rows; drag, rotate, scale and nudge individual items. Save named layouts. |
+| **Custom artwork and fonts** | Upload SVG symbols or TTF, OTF and WOFF fonts; choose from 33 bundled font families and detailed, silhouette or two-tone symbols. |
+| **Multicolor printing** | Assign base, symbol and text to up to 16 filament slots; choose raised, inlaid, engraved and custom depth profiles. |
+| **Card dividers** | Design adjustable tabbed or patterned dividers with front or double-sided content, including hexagon, circle, square, diamond, slot or solid patterns. |
+| **Drawer systems** | Configure trays, housings, front styles, handles, holders, grooves, clearances, magnets and connectors; build a complete storage assembly. |
+| **Projects and profiles** | Manage several labels and dividers in a project; assign labels to drawers, reuse saved designs and shared defaults, and save projects locally or on the server. |
+| **Design workspace** | Use dimensioned 2D layouts, orbitable 3D previews, independent Assembly/Drawers/Labels/Dividers views, dockable panels, part visibility and saved workspaces. |
+| **Engineering drawings (main branch)** | Separate drawing workspace with paper-sized views, component selection, dimensions, section views and drawing exports. |
+| **Print and batch export** | Export 3MF, STL, OBJ, AMF, SVG, DXF and PNG; generate labels across sets, lands and watermarks in one multi-plate project or ZIP. |
+| **Self-hosting** | Docker deployment for amd64 and arm64, accounts, saved preferences, undo/redo and a locally cached symbol library. |
 
-Planned for later: several styles of one uploaded font; WOFF2 fonts.
+## Design workflow
+
+1. **Choose a set or symbol.** Search the library by name, code, type or year, or upload your own SVG.
+2. **Customize the label.** Select dimensions, layout, text, fonts, symbol styles, depths and filament colors.
+3. **Create dividers.** Match a drawer's usable space or design a standalone divider with a tab and patterned body.
+4. **Build a drawer system.** Configure the housing and trays, assign labels, fit dividers and preview the assembled model.
+5. **Review and export.** Check dimensions, select printable pieces, choose a printer build volume and open the exported files in your slicer.
+
+## Drawer systems
+
+- Configure rows and columns, one-piece or modular housings, vertical or horizontal card orientation, independent housing/tray wall thickness, clearances and depth.
+- Choose surface, framed recessed or frameless recessed fronts, top-loading label holders, handles, chamfers, rounded edges and divider grooves.
+- Assign project labels to individual interchangeable drawers; automatically fit labels and dividers where enabled.
+- Preview each drawer opening and the position of its example card and divider independently of the printable geometry.
+- Add optional rear magnet pockets, module connectors and perforated tray floors or side walls.
+- Export the whole system or selected assemblies. Tray, face and holder form a printable body; handles remain separately colorable and labels remain separate inserts.
+
+**Printability:** all-axis build-volume checks report oversized parts. Automatic splitting supports certain tray and housing cuts with closed flat faces for adhesive assembly; unsupported cuts stop with an error. Verify tolerances, magnet pause layers, mesh quality and joint strength in a slicer and with physical test prints. Adhesive joint strength has not been physically validated.
+
+## Engineering drawings
+
+The current main branch contains a dedicated Drawings view, separate from existing 2D and 3D design views. It supports front, side, top, isometric and configurable section views, millimeter dimensions, feature schedules, paper size, orientation, scale, margins and selected component scopes. Export a current sheet or all sheets as PDF, SVG, DXF or PNG (multiple non-PDF sheets are packaged in a ZIP).
+
+The [drawing browser tests](tests/suites/31-drawings.mjs) cover page navigation, project settings and export formats. This feature is not separately described in the current release notes; inspect the installed build and verify drawing dimensions before manufacturing.
+
+## Export formats
+
+| Format | Best use |
+| --- | --- |
+| **Bambu Studio / OrcaSlicer 3MF** | Multi-part filament assignments, plate placement and multi-plate batch exports. |
+| **Standard 3MF** | Color-capable exchange with other slicers. |
+| **STL / per-color STL ZIP** | Single combined mesh or aligned meshes by filament slot. |
+| **OBJ / AMF** | Geometry with color/material information. |
+| **SVG / DXF** | Label top views and outlines; drawer view exports are wireframe projections and perspective views are not to scale. |
+| **PNG** | Share the current preview. |
+| **Drawing PDF / SVG / DXF / PNG** | Paper-sized engineering sheets from the separate Drawings workspace on main. |
+
+See the [export guide](ui/about/12-export.md) for format details, printer settings and batch exports.
+
+## Screenshots
+
+Actual application screenshots will be added here in workflow order: **Set library → Labels → Dividers → Drawer systems → Engineering drawings → Export → Workspace**.
+
+The [live screenshot checklist](docs/SCREENSHOT-CHECKLIST.md) tracks the views still needed. No mockups are presented as application screenshots.
+
+## Quick start
+
+### Docker Compose
+
+**Requirements:** Docker Engine with the Compose plugin, persistent storage and internet access for the initial library download. Default host port: `8431`.
+
+```bash
+sudo mkdir -p /opt/toplabel/data
+cd /opt/toplabel
+sudo curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/Shwhat/TopLabel/main/docker-compose.yml
+sudo curl -fsSLo .env.example https://raw.githubusercontent.com/Shwhat/TopLabel/main/.env.example
+sudo cp .env.example .env
+sudo nano .env
+sudo chmod 600 .env
+sudo chown -R 65532:65532 /opt/toplabel/data
+sudo docker compose config -q
+sudo docker compose pull
+sudo docker compose up -d
+```
+
+Open `http://SERVER_IP:8431` and create the first account. The first startup downloads the symbol library; look for "library refresh finished" in the logs.
+
+```bash
+sudo docker compose ps
+sudo docker compose logs --tail=100
+curl -I http://127.0.0.1:8431
+```
+
+A `303 See Other` redirect to `/login` is expected. If the port is occupied, set a different `TOPLABEL_PORT` before deployment. If you change the data directory, create it with the same ownership.
+
+### Dockhand
+
+Create the data folder with ownership `65532:65532` as shown above. Add a Git stack:
+
+| Setting | Value |
+| --- | --- |
+| Repository | `https://github.com/Shwhat/TopLabel` |
+| Branch | `main` |
+| Compose path | `docker-compose.yml` |
+| Container image | `ghcr.io/shwhat/toplabel:latest` |
+| Host port | `8431` (configurable) |
+
+Enter settings from [`.env.example`](.env.example), deploy and check the logs. For remote access, use an HTTPS reverse proxy or tunnel (for example Cloudflare Tunnel pointing to `http://SERVER_IP:8431`); keep public signup disabled unless needed.
+
+### Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TOPLABEL_PORT` | `8431` | Host port |
+| `TOPLABEL_DATA_DIR` | `/opt/toplabel/data` | Host data folder |
+| `TOPLABEL_SIGNUP` | `false` | Allow new accounts to sign up; the first account can always be created |
+| `TOPLABEL_SECURE_COOKIE` | `auto` | Secure sign-in cookie: `auto`, `always` or `never` |
+| `TOPLABEL_VECTORS_REPO` | `Investigamer/mtg-vectors` | Repository the symbols are downloaded from |
+| `TOPLABEL_AUTO_REFRESH` | `true` | Download the library when the server starts with none |
+
+## Updates and backups
+
+Back up your data before updating. In Dockhand, pull and redeploy the stack or configure automatic image updates and optional Git auto-sync. For CLI installations:
+
+```bash
+cd /opt/toplabel
+sudo docker compose pull
+sudo docker compose up -d
+sudo docker compose logs --tail=100
+```
+
+Preserve the data directory and configuration; never run `docker compose down -v` as part of an update. Copy the data folder, environment values or `.env`, and Compose file; keep an off-host copy. The downloadable library cache may be excluded and refreshed later. Stop the app or use a consistent snapshot when backing up active data.
+
+```bash
+sudo tar czf toplabel-backup-$(date +%Y%m%d).tar.gz -C /opt/toplabel data .env docker-compose.yml
+```
+
+The example assumes a CLI installation with the default directory and an existing `.env`; Dockhand users should separately preserve their stack configuration.
+
+## Documentation
+
+The complete user guide is available inside TopLabel under **Help → About TopLabel**. The source pages are available below.
+
+| Resource | Description |
+| --- | --- |
+| [Overview](ui/about/01-overview.md) | Introduction and design principles |
+| [Getting started](ui/about/03-getting-started.md) | First sign-in and first label |
+| [Capabilities](ui/about/02-capabilities.md) | Current functionality and planned features |
+| [Screen layout](ui/about/04-screen-layout.md) | Views, panels and settings |
+| [Sets and library](ui/about/05-sets-and-library.md) | Symbol library, sets and uploads |
+| [Label elements](ui/about/06-labels-and-elements.md) / [Layouts](ui/about/07-layout.md) | Custom label design |
+| [Sizes and depth](ui/about/08-sizes-and-depth.md) / [Dividers](ui/about/09-dividers.md) | Geometry and patterns |
+| [Export guide](ui/about/12-export.md) | Print and batch export options |
+| [Keyboard shortcuts](ui/about/13-keyboard-shortcuts.md) | Workspace controls |
+| [Accounts and storage](ui/about/14-accounts-and-storage.md) | Persistence and backups |
+| [Technical guide](ui/about/17-technical.md) | Architecture and deployment |
+| [Release notes](ui/about/18-release-notes.md) | Full version history |
+| [Screenshot checklist](docs/SCREENSHOT-CHECKLIST.md) | Live missing screenshot backlog |
+| [Project handoff](docs/HANDOFF.md) | Code map and development history |
+| [GitHub Issues](https://github.com/Shwhat/TopLabel/issues) | Feedback and bug reports |
 
 - Engineering drawings: a dedicated workspace with selectable Letter, Legal, Tabloid, A4 and A3 pages, orthographic/isometric/section views, overall dimensions and parameter schedules, plus PDF/SVG/DXF/PNG page exports. See the in-app Engineering drawings guide for dimensioning limits.
 - Storage recovery protects unread saved data from overwrite, rejected imports retain the current project, and label saves preserve newer unsaved edits. Printable exports validate mesh topology and winding.
@@ -54,91 +226,6 @@ Planned for later: several styles of one uploaded font; WOFF2 fonts.
 | Esc | Close a menu, dialog or the About screen |
 | F1 | Keyboard shortcuts |
 
-## Install with Dockhand
-
-On the Docker host, create the data folder and give it to the container user:
-
-```bash
-sudo mkdir -p /opt/toplabel/data
-sudo chown -R 65532:65532 /opt/toplabel/data
-sudo ss -ltnp | grep ':8431 '
-```
-
-No output from the last command means port 8431 is free. If it is taken, choose another port for `TOPLABEL_PORT` below.
-
-In Dockhand:
-
-1. Add a Git stack with the repository URL `https://github.com/Shwhat/TopLabel` and compose path `docker-compose.yml`.
-2. Enter the environment variables from `.env.example` (at least `TOPLABEL_PORT` and `TOPLABEL_DATA_DIR` if you change them).
-3. Deploy the stack and check its logs. The first start downloads the symbol library; the log shows "library refresh finished".
-
-On the Docker host, confirm the app answers:
-
-```bash
-curl -I http://127.0.0.1:8431
-```
-
-A `303 See Other` to `/login` is correct. Then add a public hostname to the existing Cloudflare Tunnel pointing to `http://SERVER_IP:8431`. Open TopLabel and create the first account.
-
-## Automatic updates
-
-In Dockhand, turn on automatic image updates for the `toplabel` container with a schedule (for example weekly). New images published by GitHub Actions to `ghcr.io/shwhat/toplabel:latest` are then pulled and the container is recreated. Optionally turn on Git auto sync or a webhook for the stack so changes to `docker-compose.yml` redeploy it.
-
-## Install from the command line
-
-On the Docker host:
-
-```bash
-sudo mkdir -p /opt/toplabel/data
-cd /opt/toplabel
-sudo curl -fsSLO https://raw.githubusercontent.com/Shwhat/TopLabel/main/docker-compose.yml
-sudo curl -fsSL https://raw.githubusercontent.com/Shwhat/TopLabel/main/.env.example -o .env
-sudo nano .env
-sudo chown -R 65532:65532 /opt/toplabel/data
-sudo docker compose config -q
-sudo docker compose pull
-sudo docker compose up -d
-sudo docker compose ps
-sudo docker compose logs --tail=100
-curl -I http://127.0.0.1:8431
-```
-
-## Manual update
-
-In Dockhand: pull and redeploy the stack, then check its logs.
-
-On the command line, on the Docker host:
-
-```bash
-cd /opt/toplabel
-sudo cp docker-compose.yml docker-compose.yml.backup-$(date +%Y%m%d-%H%M%S)
-sudo cp .env .env.backup-$(date +%Y%m%d-%H%M%S)
-sudo docker compose pull
-sudo docker compose up -d
-sudo docker compose logs --tail=100
-```
-
-Never remove the stack with its volumes and never run `docker compose down -v`. An update never requires deleting the data folder.
-
-## Backup
-
-Copy `/opt/toplabel/data`, the stack's environment values (Dockhand) or `.env`, and `docker-compose.yml`, and keep one copy off the Docker host. A Docker volume is not a backup. The `library` folder inside the data folder can be left out; Refresh library downloads it again.
-
-```bash
-sudo tar czf toplabel-backup-$(date +%Y%m%d).tar.gz -C /opt/toplabel data
-```
-
-## Settings
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `TOPLABEL_PORT` | `8431` | Host port |
-| `TOPLABEL_DATA_DIR` | `/opt/toplabel/data` | Host data folder |
-| `TOPLABEL_SIGNUP` | `false` | Allow new accounts to sign up; the first account can always be created |
-| `TOPLABEL_SECURE_COOKIE` | `auto` | Secure sign-in cookie: `auto`, `always` or `never` |
-| `TOPLABEL_VECTORS_REPO` | `Investigamer/mtg-vectors` | Repository the symbols are downloaded from |
-| `TOPLABEL_AUTO_REFRESH` | `true` | Download the library when the server starts with none |
-
 ## Development
 
 - `go test ./...` runs the server tests.
@@ -149,6 +236,18 @@ sudo tar czf toplabel-backup-$(date +%Y%m%d).tar.gz -C /opt/toplabel data
 
 The interface follows the OpenSchem structure: `ui/index.html`, one `ui/style.css`, and the scripts in `ui/js` loaded in the order of `ui/manifest.txt`. See `docs/HANDOFF.md` for the code map and working rules.
 
-## Licenses
+For README screenshot maintenance, run:
+
+```bash
+node tools/screenshot-checklist.mjs
+node --test tools/screenshot-checklist.test.mjs
+node tools/screenshot-checklist.mjs --check
+```
+
+## Support and feedback
+
+Star the repository if TopLabel is useful. Report bugs or suggest improvements through [GitHub Issues](https://github.com/Shwhat/TopLabel/issues). Include the application version, design type, steps to reproduce and relevant logs or screenshots; remove private details and credentials.
+
+## Licenses and acknowledgments
 
 TopLabel bundles three.js (MIT), opentype.js (MIT), Clipper (Boost Software License), Manifold (Apache 2.0) and 33 font families from Fontsource (SIL Open Font License); license files are in `ui/vendor` and `assets/fonts`. Set symbols are downloaded from mtg-vectors (Mozilla Public License 2.0) and set data from Scryfall. Magic: The Gathering symbols are property of Wizards of the Coast. TopLabel is not affiliated with Wizards of the Coast, Scryfall or mtg-vectors.
