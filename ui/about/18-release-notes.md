@@ -2,6 +2,12 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.28.1 (2026-11-30): Front and housing junctions
+
+- Narrow frameless fronts to fit inside the normal openings, preserving the selected housing wall thickness without side or top cutouts.
+- Align front and holder bottom borders with the tray bottom to eliminate the exposed strip at their join. Side/top front gap and tray clearance remain independent; the bottom follows tray clearance.
+- Fit holders and project labels to the narrower front, including reopened designs, while retaining separate handles and closed printable drawer bodies.
+
 ## 0.28.0 (2026-11-30): Settings tree and housing controls
 
 - Add Expand all and Collapse all for the complete settings tree and each main section, preserving the current design, view and expansion choices through panel updates.

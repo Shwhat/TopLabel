@@ -1,6 +1,12 @@
 # TopLabel handoff
 
-Version 0.28.0, 2026-11-30. This document is updated with every build.
+Version 0.28.1, 2026-11-30. This document is updated with every build.
+
+## Front junction fixes in 0.28.1
+
+Implemented items 8 and 9 after the user confirmed narrowing frameless fronts and aligning the blue lower border with the tray bottom to cover the red strip. Frameless bounds now use the original opening minus the side/top gap, and `drawerHousing` only cuts front seating recesses for framed fronts. Full side, top and shared walls remain intact for frameless fronts.
+
+All front and holder bottoms use the tray bottom (`clearance` above the housing floor). This supersedes the 0.27.1 bottom-front-gap rule: `frontGap` now controls sides and top, independently of tray fit clearance. The floor stays level. `fitDrawerFrontAttachments` shares the holder and handle fit rules between property edits, defaults and normalization of frameless designs. Reopening a project whose holder was reduced refits its automatically sized project designs. Automatically fitted project labels also shrink when necessary rather than extending beyond a newly narrowed holder. `36-front-junctions.mjs` measures intact walls, front fit, aligned bottoms, STL bounds and a single connected printable body, and checks reopening oversized holders.
 
 ## Settings tree and housing review in 0.28.0
 

@@ -6,6 +6,9 @@ None from this bug-list review.
 
 Done
 
+- DONE (0.28.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 9): Narrow frameless fronts to the normal opening so the housing retains its selected side, top and shared wall thickness.
+- DONE (0.28.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 8): Align the front and holder bottom borders with the tray bottom to cover the exposed strip, with side/top front gaps independent of tray clearance.
+
 - DONE (0.28.0, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 7): Fix frameless selection being blocked by inactive frame settings and keep the selected style consistent with the model.
 - DONE (0.28.0, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 5): Add Expand all and Collapse all to the full settings tree and each main section.
 - DONE (0.28.0, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 6): Review Housing construction settings, validation and geometry together; simplify drawer-front controls and clarify independent fit dimensions.

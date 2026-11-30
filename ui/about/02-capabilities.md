@@ -51,13 +51,13 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 - Choose one front style with automatic housing alignment, or Custom (Advanced) for independent front width. Validate frame width only when a frame is active; report adjusted frame widths when switching styles.
 
-- Keep recessed opening floors level and front edge gaps independent of tray clearance. Handle blends follow the source profile through their depth.
+- Keep opening floors level, join front and holder bottoms to the tray bottom, and preserve full housing walls with a narrower frameless front. Side/top front gaps remain independent of tray clearance. Handle blends follow the source profile through their depth.
 
 - Choose each drawer's preview opening in percent or millimeters. Adjust its divider and example card front-to-back and upward, with project-saved positions and live updates.
 
 - Set housing side, top, bottom and shared walls independently of tray walls. Housing wall thickness defaults to 3 mm and stays the same with front overlap on or off.
 
-- Choose surface fronts, recessed fronts inside adjustable housing frames, or recessed fronts without a frame that reach over the housing walls; preview cards, magnet cavities and one half-open drawer.
+- Choose surface fronts, recessed fronts inside adjustable housing frames, or frameless recessed fronts that fit inside full-thickness housing walls; preview cards, magnet cavities and one half-open drawer.
 - Every drawer front is the same size and centered on its tray, so drawers are interchangeable between slots.
 - Collapse Properties groups and adjust preview visibility and opacity per part; show or hide every part at once.
 - Right-click a part in the visibility list or the 3D preview to show only it, hide it or change its color.
@@ -67,7 +67,7 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Configure the front's three-sided housing overlap, rounded or chamfered tray corners and top rim, and positioned divider grooves. Raise the divider's bottom edge off the drawer floor, up to the bottom of the grooves.
 - Round or chamfer the top and side edges of drawer fronts on the face and back, round their top corners, and blend handles into the front with a fillet. Automatic edge sizes follow the wall, front and handle thickness. Choose square or angled pulls, and trim low handles flush with the front bottom.
 - Drawer fronts and top-loading label holders fuse with their trays into one body for export; handles remain separately colorable and label inserts remain separate. Link or independently adjust holder front and back thickness and change the slot gap.
-- Align fronts to housing edges with an adjustable per-edge gap and handles to the bottom. Set divider groove positions individually or with equal gaps, adjust divider height above the drawer, preview a project divider per drawer, and automatically resize the project designs with adjustable label clearances.
+- Align fronts to housing edges with an adjustable side/top gap and handles to the bottom. Set divider groove positions individually or with equal gaps, adjust divider height above the drawer, preview a project divider per drawer, and automatically resize the project designs with adjustable label clearances.
 - Optional rear magnet pockets drive both rear wall thicknesses from magnet dimensions and enclosed filament skin; preview-only magnets and reported pause heights help setup. Slicer and physical print verification are necessary.
 - Keep several labels and dividers in a project: add, duplicate, rename and delete them, copy in saved designs, and create one label per set, land or watermark that fills the drawers top row first. Choose a project label for each drawer and view it straight on in its slot. Resize every project label and divider for the holder and grooves. Raised symbols and text are excluded from label dimensions and holder-depth checks; unsupported base fits and handle collisions are rejected.
 - Select separate drawer and housing filament colors, including in color-capable exports. Preview cards show the bundled WUBRG card back (the default) or a plain Generic card.

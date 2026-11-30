@@ -40,7 +40,7 @@ export const tests = {
           const sampleY = d.frontThickness + 10, sampleZ = tray.z0 + d.floor + d.height / 2;
           const left = cast(shell, [tray.x0, sampleY, sampleZ], [-1, 0, 0])?.x;
           const right = cast(shell, [tray.x1, sampleY, sampleZ], [1, 0, 0])?.x;
-          out.push({ name: [housing, grid, position, gap, i].join('/'), floors, floor: oz, openFace: housing === 'single' && row > 0 && position === 'frameless', gap: d.frontGap, clearance: d.clearance,
+          out.push({ name: [housing, grid, position, gap, i].join('/'), floors, floor: oz, gap: d.frontGap, clearance: d.clearance,
             left: tray.x0 - left, right: right - tray.x1, bottom: tray.z0 - floors[2], frontBottom: front.z0 - oz,
             closed: drawerMeshIsClosed(shell) && model.meshes.filter(m => m.key === `front-${i + 1}`).every(drawerMeshIsClosed) });
         }
@@ -48,12 +48,9 @@ export const tests = {
       return out;
     }, testDrawer.toString());
     for (const result of results) {
-      result.floors.forEach((z, i) => {
-        if (result.openFace && i < 2) t.ok(z < result.floor, result.name + ' no unsupported face strip between rows');
-        else t.near(z, result.floor, .001, result.name + ' flat floor');
-      });
+      result.floors.forEach(z => t.near(z, result.floor, .001, result.name + ' flat floor'));
       for (const key of ['left', 'right', 'bottom']) t.near(result[key], result.clearance, .001, result.name + ' ' + key + ' clearance');
-      t.near(result.frontBottom, (result.name.includes('/surface/') || result.name.includes('/independent/')) ? result.clearance : result.gap, .001, result.name + ' front bottom');
+      t.near(result.frontBottom, result.clearance, .001, result.name + ' front bottom');
       t.ok(result.closed, result.name + ' closed meshes');
     }
   },
