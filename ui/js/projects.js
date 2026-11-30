@@ -83,6 +83,14 @@ function projectDesign(kind) {
   return PROJECT.tabs[kind].doc;
 }
 function initProject(saved = null) {
+  const previous={project:PROJECT,doc:L,id:labelId,dirty,undo:undoStack,redo:redoStack};
+  try { initializeProject(saved); }
+  catch(error) {
+    PROJECT=previous.project;L=previous.doc;labelId=previous.id;dirty=previous.dirty;undoStack=previous.undo;redoStack=previous.redo;
+    throw error;
+  }
+}
+function initializeProject(saved = null) {
   const project = { active: L.kind, tabs: {}, id: '', fileSaved: false, dirty: false, revision: 0, preview: normalizePreviewSettings(saved && saved.preview), drawings: normalizeDrawingSettings(saved && saved.drawings) };
   if (saved) {
     if (saved.schema !== 1 || !DESIGN_KINDS.includes(saved.active) || !saved.tabs) throw new Error('Unsupported or invalid project.');

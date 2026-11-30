@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="TopLabel — Design it. Print it. Organize it." width="100%">
+  <img src="docs/assets/banner.svg" alt="TopLabel - Design it. Print it. Organize it." width="100%">
 </p>
 
 <h1 align="center">TopLabel</h1>
@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/Shwhat/TopLabel/pkgs/container/toplabel"><img alt="Docker container" src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&amp;logoColor=white"></a>
-  <a href="ui/about/18-release-notes.md"><img alt="Application version" src="https://img.shields.io/github/package-json/v/Shwhat/TopLabel?label=version"></a>
+  <a href="ui/about/19-release-notes.md"><img alt="Application version" src="https://img.shields.io/github/package-json/v/Shwhat/TopLabel?label=version"></a>
   <a href="ui/about/01-overview.md"><img alt="User guide" src="https://img.shields.io/badge/Documentation-User%20Guide-2867C7?logo=gitbook&amp;logoColor=white"></a>
   <a href="https://github.com/Shwhat/TopLabel/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Shwhat/TopLabel?style=flat&amp;logo=github"></a>
 </p>
@@ -19,7 +19,7 @@
   <a href="#engineering-drawings">Drawings</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#documentation">User guide</a> ·
-  <a href="ui/about/18-release-notes.md">Release notes</a> ·
+  <a href="ui/about/19-release-notes.md">Release notes</a> ·
   <a href="https://github.com/Shwhat/TopLabel/issues">Report an issue</a>
 </p>
 
@@ -33,10 +33,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.28.1 (November 30, 2026)**
+**Highlights through v0.28.2 (November 30, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.28.2** | Saved-data and drawing recovery safeguards; safer label saves and imports; handle validation; mesh checks; restored drawing documentation and PR tests. |
 | **0.28.1** | Narrower frameless fronts preserve housing wall thickness; aligned front, holder and tray bottoms; fitted project labels and holders. |
 | **0.28.0** | Global and per-section settings-tree expansion controls; unified front-style selector; independent housing construction settings and frame validation. |
 | **0.27.0–0.27.1** | Adjustable per-drawer preview opening, divider/card depth and lift in percent or millimeters; level opening floors and improved handle blends. |
@@ -44,14 +45,14 @@ Design individual toploader replacements or build an entire card catalog with in
 | **0.19.0–0.24.0** | Independent work-area views, interchangeable drawers, improved printable meshes, divider offsets, front edge profiles, handle fillets and per-part visibility/color controls. |
 | **0.6.0–0.18.0** | Configurable drawer systems, coordinated projects, dockable workspaces, modular housings, magnet pockets, label holders and printer-volume splitting. |
 
-See the [complete release notes](ui/about/18-release-notes.md). Container images are published through [GitHub Container Registry](https://github.com/Shwhat/TopLabel/pkgs/container/toplabel). The engineering drawing workspace is also present in the current main-branch source; see its separate section below.
+See the [complete release notes](ui/about/19-release-notes.md). Container images are published through [GitHub Container Registry](https://github.com/Shwhat/TopLabel/pkgs/container/toplabel). The engineering drawing workspace is also present in the current main-branch source; see its separate section below.
 
 ## Features
 
 | Feature | What you can do |
 | --- | --- |
 | **Set and symbol library** | Search and filter Magic sets from Scryfall; use mtg-vectors symbols, rarity variants, basic lands, watermarks and mana symbols. Refresh the cached library on demand. |
-| **Automatic label design** | Generate set-name and code labels, including toploader replacements (76 × 100 mm), card sizes, tiles and custom dimensions. Text wraps and scales automatically. |
+| **Automatic label design** | Generate set-name and code labels, including toploader replacements (76 x 100 mm), card sizes, tiles and custom dimensions. Text wraps and scales automatically. |
 | **Custom layouts** | Arrange text, symbols, set codes, mana pips and symbol grids in rows; drag, rotate, scale and nudge individual items. Save named layouts. |
 | **Custom artwork and fonts** | Upload SVG symbols or TTF, OTF and WOFF fonts; choose from 33 bundled font families and detailed, silhouette or two-tone symbols. |
 | **Multicolor printing** | Assign base, symbol and text to up to 16 filament slots; choose raised, inlaid, engraved and custom depth profiles. |
@@ -86,7 +87,7 @@ See the [complete release notes](ui/about/18-release-notes.md). Container images
 
 The current main branch contains a dedicated Drawings view, separate from existing 2D and 3D design views. It supports front, side, top, isometric and configurable section views, millimeter dimensions, feature schedules, paper size, orientation, scale, margins and selected component scopes. Export a current sheet or all sheets as PDF, SVG, DXF or PNG (multiple non-PDF sheets are packaged in a ZIP).
 
-The [drawing browser tests](tests/suites/31-drawings.mjs) cover page navigation, project settings and export formats. This feature is not separately described in the current release notes; inspect the installed build and verify drawing dimensions before manufacturing.
+The [drawing browser tests](tests/suites/31-drawings.mjs) cover page navigation, project settings and export formats. The [Engineering drawings guide](ui/about/10-engineering-drawings.md) describes the workflow and its dimensioning limits; the release notes now recover the previously omitted drawing history.
 
 ## Export formats
 
@@ -199,10 +200,13 @@ The complete user guide is available inside TopLabel under **Help → About TopL
 | [Keyboard shortcuts](ui/about/13-keyboard-shortcuts.md) | Workspace controls |
 | [Accounts and storage](ui/about/14-accounts-and-storage.md) | Persistence and backups |
 | [Technical guide](ui/about/17-technical.md) | Architecture and deployment |
-| [Release notes](ui/about/18-release-notes.md) | Full version history |
+| [Release notes](ui/about/19-release-notes.md) | Full version history |
 | [Screenshot checklist](docs/SCREENSHOT-CHECKLIST.md) | Live missing screenshot backlog |
 | [Project handoff](docs/HANDOFF.md) | Code map and development history |
 | [GitHub Issues](https://github.com/Shwhat/TopLabel/issues) | Feedback and bug reports |
+
+- Engineering drawings: a dedicated workspace with selectable Letter, Legal, Tabloid, A4 and A3 pages, orthographic/isometric/section views, overall dimensions and parameter schedules, plus PDF/SVG/DXF/PNG page exports. See the in-app Engineering drawings guide for dimensioning limits.
+- Storage recovery protects unread saved data from overwrite, rejected imports retain the current project, and label saves preserve newer unsaved edits. Printable exports validate mesh topology and winding.
 
 ## Keyboard shortcuts
 

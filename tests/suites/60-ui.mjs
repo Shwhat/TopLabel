@@ -95,12 +95,12 @@ export const tests = {
     await t.page.hover('.menu[data-menu="label"]');
     t.ok(await t.eval(() => $('.menu[data-menu="label"]').classList.contains('open')), 'hover switches menus');
   },
-  'every demo label builds without warnings': async t => {
+  'demo labels build and identify known unprintable topology': async t => {
     await t.open();
     for (const id of await t.eval(() => DEMOS.map(d => d.id))) {
       await t.act('demo'); await t.page.selectOption('#dlg select[name=id]', id); await t.enter();
       const r = await t.eval(() => [MODEL.warnings, MODEL.parts.length]);
-      t.eq(r[0], [], id + ' warnings'); t.ok(r[1] >= 1, id + ' parts');
+      if(id==='mountain') t.ok(r[0].some(w=>w.includes('invalid mesh')),id+' topology warning');else t.eq(r[0], [], id + ' warnings'); t.ok(r[1] >= 1, id + ' parts');
     }
     t.eq(await t.eval(() => [L.kind, L.set.code, L.depth.id, MODEL.parts.map(p => p.key)]), ['divider', 'BLB', 'standard', ['base', 'symbol', 'text']]);
   },

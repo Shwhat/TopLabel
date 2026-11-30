@@ -9,7 +9,7 @@ on:
       - 'docs/screenshot-requirements.json'
       - 'docs/SCREENSHOT-CHECKLIST.md'
       - 'tools/screenshot-checklist*.mjs'
-      - 'ui/about/18-release-notes.md'
+      - 'ui/about/19-release-notes.md'
       - '.github/workflows/screenshot-checklist.yml'
   push:
     branches: [main]
@@ -19,7 +19,7 @@ on:
       - 'docs/screenshot-requirements.json'
       - 'docs/SCREENSHOT-CHECKLIST.md'
       - 'tools/screenshot-checklist*.mjs'
-      - 'ui/about/18-release-notes.md'
+      - 'ui/about/19-release-notes.md'
       - '.github/workflows/screenshot-checklist.yml'
   workflow_dispatch:
 

@@ -92,12 +92,19 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Export many at once: sets, basic lands and watermarks together, built from the open label, a saved label or a divider shape, as one Bambu project with the labels packed onto plates or one plate per item, or a zip with one file per item.
 - File names from a pattern with the set code, name and rarity.
 
+### Engineering drawings
+
+- Open a dedicated zoomable workspace with selectable paper pages: Letter, Legal, 11 x 17, A4 and A3, orientation, margins and automatic or fixed scale.
+- Select project components, orthographic and isometric views, and axis-positioned sections. Show overall dimensions and a paginated parameter schedule.
+- Export one page or all pages to PDF, SVG, DXF and PNG. Reuse unchanged geometry while preserving current-design checks after errors.
+- See [Engineering drawings](/about/engineering-drawings) for instructions and the current limits of feature dimensioning.
+
 ### Saving
 
 - Labels saved under each account; preferences, panel sizes and the open label remembered between visits.
 - Labels, Dividers and Drawers in the Properties tree retain separate designs and undo histories. Save project stores all three together; individual design saves remain available.
 - New project creates all three designs with coordinated holder and divider defaults. Named project profiles are shared, and current settings can be exported individually or together.
-- Autosave restores the project tabs between visits.
+- Autosave restores the project tabs between visits. Failed storage reads block replacement writes until data can be loaded. Label saves keep failed and newer edits unsaved; rejected project imports preserve the current project.
 
 - Expand or collapse the complete Properties settings tree or one main section without changing the active design, workspace view or model visibility. Expansion choices survive normal panel updates.
 

@@ -1,7 +1,15 @@
 {
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
-  "releaseReviews": {},
+  "releaseReviews": {
+    "0.28.2": {
+      "reason": "Audit fixes add visible mesh warnings/export protection and document the existing drawing workspace. Other changes concern failure recovery and test tooling.",
+      "screenshots": [
+        "audit-mesh-warning",
+        "drawing-orthographic"
+      ]
+    }
+  },
   "items": [
     {
       "id": "set-library",
@@ -234,6 +242,14 @@
       "priority": "Lower",
       "capture": "Populated design workspace using the light theme.",
       "file": "docs/assets/screenshots/workspace-light.png"
+    },
+    {
+      "id": "audit-mesh-warning",
+      "title": "Invalid mesh warning and export protection",
+      "group": "Labels and export",
+      "priority": "Medium",
+      "capture": "Mountain example showing the mesh topology warning and printable export rejection, with no private data.",
+      "file": "docs/assets/screenshots/audit-mesh-warning.png"
     }
   ]
 }

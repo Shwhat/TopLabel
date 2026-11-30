@@ -143,12 +143,40 @@ function baseSolid(solid) {
   return W;
 }
 // one mesh per part: { name, slot, pos: Float32Array, idx: Uint32Array }
+function meshTopology(mesh,repair=false) {
+  const edges=new Map(),triangles=mesh.idx.length/3;
+  for(let face=0;face<triangles;face++)for(let corner=0;corner<3;corner++) {
+    const a=mesh.idx[face*3+corner],b=mesh.idx[face*3+(corner+1)%3],key=a<b?a+':'+b:b+':'+a;
+    if(!edges.has(key))edges.set(key,[]);edges.get(key).push({face,sign:a<b?1:-1});
+  }
+  const invalid=[...edges.values()].filter(edge=>edge.length!==2).length;
+  let winding=[...edges.values()].filter(edge=>edge.length===2&&edge[0].sign===edge[1].sign).length;
+  if(repair&&!invalid&&winding) {
+    const adjacent=Array.from({length:triangles},()=>[]),flips=new Map();let consistent=true;
+    for(const [a,b] of edges.values()){const same=a.sign===b.sign;adjacent[a.face].push([b.face,same]);adjacent[b.face].push([a.face,same]);}
+    for(let start=0;start<triangles;start++)if(!flips.has(start)) {
+      const group=[start];flips.set(start,false);
+      for(let i=0;i<group.length;i++)for(const [next,same] of adjacent[group[i]]) {
+        const flip=flips.get(group[i])!==same;
+        if(flips.has(next)){if(flips.get(next)!==flip)consistent=false;}else{flips.set(next,flip);group.push(next);}
+      }
+      if(group.filter(face=>flips.get(face)).length>group.length/2)for(const face of group)flips.set(face,!flips.get(face));
+    }
+    if(consistent){for(const [face,flip] of flips)if(flip){const i=face*3;[mesh.idx[i+1],mesh.idx[i+2]]=[mesh.idx[i+2],mesh.idx[i+1]];}winding=0;}
+  }
+  return {invalid,winding};
+}
+function validatePrintableMeshes(meshes) {
+  for(const mesh of meshes){const issue=meshTopology(mesh);if(issue.invalid||issue.winding)throw new Error(`${mesh.name||mesh.key} has invalid mesh topology or winding and cannot be exported for printing. Change the design or symbol.`);}
+}
 function partMeshes(model) {
-  return model.parts.map(p => {
+  const meshes=model.parts.map(p => {
     let W = p.solid ? baseSolid(p.solid) : null;
     if (!W) { W = welder(); for (const s of p.slabs) slabSolid(W, s); }
     const pos = W.pos, idx = W.idx;
     return { key: p.key, name: p.name, slot: p.slot, pos: new Float32Array(pos), idx: new Uint32Array(idx) };
   }).filter(m => m.idx.length);
+  for(const mesh of meshes){const issue=meshTopology(mesh,true);if(issue.invalid||issue.winding){const warning=`${mesh.name} has invalid mesh topology and needs repair before printing.`;if(!model.warnings.includes(warning))model.warnings.push(warning);}}
+  return meshes;
 }
 function meshStats(meshes) { return { tris: meshes.reduce((s, m) => s + m.idx.length / 3, 0), verts: meshes.reduce((s, m) => s + m.pos.length / 3, 0) }; }

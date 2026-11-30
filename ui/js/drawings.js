@@ -287,8 +287,15 @@ function showDrawingPage() {
   $$("[data-drawing-page-button]").forEach((button) => button.classList.toggle("on", Number(button.dataset.drawingPageButton) === settings.page));
   resizeDrawingSheet();
 }
+function drawingSnapshotMatches() {
+  return drawingData?.project===PROJECT && drawingData.designs.every(doc=>JSON.stringify(projectDesign(doc.kind))===JSON.stringify(doc)) &&
+    JSON.stringify(projectLabelDocs(drawingData.designs[0]))===JSON.stringify(drawingData.labels);
+}
+function invalidateDrawingData(message) {
+  drawingData=null;drawingPages=[];drawingPageError=message;showDrawingPage();
+}
 function refreshDrawingPages(updateProperties = true) {
-  if (!drawingData || drawingData.project !== PROJECT) return;
+  if(!drawingSnapshotMatches()) {invalidateDrawingData(drawingPageError||'The design changed. Reopen drawings to regenerate.');return;}
   const settings = drawingSettings(), { components, notes, designs, title } = drawingData;
   const meshes = components.filter((mesh) => settings.scope === "all" || settings.scope === mesh.drawingGroup || settings.scope === "selected" && !settings.excluded.includes(drawingPartKey(mesh)));
   const groups = new Set(meshes.map((mesh) => mesh.drawingGroup));
@@ -426,6 +433,7 @@ async function drawingPageBlob(page, format) {
 }
 async function exportDrawingPages() {
   while (drawingBusy) await drawingBuildTask;
+  if(!drawingSnapshotMatches()) {invalidateDrawingData(drawingPageError||'The design changed. Reopen drawings to regenerate.');flash(drawingPageError);return;}
   if (!drawingPages.length) {
     flash(drawingPageError || "No drawing pages to export.");
     return;
@@ -544,13 +552,11 @@ async function loadEngineeringDrawings() {
       return result;
     });
     if (sequence !== drawingBuildSequence || PROJECT !== project || PREFS.view !== 'drawings') return;
-    drawingData = { project: PROJECT, title: labelTitle(L), components, notes, designs };
+    drawingData = { project: PROJECT, title: labelTitle(L), components, notes, designs, labels };
     refreshDrawingPages();
   } catch (e) {
     if (sequence !== drawingBuildSequence) return;
-    drawingPages = [];
-    drawingPageError = 'Could not build drawings: ' + e.message;
-    showDrawingPage();
+    invalidateDrawingData('Could not build drawings: '+e.message);
     console.error(e); flash(drawingPageError);
   } finally {
     if (sequence === drawingBuildSequence) {

@@ -1341,7 +1341,7 @@ export const tests = {
   },
   'new project exports the entire assembly with separate, flat label parts': async t => {
     await t.open(); await t.act('newProject');
-    await t.eval(()=>{applyLand(projectDesign('label'),LANDS[3]);});
+    await t.eval(()=>{applyLand(projectDesign('label'),LANDS[0]);});
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     const r=await t.eval(async()=>{
       try { await runBuild(); const groups=drawerExportGroups(MODEL), label=groups.find(g=>g.key==='label-1');

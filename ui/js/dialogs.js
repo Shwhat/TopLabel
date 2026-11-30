@@ -257,18 +257,32 @@ function exportDlg() {
 
 // ---------- saved labels ----------
 async function writeLabels() { try { await host.write('labels.json', SAVED.labels); } catch (e) { flash(e.message); throw e; } }
+let labelSaveQueue=Promise.resolve();
 function saveLabel(as) {
-  const cur = SAVED.labels.find(x => x.id === labelId);
-  if (cur && !as) {
-    cur.label = standaloneDesign(); cur.updated = new Date().toISOString();
-    writeLabels().then(() => { dirty = false; updateTitle(); renderLabels(); flash('Saved'); scheduleAutosave(); }); return;
-  }
-  dialog(as ? 'Save label as' : 'Save label', [['name', 'Name', cur ? cur.name + ' copy' : labelTitle(L), 'text']], v => {
-    if (!v.name) { alert('Enter a name.'); return false; }
-    const it = { id: 'l_' + uid(), name: v.name, updated: new Date().toISOString(), label: standaloneDesign() };
-    SAVED.labels.push(it); labelId = it.id;
-    writeLabels().then(() => { dirty = false; updateTitle(); renderLabels(); flash('Saved as ' + v.name); scheduleAutosave(); });
-  }, 'Save', '<div class="note">Labels are saved on the server under your account.</div>');
+  const cur=SAVED.labels.find(x=>x.id===labelId);
+  const persist=name=>{
+    const project=PROJECT, tab=project?.tabs[project.active], doc=L, before=JSON.stringify(L), snapshot=standaloneDesign();
+    const id=cur&&!as?cur.id:'l_'+uid();
+    const item={id,name,updated:new Date().toISOString(),label:snapshot};
+    const task=labelSaveQueue.then(async()=>{
+      const items=SAVED.labels.some(x=>x.id===id)?SAVED.labels.map(x=>x.id===id?item:x):SAVED.labels.concat(item);
+      await host.write('labels.json',items);
+      SAVED.labels=items;
+      if(PROJECT===project&&L===doc) {
+        labelId=id;
+        if(JSON.stringify(L)===before) dirty=false;
+        rememberDesign();updateTitle();
+      } else if(tab&&tab.doc===doc) {
+        tab.id=id;if(JSON.stringify(tab.doc)===before) tab.dirty=false;
+      }
+      renderLabels();scheduleAutosave();flash('Saved '+name);
+    }).catch(error=>{flash('Could not save label: '+error.message);});
+    labelSaveQueue=task;return task;
+  };
+  if(cur&&!as) return persist(cur.name);
+  dialog(as?'Save label as':'Save label',[['name','Name',cur?cur.name+' copy':labelTitle(L),'text']],v=>{
+    if(!v.name){alert('Enter a name.');return false;}persist(v.name);
+  },'Save','<div class="note">Labels are saved on the server under your account.</div>');
 }
 function openLabel(lab, id) {
   if (lab.kind === 'project') {

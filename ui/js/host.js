@@ -15,14 +15,16 @@ async function api(method, url, body) {
   return j;
 }
 
+const SAVED_READ_ERRORS = new Set();
 const host = {
   has: !!SERVER,
   user: SERVER ? SERVER.user : null,
   async read(name) {
-    if (!this.has) { try { return JSON.parse(localStorage.getItem('toplabel:' + name) || 'null'); } catch (e) { return null; } }
+    if (!this.has) return JSON.parse(localStorage.getItem('toplabel:' + name) || 'null');
     return api('GET', '/api/data/' + name);
   },
   async write(name, value) {
+    if(SAVED_READ_ERRORS.has(name)) throw new Error('Saving '+name+' is blocked because it could not be loaded. Reload to retry.');
     if (!this.has) { try { localStorage.setItem('toplabel:' + name, JSON.stringify(value)); } catch (e) { flash('Could not save in this browser'); throw e; } return; }
     await api('PUT', '/api/data/' + name, value);
   },
@@ -56,10 +58,10 @@ let UPLOADS = [];
 const uploadById = id => UPLOADS.find(u => u.id === id) || null;
 
 async function loadSaved() {
-  const [labels, arrangements, presets, prefs] = await Promise.all(['labels.json', 'arrangements.json', 'presets.json', 'prefs.json'].map(n => host.read(n).catch(() => null)));
-  SAVED.labels = Array.isArray(labels) ? labels : [];
-  SAVED.arrangements = Array.isArray(arrangements) ? arrangements : [];
-  SAVED.presets = Object.assign({ sizes: [], depths: [], palettes: [], dividers: [], shortNames: {} }, presets || {});
+  const [labels, arrangements, presets, prefs] = await Promise.all(['labels.json', 'arrangements.json', 'presets.json', 'prefs.json'].map(async n => {try {const value=await host.read(n);SAVED_READ_ERRORS.delete(n);return value;} catch(e) {SAVED_READ_ERRORS.add(n);flash('Could not load '+n+'. Saving it is blocked. Reload to retry.');return undefined;}}));
+  if(!SAVED_READ_ERRORS.has('labels.json')) SAVED.labels = Array.isArray(labels) ? labels : [];
+  if(!SAVED_READ_ERRORS.has('arrangements.json')) SAVED.arrangements = Array.isArray(arrangements) ? arrangements : [];
+  if(!SAVED_READ_ERRORS.has('presets.json')) SAVED.presets = Object.assign({ sizes: [], depths: [], palettes: [], dividers: [], shortNames: {} }, presets || {});
   if (prefs && typeof prefs === 'object') PREFS = Object.assign(clone(PREFS_DEFAULT), prefs, { panels: Object.assign({}, PREFS_DEFAULT.panels, prefs.panels), dock: Object.assign({}, PREFS_DEFAULT.dock, prefs.dock), dockTab: Object.assign({}, PREFS_DEFAULT.dockTab, prefs.dockTab), sizes: Object.assign({}, PREFS_DEFAULT.sizes, prefs.sizes), floats: prefs.floats && typeof prefs.floats === 'object' ? prefs.floats : {}, workspaces: Array.isArray(prefs.workspaces) ? prefs.workspaces : [] });
 }
 let prefsTimer = 0;

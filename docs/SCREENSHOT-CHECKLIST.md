@@ -4,9 +4,9 @@
 
 Live backlog for the [GitHub front page](../README.md).
 
-**29 screenshots outstanding / 0 covered.**
+**30 screenshots outstanding / 0 covered.**
 
-Latest release in the notes: **v0.28.1**.
+Latest release in the notes: **v0.28.2**.
 
 A screenshot disappears from this list when its registered image exists in the repository and is embedded in the README. A file upload or a text link alone does not count. If an image or its embed is removed, the item returns.
 
@@ -58,6 +58,10 @@ A screenshot disappears from this list when its registered image exists in the r
 - [ ] **Multicolor slicer project** (High) - Actual Bambu Studio or OrcaSlicer project with separate filament parts and populated plates. Expected: `docs/assets/screenshots/export-slicer.png`.
 - [ ] **Build-volume checks and splitting** (High) - Oversized part warning or supported split preview and printer dimensions. Expected: `docs/assets/screenshots/export-build-volume.png`.
 - [ ] **Physical printed example** (Medium) - Photo of an actual printed label, divider or assembled drawer system; no render. Expected: `docs/assets/screenshots/printed-storage.png`.
+
+### Labels and export
+
+- [ ] **Invalid mesh warning and export protection** (Medium) - Mountain example showing the mesh topology warning and printable export rejection, with no private data. Expected: `docs/assets/screenshots/audit-mesh-warning.png`.
 
 ## New release notes awaiting screenshot review
 

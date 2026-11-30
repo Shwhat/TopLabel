@@ -2,9 +2,19 @@ Feature Requests
 
 Open
 
-None from this bug-list review.
+- OPEN (audit, item 19): Repair Mountain mesh topology. NEO winding is fixed; invalid printable exports now show warnings and are blocked in 0.28.2. See docs/PROGRAM_AUDIT_2026-11-30.txt.
 
 Done
+
+- DONE (0.28.2 audit, item 10): Saved-data read failure can lead to overwriting an existing saved list. See docs/PROGRAM_AUDIT_2026-11-30.txt.
+- DONE (0.28.2 audit, item 11): Failed drawing generation can revive stale exportable pages. See docs/PROGRAM_AUDIT_2026-11-30.txt.
+- DONE (0.28.2 audit, item 12): Failed project import can partially replace the current project. See docs/PROGRAM_AUDIT_2026-11-30.txt.
+- DONE (0.28.2 audit, item 13): Failed label save leaves phantom saved state and an unhandled rejection. See docs/PROGRAM_AUDIT_2026-11-30.txt.
+- DONE (0.28.2 audit, item 14): Save completion clears the unsaved marker for later edits. See docs/PROGRAM_AUDIT_2026-11-30.txt.
+- DONE (0.28.2 audit, item 15): Small handle settings pass validation but fail geometry generation. See docs/PROGRAM_AUDIT_2026-11-30.txt.
+- DONE (0.28.2 audit, item 16): Engineering drawing guide and release history are incomplete. See docs/PROGRAM_AUDIT_2026-11-30.txt.
+- DONE (0.28.2 audit, item 17): Pull requests lack automated browser regression checks. See docs/PROGRAM_AUDIT_2026-11-30.txt.
+- DONE (0.28.2 audit, item 18): Playwright test dependency has an applicable security advisory. See docs/PROGRAM_AUDIT_2026-11-30.txt.
 
 - DONE (0.28.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 9): Narrow frameless fronts to the normal opening so the housing retains its selected side, top and shared wall thickness.
 - DONE (0.28.1, see docs/UPGRADE_BUGS_AND_UPGRADES.md item 8): Align the front and holder bottom borders with the tray bottom to cover the exposed strip, with side/top front gaps independent of tray clearance.
