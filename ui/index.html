@@ -29,14 +29,14 @@
           <span class="whname" id="whname"></span><span class="whsub" id="whsub"></span>
           <span class="whsp"></span>
           <div class="seg" id="workviews" aria-label="Work area"><button data-workview="assembly">Assembly</button><button data-workview="drawers">Drawers</button><button data-workview="label">Labels</button><button data-workview="divider">Dividers</button></div>
-          <div class="seg" id="viewtabs"><button data-view="2d" data-act="view2d">2D layout</button><button data-view="3d" data-act="view3d">3D preview</button><button data-view="both" data-act="viewBoth">Both</button></div>
+          <div class="seg" id="viewtabs"><button data-view="2d" data-act="view2d">2D layout</button><button data-view="3d" data-act="view3d">3D preview</button><button data-view="both" data-act="viewBoth">Both</button><button id="open-drawings" data-view="drawings" data-act="viewDrawings">Drawings</button></div>
           <div class="seg hidden" id="sidetabs"><button data-side="front" data-act="side2dFront">Front</button><button data-side="back" data-act="side2dBack">Back</button></div>
-          <button class="btn small" id="open-drawings">Drawings</button>
           <button class="btn small" data-act="fitView" title="Fit the label in the view (F)">Fit</button>
         </div>
         <div id="work" data-view="3d">
           <div id="pane2d" class="pane"><svg id="view2d" xmlns="http://www.w3.org/2000/svg"></svg></div>
           <div id="pane3d" class="pane"><div id="view3d"></div></div>
+          <div id="panedrawings" class="pane"><div id="drawing-controls"></div><div id="drawing-viewport"><div id="drawing-sheet"></div></div></div>
           <div id="viewerror" class="hidden"></div>
           <div id="aboutview" class="hidden"></div>
         </div>

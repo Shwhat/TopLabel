@@ -42,6 +42,7 @@ async function runBuild() {
   if (seq === BUILD_SEQ) pendingBuild = false;
   const error=$('#viewerror'); error.textContent=VIEW_ERR||BUILD_ERR; error.classList.toggle('hidden',!error.textContent);
   draw2D(); draw3D(); renderStatus(); renderPartToggles(); applyWorkView();
+  if (PREFS.view === 'drawings') openEngineeringDrawings();
   if (L.kind === 'drawers') renderWarnings();
 }
 const LAYERS_OFF = new Set();
@@ -243,5 +244,6 @@ function applyView() {
   const v = PREFS.view || '3d';
   $('#work').dataset.view = v;
   $$('#viewtabs [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (v === 'drawings') openEngineeringDrawings();
   requestAnimationFrame(() => { size3D(); paint3D(); });
 }

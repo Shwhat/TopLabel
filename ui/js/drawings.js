@@ -95,9 +95,35 @@ function drawingPDF(sheet) {
   pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map(o => String(o).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
   return new Blob([pdf], { type: 'application/pdf' });
 }
+let drawingBuildSequence = 0;
+let drawingZoom = 100;
+let drawingFit = true;
+function resizeDrawingSheet() {
+  const svg = $('#drawing-sheet svg');
+  if (!svg) return;
+  const width = Number(svg.getAttribute('viewBox').split(' ')[2]);
+  const viewport = $('#drawing-viewport');
+  const availableWidth = Math.max(100, viewport.clientWidth - 32);
+  const height = Number(svg.getAttribute('viewBox').split(' ')[3]);
+  const scale = drawingFit ? Math.min(availableWidth / width, Math.max(100, viewport.clientHeight - 32) / height) : drawingZoom / 100;
+  $('#drawing-sheet').style.width = width * scale + 'px';
+  if ($('#drawing-zoom')) $('#drawing-zoom').value = Math.round(scale * 100);
+}
+function fitDrawingSheet() {
+  drawingFit = true;
+  resizeDrawingSheet();
+}
+new ResizeObserver(() => { if (PREFS.view === 'drawings') resizeDrawingSheet(); }).observe($('#drawing-viewport'));
 async function openEngineeringDrawings() {
+  const sequence = ++drawingBuildSequence;
+  const previous = {
+    scope: $('#drawing-scope')?.value || 'all',
+    axis: $('#drawing-axis')?.value || '0',
+    offset: $('#drawing-offset')?.value,
+    parts: new Map($$('[data-drawing-part]').map(input => [input.dataset.partKey, input.checked])),
+  };
   try {
-    await runBuild();
+    rememberDesign();
     const designs = ['drawers','label','divider'].map(kind => clone(projectDesign(kind)));
     const models = await Promise.all(designs.map(doc => doc.kind === 'drawers' ? buildDrawerSystem(doc, designs[1], designs[2]) : buildLabel(doc)));
     const components = models.flatMap((model,i) => (model.kind === 'drawers' ? model.meshes : partMeshes(model)).map(m => ({ ...m, drawingGroup: designs[i].kind })));
@@ -125,8 +151,8 @@ async function openEngineeringDrawings() {
       }
       return result;
     });
-    dialog('Engineering drawings', [], null, 'Close', `<div id="drawing-controls"><label>Scope <select id="drawing-scope"><option value="all">Complete project</option><option value="drawers">Drawer system</option><option value="label">Label</option><option value="divider">Divider</option><option value="selected">Selected components</option></select></label><details><summary>Components</summary>${components.map((m,i) => `<label style="display:block"><input type="checkbox" data-drawing-part="${i}" checked>${esc(m.drawingGroup+' / '+m.name)}</label>`).join('')}</details><label>Section axis <select id="drawing-axis"><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>Section position (mm) <input id="drawing-offset" type="number" step=".1" value="0"></label>${['svg','dxf','png','pdf'].map(fmt => `<button type="button" class="btn" data-drawing-export="${fmt}">${fmt.toUpperCase()}</button>`).join('')}</div><div id="drawing-sheet" style="overflow:auto;max-height:65vh;background:white"></div>`);
-    $('#dlg').style.width = '1100px'; $('#dlg').style.maxWidth = '95vw';
+    if (sequence !== drawingBuildSequence || PREFS.view !== 'drawings') return;
+    $('#drawing-controls').innerHTML = `<label>Scope <select id="drawing-scope"><option value="all">Complete project</option><option value="drawers">Drawer system</option><option value="label">Label</option><option value="divider">Divider</option><option value="selected">Selected components</option></select></label><details><summary>Components</summary><div id="drawing-components">${components.map((m,i) => `<label style="display:block"><input type="checkbox" data-drawing-part="${i}" data-part-key="${esc(m.drawingGroup+'/'+m.key)}" checked>${esc(m.drawingGroup+' / '+m.name)}</label>`).join('')}</div></details><label>Section axis <select id="drawing-axis"><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>Section position (mm) <input id="drawing-offset" type="number" step=".1" value="0"></label>${['svg','dxf','png','pdf'].map(fmt => `<button type="button" class="btn" data-drawing-export="${fmt}">${fmt.toUpperCase()}</button>`).join('')}<label>Zoom (%) <input id="drawing-zoom" type="number" min="10" max="800" step="10" value="100"></label><button type="button" class="btn" id="drawing-fit">Fit sheet</button>`;
     let sheet;
     const refresh = () => {
       const scope = $('#drawing-scope').value;
@@ -135,13 +161,27 @@ async function openEngineeringDrawings() {
       const selectedNotes = notes.flatMap((list,i) => groups.has(designs[i].kind) ? list : []);
       sheet = meshes.length ? engineeringSheet(meshes, L.name, Number($('#drawing-axis').value), Number($('#drawing-offset').value), selectedNotes) : null;
       $('#drawing-sheet').innerHTML = sheet ? drawingSVG(sheet) : 'Select at least one component.';
+      resizeDrawingSheet();
     };
     const cavities = (models[0].previewMeshes || []).filter(m => m.role === 'cavity-preview');
     if (cavities.length) {
       const bounds = meshBounds([cavities[0]]);
       $('#drawing-offset').value = (bounds.x0 + bounds.x1) / 2;
     }
-    $('#drawing-controls').onchange = refresh;
+    $('#drawing-scope').value = previous.scope;
+    $('#drawing-axis').value = previous.axis;
+    if (previous.offset !== undefined) $('#drawing-offset').value = previous.offset;
+    $$('[data-drawing-part]').forEach(input => {
+      if (previous.parts.has(input.dataset.partKey)) input.checked = previous.parts.get(input.dataset.partKey);
+    });
+    $('#drawing-controls').onchange = e => {
+      if (e.target.id === 'drawing-zoom') {
+        drawingZoom = clamp(num(e.target.value, 100), 10, 800);
+        drawingFit = false;
+        resizeDrawingSheet();
+      } else refresh();
+    };
+    $('#drawing-fit').onclick = fitDrawingSheet;
     $('#drawing-controls').onclick = async e => {
       const fmt = e.target.dataset.drawingExport; if (!fmt || !sheet) return;
       try {
@@ -160,6 +200,13 @@ async function openEngineeringDrawings() {
       } catch (e) { flash('Drawing export failed: '+e.message); }
     };
     refresh();
-  } catch (e) { console.error(e); flash('Could not build drawings: '+e.message); }
+  } catch (e) { if (sequence !== drawingBuildSequence) return; console.error(e); flash('Could not build drawings: '+e.message); }
 }
-$('#open-drawings').addEventListener('click', openEngineeringDrawings);
+$('#drawing-viewport').addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  const current = Number($('#drawing-zoom')?.value || 100);
+  drawingZoom = clamp(current * Math.exp(-e.deltaY * .002), 10, 800);
+  drawingFit = false;
+  resizeDrawingSheet();
+}, { passive: false });
