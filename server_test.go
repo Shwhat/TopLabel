@@ -326,29 +326,35 @@ func TestUploads(t *testing.T) {
 	}
 }
 
-func TestCardImageUpload(t *testing.T) {
-	_, ts, _, _ := testServer(t, true)
+func TestCardImageUploadsAreRefused(t *testing.T) {
+	srv, ts, _, _ := testServer(t, true)
 	a := client(t)
 	call(t, a, "POST", ts.URL+"/api/signup", `{"name":"alice","password":"password123"}`)
-	if code, _ := call(t, a, "POST", ts.URL+"/api/uploads?kind=image&name=Bad", "not an image"); code != 400 {
-		t.Fatalf("invalid image accepted: %d", code)
-	}
 	var data bytes.Buffer
 	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 3))); err != nil {
 		t.Fatal(err)
 	}
-	code, body := call(t, a, "POST", ts.URL+"/api/uploads?kind=image&name=Card", data.String())
-	var up Upload
-	if code != 200 || json.Unmarshal([]byte(body), &up) != nil || up.Kind != "image" {
-		t.Fatalf("image upload: %d %s", code, body)
+	if code, _ := call(t, a, "POST", ts.URL+"/api/uploads?kind=image&name=Card", data.String()); code != 400 {
+		t.Fatalf("card image upload accepted: %d", code)
 	}
-	res, err := a.Get(ts.URL + "/api/uploads/" + up.File)
+	// a card image uploaded by an earlier version can still be downloaded and deleted
+	old := Upload{ID: newID(), Kind: "image", Name: "Old card", Size: data.Len(), By: "alice", Added: time.Now().UTC()}
+	old.File = old.ID + ".png"
+	if err := writeAtomic(filepath.Join(srv.st.uploadsDir(), old.File), data.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.st.writeUploads([]Upload{old}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := a.Get(ts.URL + "/api/uploads/" + old.File)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer res.Body.Close()
-	got, err := io.ReadAll(res.Body)
-	if err != nil || res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/png" || !bytes.Equal(got, data.Bytes()) {
-		t.Fatalf("image download: status %d, type %s, error %v", res.StatusCode, res.Header.Get("Content-Type"), err)
+	res.Body.Close()
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/png" {
+		t.Fatalf("old card image download: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+	if code, _ := call(t, a, "DELETE", ts.URL+"/api/uploads/"+old.ID, ""); code != 200 {
+		t.Fatalf("old card image delete: %d", code)
 	}
 }

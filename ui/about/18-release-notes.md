@@ -2,6 +2,10 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.21.1 (2026-11-29): Card backs
+
+- Card back offers only the bundled WUBRG back and the Generic card. Card images can no longer be uploaded; images uploaded by earlier versions can still be deleted in Library, Uploads.
+
 ## 0.21.0 (2026-11-29): Interchangeable drawers and frameless fronts
 
 - Front position replaces Recess fronts into housing, with Surface, Recessed with frame and Recessed without frame. Without a frame, the front reaches over the housing walls on the top and sides while the housing below the front stays unchanged.

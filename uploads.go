@@ -1,15 +1,13 @@
 package main
 
-// Uploaded symbols, fonts and card-preview images, shared by every account on the server.
+// Uploaded symbols and fonts, shared by every account on the server. Card images uploaded by earlier versions
+// can still be listed, downloaded and deleted, but no new ones are accepted.
 // Files live in <data>/shared/uploads/<id>.<ext>; the list is <data>/shared/uploads/uploads.json.
 
 import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"image"
-	_ "image/jpeg"
-	_ "image/png"
 	"io"
 	"net/http"
 	"os"
@@ -21,14 +19,13 @@ import (
 )
 
 const (
-	maxSVGUpload   = 2 << 20
-	maxFontUpload  = 8 << 20
-	maxImageUpload = 24 << 20
+	maxSVGUpload  = 2 << 20
+	maxFontUpload = 8 << 20
 )
 
 type Upload struct {
 	ID    string    `json:"id"`
-	Kind  string    `json:"kind"` // svg, font or image
+	Kind  string    `json:"kind"` // svg or font; image for card images uploaded by earlier versions
 	Name  string    `json:"name"`
 	File  string    `json:"file"`
 	Size  int       `json:"size"`
@@ -118,22 +115,6 @@ func (s *Store) AddUpload(kind, name, by string, b []byte) (Upload, error) {
 			return Upload{}, err
 		}
 		ext = e
-	case "image":
-		if len(b) > maxImageUpload {
-			return Upload{}, errors.New("The image is larger than 24 MB.")
-		}
-		cfg, format, err := image.DecodeConfig(bytes.NewReader(b))
-		if err != nil || (format != "png" && format != "jpeg") || cfg.Width > 10000 || cfg.Height > 10000 || int64(cfg.Width)*int64(cfg.Height) > 40000000 {
-			return Upload{}, errors.New("Upload a PNG or JPEG image no larger than 10000 pixels per side and 40 megapixels.")
-		}
-		if _, _, err := image.Decode(bytes.NewReader(b)); err != nil {
-			return Upload{}, errors.New("The image could not be decoded.")
-		}
-		if format == "png" {
-			ext = ".png"
-		} else {
-			ext = ".jpg"
-		}
 	default:
 		return Upload{}, errors.New("Unknown upload kind.")
 	}
@@ -178,11 +159,7 @@ func (s *Store) DeleteUpload(id string) error {
 func (s *server) uploadRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/uploads", s.auth(func(w http.ResponseWriter, r *http.Request, u *User) { sendJSON(w, s.st.Uploads()) }))
 	m.HandleFunc("POST /api/uploads", s.auth(func(w http.ResponseWriter, r *http.Request, u *User) {
-		limit := int64(maxBody)
-		if r.URL.Query().Get("kind") == "image" {
-			limit = maxImageUpload
-		}
-		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(maxBody)))
 		if err != nil {
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {

@@ -14,7 +14,7 @@ The full user guide is built into the program: Help, About TopLabel.
 - Layout rows: each row holds set symbols, text, set codes, mana symbols or symbol grids side by side; add, move and remove rows and items; seven presets; save layouts by name and pick a default.
 - Move, scale and turn any item: Position fields, or drag the item and its handles in the 2D layout; arrow keys nudge it.
 - Several symbols per label: each symbol item uses the label's symbol, another set, a land or watermark, or an uploaded SVG, in its own style and colors. Symbol grids show many sets in rows and columns.
-- Uploads: your own SVG symbols, fonts (TTF, OTF, WOFF) and card-preview PNG or JPEG images, shared on the server.
+- Uploads: your own SVG symbols and fonts (TTF, OTF, WOFF), shared on the server.
 - Mana symbols from Scryfall, any number in a row, each with its own color and pip or icon style, with guild, shard and wedge presets.
 - Sizes: toploader replacement (76 x 100 mm), card size, small card, square tile, mini tile, or any custom size; scale by percentage; square, rounded or chamfered top edge.
 - Depth profiles: standard (2 mm base, symbol and text 0.5 mm sunk and 1 mm above, 3 mm in all), low, bold, flush inlay, engraved; the symbol and text share one depth unless Same depth is turned off; save profiles by name.

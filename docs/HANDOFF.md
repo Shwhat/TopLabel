@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.21.0, 2026-11-29. This document is updated with every build.
+Version 0.21.1, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -27,7 +27,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 | `main.go` | Config from environment, page assembly, routes, accounts, data files, health check |
 | `auth.go` | Password hashing (PBKDF2), session token hashing, rate limiter (copied from OpenSchem) |
 | `store.go` | Users, sessions and the allow-listed data files (`labels.json`, `prefs.json` per user; `arrangements.json`, `presets.json` shared) |
-| `uploads.go` | Uploaded SVG symbols, fonts and card images in `shared/uploads` with `uploads.json`; routes `/api/uploads` (list, POST with `?kind=svg|font|image&name=`, GET file, DELETE) |
+| `uploads.go` | Uploaded SVG symbols and fonts in `shared/uploads` with `uploads.json`; routes `/api/uploads` (list, POST with `?kind=svg|font&name=`, GET file, DELETE). Card images (`kind` image) from earlier versions are still listed, served and deletable, but new ones are refused |
 | `library.go` | Symbol library: refresh (GitHub tarball, Scryfall sets, Scryfall mana symbols to `mana/` and `mana.json`, Scryfall icons), atomic swap, set index with alias and route matching |
 | `server_test.go` | Go tests with a fake GitHub and Scryfall |
 | `assets/fonts/` | 33 Fontsource font families (WOFF, latin) and `fonts.json`; rebuilt by `tools/fonts.mjs` |
@@ -83,7 +83,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - New projects use coordinated label, divider and drawer settings with a 295 mm housing, 27 equal-gap slots, two magnet pairs and automatic design fitting. Shared filament and export preferences, set selection and uploaded images are not replaced. Existing default project profiles still take precedence.
 - Label holder depth fitting and the reported label size count the base but exclude raised text and symbols. Fitting preserves raised height when it shrinks the base; raised details do not produce a holder-depth warning.
 - The Properties tree selects the active project design and groups settings hierarchically under Assembly, Drawers, Labels and Dividers, with a shared visibility section. Driven values are displayed as read-only text. Work-area views are selected independently of the active design; Drawers excludes labels, dividers and preview cards. Preview background colors follow the theme; drawer and housing filament slots are separately selectable and used for exports.
-- New drawer card previews use the bundled `assets/Back-WUBRG.png`; older selections remain unchanged. The server serves the image and the standalone HTML embeds it. The user confirmed they own it or have permission to redistribute it.
+- Drawer card previews use the bundled `assets/Back-WUBRG.png` (`cardImage` `'__builtin_wubrg'`, the default) or the Generic card (`''`); no other value is valid and card images cannot be uploaded since 0.21.1. The server serves the image and the standalone HTML embeds it. The user confirmed they own it or have permission to redistribute it.
 - Equal divider gaps include both ends; legacy evenly spaced positions migrate to individual positions. Fitted divider height above the drawer and bottom-aligned handles are adjustable, while older designs retain their former divider and handle placement.
 - The front replaces the tray front wall; the offline Manifold bundle trims the tray and unions its front and holder into one closed export body. Handles remain separately colorable. Rebuild the bundled engine with `npm run build:manifold` after dependency changes.
 - Library refresh downloads into `library/new-<time>`, swaps it with `library/current` only when every step worked, and removes leftovers on start.
@@ -99,6 +99,10 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - Dimensioned engineering drawings with orthographic, isometric and section views and PDF, SVG, DXF and PNG exports remain unimplemented; existing vector exports are not manufacturing drawings.
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
 - Some label bases (for example the Mountain basic land label and the engraved Foundations demo) do not pass the strict `drawerMeshIsClosed` check (every edge shared by exactly two triangles). They export and slice as labels; since 0.19.1 drawer labels have their own `label` role and are never sent to the drawer body union, so this no longer blocks drawer exports.
+
+## Resolved reports in 0.21.1
+
+- Card image uploads are removed (client button, upload handler, server `image` kind and its 24 MB body limit). Card back is Generic or WUBRG.
 
 ## Resolved reports in 0.21.0
 
@@ -165,8 +169,8 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.19.1 fixes items 11 and 4 and 0.21.0 builds items 2 and 1 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
+0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1 and 0.21.1 builds item 3 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
 
-0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; users may also upload card backs they have permission to use.
+0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; since 0.21.1 card backs cannot be uploaded.
 
 The test runner requires Go on PATH to build the embedded server. Physical test prints, slicer validation, magnet pause layers, fit and strength remain unverified.
