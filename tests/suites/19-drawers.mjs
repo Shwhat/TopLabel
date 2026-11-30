@@ -887,6 +887,7 @@ export const tests = {
     const built=async step=>{try { await t.built(); } catch(e) { throw new Error(`${step}: ${await t.eval(()=>BUILD_ERR)}; ${e.message}`); }};
     await t.open(); await t.prop('size.t',4); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.prop('drawers.slotCount',2);
+    await t.prop('drawers.dividerHeightMode','manual');
     await t.page.click('[data-act="fitProjectLabel"]'); await built('fit label');
     t.eq(await t.eval(()=>L.kind),'label');
     t.eq(await t.eval(()=>[L.size.w,L.size.h]),[64.79,84.89]);
