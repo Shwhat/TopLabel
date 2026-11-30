@@ -345,15 +345,8 @@ propsEl.addEventListener('change', e => {
       applyDrawerAutoEdges(candidate);
       if (p !== 'drawers.dividerBottomOffset') offsetClamped=clampDrawerDividerOffset(candidate);
       if (t.hasAttribute('data-drawer-preset') || ['drawers.objectWidth','drawers.objectHeight','drawers.orientation','drawers.autoWallHeight','drawers.height','drawers.wall','drawers.housingWall','drawers.columns','drawers.rows','drawers.frontOverlap','drawers.alignFront','drawers.frontGap','drawers.frontPosition','drawers.frameWidth'].includes(p)) {
-        const dims=drawerDimensions(candidate), front=drawerFrontSize(candidate);
-        const frontHeight=front.h, centerZ=dims.drawerH/2;
-        if(candidate.handle!=='none' && candidate.handleHeight<=frontHeight)
-          candidate.handleZ=clamp(candidate.handleZ,-centerZ+candidate.handleHeight/2,frontHeight-centerZ-candidate.handleHeight/2);
-        if(candidate.labelMode==='holder') {
-          const handleTop=candidate.handle==='none'?0:centerZ+drawerHandleOffset(candidate,dims)+candidate.handleHeight/2;
-          candidate.labelWidth=Math.min(candidate.labelWidth,front.w-2*candidate.wall-2);
-          candidate.labelHeight=Math.min(candidate.labelHeight,frontHeight-2*candidate.wall,frontHeight-handleTop-1);
-        }
+        fitDrawerFrontAttachments(candidate);
+        applyDrawerAutoEdges(candidate);
       }
       syncDrawerDepth(candidate); validateDrawerSystem(candidate);
       if(candidate.autoFit) fits=fitProjectDocuments(candidate); else if(L.drawers.autoFit) fits=clearProjectFitReferences();

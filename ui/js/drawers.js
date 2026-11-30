@@ -40,7 +40,7 @@ function drawerDefaults(source = null) {
       printer: { width: 350, depth: 320, height: 340, margin: 5, mode: 'warn' },
     },
   };
-  applyDrawerObjectSizing(doc.drawers); applyDrawerAutoEdges(doc.drawers);
+  applyDrawerObjectSizing(doc.drawers); fitDrawerFrontAttachments(doc.drawers); applyDrawerAutoEdges(doc.drawers);
   const depths=drawerDepthMetrics(doc.drawers);
   doc.drawers.housingDepth=depths.housing;
   doc.drawers.assemblyDepth=depths.assembly;
@@ -110,6 +110,7 @@ function normalizeDrawerSystem(doc) {
     if (item.label && typeof item.label === 'object') return { label: item.label, labelId: '', labelName: item.labelName || 'Saved label' };
     return typeof item.labelId === 'string' && item.labelId ? { labelId: item.labelId } : null;
   });
+  if(out.drawers.frontOverlap&&out.drawers.alignFront&&out.drawers.recessFront&&!out.drawers.recessFrame) fitDrawerFrontAttachments(out.drawers);
   return out;
 }
 function validateDrawerSystem(d) {
@@ -263,7 +264,7 @@ function drawerProps() {
   <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}
     <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray.</div></div>
   <div class="pgrp"><h4>Drawer front</h4>${frontPosition}${position!=='custom'?field('Front edge gap (mm)', 'frontGap'):''}${drawerFrameActive(d)?field('Frame width (mm)', 'frameWidth'):''}
-    <div class="note">${position==='surface'?'The front covers the housing face.':position==='framed'?'The front sits flush inside a frame on the top and sides.':position==='frameless'?'The front sits flush, reaching over the top and side walls without a frame.':'Custom sizing uses independent front dimensions.'} Front edge gap and tray fit clearance are independent.</div>
+    <div class="note">${position==='surface'?'The front covers the housing face.':position==='framed'?'The front sits flush inside a frame on the top and sides.':position==='frameless'?'The front fits flush inside the normal opening. The housing walls keep their selected thickness.':'Custom sizing uses independent front dimensions.'} Front edge gap controls the sides and top. The bottom aligns with the tray and uses tray fit clearance.</div>
     <details${position==='custom'?' open':''}><summary>Advanced front sizing</summary><div class="note">Choose Custom (Advanced) in Front style to set the front width independently. Editing the custom width enables independent sizing. Standard styles fit and center every front automatically.</div>${position==='custom'?field('Extra front width (mm)', 'frontExtraWidth'):''}</details></div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
     ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
@@ -346,6 +347,17 @@ function drawerFrontSize(d) {
   const single=d.housing!=='modular';
   const fb=drawerFrontBounds(single?dims.housingW:dims.moduleW,single?dims.housingH:dims.moduleH,dims.housingWall,single?d.columns:1,single?d.rows:1,0,0,d);
   return {w:fb.x1-fb.x0,h:fb.z1-fb.z0};
+}
+// Keep front-mounted parts inside the actual front after its fit or dimensions change.
+function fitDrawerFrontAttachments(d) {
+  const dims=drawerDimensions(d), front=drawerFrontSize(d), centerZ=dims.drawerH/2;
+  if(d.handle!=='none'&&d.handleHeight<=front.h)
+    d.handleZ=clamp(d.handleZ,-centerZ+d.handleHeight/2,front.h-centerZ-d.handleHeight/2);
+  if(d.labelMode==='holder') {
+    const handleTop=d.handle==='none'?0:centerZ+drawerHandleOffset(d,dims)+d.handleHeight/2;
+    d.labelWidth=Math.min(d.labelWidth,front.w-2*d.wall-2);
+    d.labelHeight=Math.min(d.labelHeight,front.h-2*d.wall,front.h-handleTop-1);
+  }
 }
 const drawerHasFront = d => d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0;
 const drawerFrontEdge = d => d.frontEdge === 'square' ? 0 : Number(d.frontEdgeSize);
@@ -674,11 +686,12 @@ function drawerFrontBounds(width,height,wall,columns,rows,col,row,d) {
   const openingW=(width-(columns+1)*wall)/columns, openingH=(height-(rows+1)*wall)/rows;
   const inset=d.recessFront&&d.recessFrame?d.frameWidth:0, gap=d.frontGap;
   const x=wall+col*(openingW+wall), z=wall+row*(openingH+wall), side=columns===1?wall:wall/2;
+  if(d.recessFront&&!d.recessFrame) return {x0:x+gap,x1:x+openingW-gap,z0:z+d.clearance,z1:z+openingH-gap};
   const top=wall-gap+(!d.recessFront&&rows>1?Math.min(0,d.clearance-gap):0);
   return {
     x0:x-side+gap+inset,
     x1:x+openingW+side-gap-inset,
-    z0:z+(d.recessFront?gap:d.clearance),
+    z0:z+d.clearance,
     z1:z+openingH+top-inset,
   };
 }
@@ -720,7 +733,7 @@ function drawerRecessedHousing(W,x,z,width,depth,height,wall,columns,rows,d) {
 function drawerHousing(key, name, x, z, width, depth, height, wall, columns, rows, d) {
   const W=drawerWelder(key,name,1), p=(a,b,c)=>[x+a,b,z+c], holes=[], xs=[0],zs=[0];
   const openingW=(width-(columns+1)*wall)/columns, openingH=(height-(rows+1)*wall)/rows, back=depth-(d?d.housingRearWall:wall);
-  if(d && d.frontOverlap && d.alignFront && d.recessFront) {
+  if(d && drawerFrameActive(d)) {
     drawerRecessedHousing(W,x,z,width,depth,height,wall,columns,rows,d);
   } else {
   for(let c=0;c<columns;c++) xs.push(wall+c*(openingW+wall),wall+c*(openingW+wall)+openingW);
@@ -886,7 +899,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
     const fb=aligned?drawerFrontBounds(d.housing==='modular'?dims.moduleW:dims.housingW,d.housing==='modular'?dims.moduleH:dims.housingH,wall,d.housing==='modular'?1:d.columns,d.housing==='modular'?1:d.rows,d.housing==='modular'?0:col,d.housing==='modular'?0:row,d):null;
     const frontX0=aligned?(d.housing==='modular'?moduleX:0)+fb.x0:ox-dims.frontExtension/2;
     const frontX1=aligned?(d.housing==='modular'?moduleX:0)+fb.x1:ox+trayW+dims.frontExtension/2;
-    const frontZ0=oz+(aligned&&d.recessFront?d.frontGap-d.clearance:0);
+    const frontZ0=oz;
     const frontZ1=aligned?(d.housing==='modular'?moduleZ:0)+fb.z1:oz+dims.drawerH;
     const centerX=(frontX0+frontX1)/2, centerZ=frontZ0+dims.drawerH/2, frontW=frontX1-frontX0, frontH=frontZ1-frontZ0;
     const insetHolder=front&&d.labelMode==='holder', holderBack=insetHolder?d.holderBackThickness:0;
@@ -971,8 +984,8 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
       if(fitScale<=0) throw new Error('Reduce the label clearances or increase the holder dimensions.');
       if(saved&&fitScale<1&&d.labelFit==='original') throw new Error(`Label ${i+1} is ${r2(labelW)} x ${r2(labelH)} x ${r2(labelDepth)} mm and does not fit the ${r2(availW)} x ${r2(availH)} mm front area${d.labelMode==='holder'?` with ${r2(slotDepth)} mm insert depth`:''}.`);
       const projectLabel=!!(selection&&!selection.label);
-      const scale=d.labelFit==='fit'&&!(d.autoFit&&projectLabel)?fitScale:1;
-      const symbolScale=d.labelFit==='fit'&&!(d.autoFit&&projectLabel)?xyScale:1;
+      const scale=d.labelFit==='fit'?(d.autoFit&&projectLabel?Math.min(1,fitScale):fitScale):1;
+      const symbolScale=d.labelFit==='fit'?(d.autoFit&&projectLabel?Math.min(1,xyScale):xyScale):1;
       const labelCenterZ=frontZ1-(d.labelMode==='holder'?0:d.wall)-availH/2;
       const labelBackY=insetHolder?oy-holderBack-holderGap:frontY-holderGap;
       const areaW=d.labelMode==='holder'?availW:labelW*scale, areaH=d.labelMode==='holder'?availH:labelH*scale;

@@ -75,7 +75,7 @@ function applyNewProjectDefaults() {
     holderLipWidth:3,holderLipThickness:1,holderBackThickness:1,holderSlotGap:2.3,holderThicknessLinked:true,
     connectors:false,depthDriver:'housing',housingDepth:295,labels:[{labelId:activeDesignId('label')}]});
   d.drawerRearWall=d.housingRearWall=d.magnetThickness+2*d.magnetTolerance+2*d.magnetSkin;
-  applyDrawerObjectSizing(d); applyDrawerAutoEdges(d); syncDrawerDepth(d); validateDrawerSystem(d);
+  applyDrawerObjectSizing(d); fitDrawerFrontAttachments(d); applyDrawerAutoEdges(d); syncDrawerDepth(d); validateDrawerSystem(d);
   fitDocumentToDrawer(label,d,true); fitDocumentToDrawer(divider,d,true);
 }
 function projectDesign(kind) {
@@ -110,6 +110,11 @@ function initProject(saved = null) {
   }
   PROJECT = project;
   for (const kind of LISTED_KINDS) if (PROJECT.tabs[kind]) designList(kind);
+  const previous=saved?.tabs?.drawers?.doc?.drawers, drawer=PROJECT.tabs.drawers?.doc.drawers;
+  if(previous&&drawer?.autoFit&&(previous.labelWidth!==drawer.labelWidth||previous.labelHeight!==drawer.labelHeight)) {
+    for(const {tab,updated} of fitProjectDocuments(drawer)) {tab.doc=updated;tab.dirty=true;}
+    L=PROJECT.tabs[PROJECT.active].doc;dirty=PROJECT.tabs[PROJECT.active].dirty;PROJECT.dirty=true;
+  }
   if (!saved) rememberDesign();
 }
 function projectAutosave() {

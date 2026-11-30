@@ -53,7 +53,7 @@ export const tests = {
         const first=fronts[0],inset=d.recessFront&&d.recessFrame?d.frameWidth:0;
         out.push({name:[grid,housing,magnets,position].join('/'),closed:model.meshes.filter(mesh=>['housing','front'].includes(mesh.role)).every(drawerMeshIsClosed),
           fronts:fronts.every((b,i)=>Math.abs((b.x0+b.x1-trays[i].x0-trays[i].x1)/2)<.001&&Math.abs(b.x1-b.x0-first.x1+first.x0)<.001&&Math.abs(b.z1-b.z0-first.z1+first.z0)<.001),
-          expectedWidth:dims.openW+2*(housing==='modular'||grid===1?d.housingWall:d.housingWall/2)-2*(d.frontGap+inset),width:first.x1-first.x0});
+          expectedWidth:position==='frameless'?dims.openW-2*d.frontGap:dims.openW+2*(housing==='modular'||grid===1?d.housingWall:d.housingWall/2)-2*(d.frontGap+inset),width:first.x1-first.x0});
       }
       return out;
     });
@@ -76,18 +76,18 @@ export const tests = {
     await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.prop('drawers.slotCount',1); await t.prop('drawers.autoFit',true);
     await t.prop('drawers.labelClearX',0.4); await t.prop('drawers.objectWidth',90);
-    const r=await t.eval(()=>({label:projectDesign('label').size,divider:projectDesign('divider').size}));
-    t.near(r.label.w,76.19,0.011,'horizontal clearance is applied to actual project label');
+    const r=await t.eval(()=>({label:projectDesign('label').size,divider:projectDesign('divider').size,holderWidth:L.drawers.labelWidth}));
+    t.near(r.label.w,72.59,0.011,'horizontal clearance is applied to actual project label');
     t.near(r.divider.w,92.4,0.011,'divider uses interior width, grooves and clearance');
     const textSize=await t.eval(()=>projectDesign('label').text.size);
-    await t.prop('drawers.labelWidth',45); await t.prop('drawers.labelWidth',77);
+    await t.prop('drawers.labelWidth',45); await t.prop('drawers.labelWidth',r.holderWidth);
     t.eq(await t.eval(()=>projectDesign('label').text.size),textSize,'changing holder width back does not cumulatively shrink label content');
     await t.act('undo');
     await t.act('undo'); await t.act('undo');
     t.near(await t.eval(()=>projectDesign('divider').size.w),78.4,0.011,'undo resizes project divider');
     await t.page.click('[data-design-kind="label"] > summary'); await t.built();
     t.ok(await t.page.locator('output[data-p="size.w"]').count()===1,'automatic label width is displayed as read-only text');
-    t.near(await t.eval(()=>L.size.w),76.19,0.011,'automatic sizing continues on the label tab');
+    t.near(await t.eval(()=>L.size.w),72.59,0.011,'automatic sizing continues on the label tab');
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     await t.prop('depth.symbol.raise',1);
     t.ok(await t.eval(()=>L.size.t+Math.max(L.depth.symbol.raise,L.depth.text.raise)<=projectDesign('drawers').drawers.slotWidth-2*projectDesign('drawers').drawers.clearance+0.001),'raised divider details fit the slot depth');
@@ -381,7 +381,7 @@ export const tests = {
     });
     t.eq(result.interior,[76.7,220,65]);
     result.body.forEach((v,i)=>t.near(v,[83.7,223.5,67][i],0.01,'tray exterior'));
-    result.front.forEach((v,i)=>t.near(v,[87,109.95][i],0.01,'front exterior'));
+    result.front.forEach((v,i)=>t.near(v,[84,106.8][i],0.01,'front exterior'));
     t.near(result.depth,227.5,0.01,'drawer depth excluding pull');
     t.near(result.fillet,2,0.001,'the automatic fillet is half the grip, at most 2 mm');
     result.handle.forEach((v,i)=>t.near(v,[63+2*result.fillet,15.9,6+result.fillet][i],0.15,'pull dimensions with the fillet at the front'));
@@ -1057,21 +1057,21 @@ export const tests = {
       t.ok(r.closed,`${label}: housing stays closed`);
     }
   },
-  'recessed fronts without a frame reach over the housing walls and keep the housing below': async t => {
+  'frameless fronts fit inside full housing walls and keep the housing below': async t => {
     await t.open(); await t.act('newDrawers'); await t.prop('drawers.columns',1); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
     const state=async position=>{ await t.prop('drawers.frontPosition',position); return t.eval(()=>{
       const housing=MODEL.meshes.find(m=>m.role==='housing'), front=meshBounds([MODEL.meshes.find(m=>m.key==='front-1')]);
       const p=housing.pos; let below=false;
       for(let i=0;i<p.length;i+=3) if(Math.abs(p[i+1])<1e-4&&p[i+2]<front.z0-0.01&&p[i+2]>0.01) below=true;
-      return {front,housing:meshBounds([housing]),below,closed:drawerMeshIsClosed(housing),frame:L.drawers.frameWidth,
+      return {front,housing:meshBounds([housing]),below,closed:drawerMeshIsClosed(housing),frame:L.drawers.frameWidth,wall:L.drawers.housingWall,
         options:[...document.querySelectorAll('#props [data-p="drawers.frontPosition"] option')].map(o=>o.textContent),
         frameField:!!document.querySelector('#props [data-p="drawers.frameWidth"]')};
     }); };
     const framed=await state('framed'), frameless=await state('frameless');
     t.eq(framed.options,['Surface','Recessed with frame','Recessed without frame','Custom (Advanced)']);
     t.ok(framed.frameField&&!frameless.frameField,'frame width shows only with a frame');
-    t.near(frameless.front.x1-frameless.front.x0,framed.front.x1-framed.front.x0+2*framed.frame,0.001,'frameless front is wider by both frames');
-    t.near(frameless.front.z1-frameless.front.z0,framed.front.z1-framed.front.z0+framed.frame,0.001,'frameless front is taller by the top frame');
+    t.near(frameless.front.x1-frameless.front.x0,framed.front.x1-framed.front.x0-2*(framed.wall-framed.frame),0.001,'frameless front fits inside the full side walls');
+    t.near(frameless.front.z1-frameless.front.z0,framed.front.z1-framed.front.z0-(framed.wall-framed.frame),0.001,'frameless front fits beneath the full top wall');
     t.near(frameless.front.z0,framed.front.z0,0.001,'front bottom is unchanged');
     t.near(frameless.front.y0,framed.front.y0,0.001,'front face position is unchanged');
     for(const k of ['x0','x1','y0','y1','z0','z1']) t.near(frameless.housing[k],framed.housing[k],0.001,`housing ${k} is unchanged`);

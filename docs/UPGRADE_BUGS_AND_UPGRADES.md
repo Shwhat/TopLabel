@@ -1,8 +1,8 @@
 # TopLabel bugs and upgrades
 
-Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1. Items 5 through 7 implemented in 0.28.0.
+Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1. Items 5 through 7 implemented in 0.28.0. Items 8 and 9 implemented in 0.28.1.
 
-Base version: 0.25.0. Latest delivered version: 0.28.0.
+Base version: 0.25.0. Latest delivered version: 0.28.1.
 
 The app is in development and has no existing user projects. Changes do not need migration or backward compatibility for saved designs.
 
@@ -17,6 +17,8 @@ The app is in development and has no existing user projects. Changes do not need
 | 5 | Feature | Expand and collapse the settings tree globally and by main section | Done in 0.28.0 |
 | 6 | Usability | Review and simplify housing construction and drawer-front controls | Done in 0.28.0 |
 | 7 | Bug | Selecting Recessed without frame fails with a frame-width error | Done in 0.28.0 |
+| 8 | Bug | Raised lip at the inside front-to-floor join | Done in 0.28.1 |
+| 9 | Bug | Unwanted side-wall setback in Recessed without frame | Done in 0.28.1 |
 
 ---
 
@@ -272,3 +274,47 @@ Coordinate this fix with the housing construction review in item 6. Implemented 
 - Frame validation applies only to active frames. When switching to framed, an unusable inactive width is adjusted to fit and the status message states the new width. If a 0.4 mm frame cannot fit, the edit is rejected and the prior selected style is restored. Front gap, tray clearance and wall thickness are not silently changed.
 - Add browser regressions for global and section tree actions, deferred section expansion, nested state persistence, invalid inactive frame widths, the reported 1 mm gap with 3 mm walls, accepted and refused style transitions, modular geometry, and undo/redo.
 - No keyboard shortcuts changed.
+
+## 8. Raised lip at the inside front-to-floor join
+
+### Report
+
+Reported after 0.28.0. The screenshot shows a continuous raised strip along the inside bottom edge of the front next to the perforated tray floor. A narrow red band is visible below the dark blue strip. The screenshot alone does not identify the responsible part or establish whether this was introduced in 0.28.0 or was already present.
+
+### Investigation and intended behavior
+
+- Identify the specific meshes making the strip before changing dimensions: trimmed tray front, front plate, holder lower bridge or stop, and any coincident faces.
+- Inspect a cross-section through the assembled front-to-floor join. Distinguish the tray floor top from the housing opening floor; prior flat housing-floor checks do not establish a flat interior tray join.
+- Check the preview and fused printable drawer body to distinguish a physical ledge from overlapping preview surfaces.
+- Remove any unintended extra lip at the tray join while retaining the intended label insertion stop, handle attachment and solid front-to-tray connection.
+- Keep the user-confirmed front edge gap and tray fit clearance independent. Do not resolve the lip by forcing those settings equal.
+- Cover framed, frameless and surface fronts; label holder and no-label configurations; different floor and front thicknesses; and front gaps both above and below tray clearance.
+- Verify the usable interior, perforations and closed printable meshes remain correct.
+
+Implemented in 0.28.1 after the user identified the red strip and confirmed bottom alignment. See the confirmed decisions below.
+
+## 9. Unwanted side-wall setback in Recessed without frame
+
+### Report
+
+The user reports that Recessed without frame produces a recess along the housing sides. The screenshot shows a stepped edge near the front and side-wall junction. Track this separately from the interior bottom lip in item 8, while reviewing the shared front and housing geometry together.
+
+### Source inspection before 0.28.1
+
+- `drawerRecessedHousing` cuts a front-depth region using the front bounds plus the edge gap. The depth is `frontThickness`.
+- With no frame, the bounds extend across the side walls to the outer edges for one column, or shared-wall centers for multiple columns. The resulting wall setback is consistent with the reported step; the precise screenshot configuration still needs reproduction.
+- The existing design intentionally cuts room for a flush front that extends over the walls. Review that construction against the user's intended frameless appearance before deciding the replacement geometry.
+- Identify which visible surfaces belong to the housing, front and tray. Check whether the setback is intentional seating space, an excessive cut, or an additional unintended step.
+- Agree on the intended side-wall/front boundary, retaining a recessed closed front without an unwanted side ledge, intersecting solids or an unintended frame.
+- Verify single and modular housings, outer and shared walls, multiple columns and rows, and both preview and printable exports.
+- Preserve independent housing wall thickness, front edge gap and tray clearance. Review the top edge and bottom join at the same time so fixing one junction does not create another ridge.
+
+Implemented in 0.28.1 after the user confirmed narrowing the front to preserve the housing walls. See the confirmed decisions below.
+
+## Confirmed decisions and implementation in 0.28.1
+
+- The user confirmed narrowing the frameless front because housing thickness is a selected dimension. Frameless fronts now fit inside the normal opening, and the housing retains full side, top and shared wall thickness at the face.
+- The user identified the red strip as the unwanted lip and asked that the blue lower border align and join with the yellow tray bottom. Front and holder bottom bounds now match the tray bottom. The connected export body has no offset bottom strip.
+- This clarification supersedes the previous bottom-front-gap placement: front edge gap controls the sides and top; the bottom follows tray clearance. The settings remain independently adjustable and are not forced equal.
+- Share front-attachment fitting across defaults, property edits and reopened frameless designs. Reduce oversized holders and automatically fitted labels to the narrower front.
+- Verify full housing walls, gap measurements, aligned bottoms, closed connected bodies and STL bounds across layouts, frame styles, floor thicknesses and gap values.
