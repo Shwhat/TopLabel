@@ -60,5 +60,7 @@ export const tests={
       let blocked=false;try{await exportFile(mountain,model,meshes,'stl');}catch(e){blocked=e.message.includes('invalid mesh');}
       return {neoValid:neoMeshes.every(m=>{const p=meshTopology(m);return !p.invalid&&!p.winding;}),blocked,warned:model.warnings.some(w=>w.includes('invalid mesh'))};
     });t.eq(result,{neoValid:true,blocked:true,warned:true});
+    await t.act('newProject');await t.eval(()=>{applyLand(projectDesign('label'),LANDS[3]);switchDesign('drawers');});await t.built();
+    t.ok(await t.eval(async()=>{try{await exportDrawers();return false;}catch(e){return e.message.includes('invalid mesh');}}),'invalid label also blocks printable drawer export');
   }
 };
