@@ -1,52 +1,134 @@
 export const tests = {
-  'engineering drawing view selects components and exports every format': async t => {
+  "drawing controls preserve the active drawer design": async (t) => {
     await t.open();
+    await t.eval(() => switchDesign('drawers'));
+    await t.built();
     await t.page.click('#open-drawings');
     await t.page.waitForSelector('#drawing-sheet svg');
-    t.eq(await t.page.getAttribute('#work', 'data-view'), 'drawings');
-    t.eq(await t.page.locator('#dlg').evaluate(dialog => dialog.open), false);
-    t.ok(await t.page.locator('#pane2d').isHidden());
-    t.ok(await t.page.locator('#pane3d').isHidden());
-    const fittedWidth = await t.page.locator('#drawing-sheet').evaluate(sheet => sheet.clientWidth);
-    await t.page.fill('#drawing-zoom', '200');
-    await t.page.locator('#drawing-zoom').dispatchEvent('change');
-    t.eq(await t.page.locator('#drawing-sheet').evaluate(sheet => sheet.clientWidth), 840);
-    await t.page.click('#drawing-fit');
-    t.eq(await t.page.locator('#drawing-sheet').evaluate(sheet => sheet.clientWidth), fittedWidth);
-    t.ok(await t.page.locator('#drawing-sheet').innerText().then(s => s.includes('Section X')));
-    await t.page.selectOption('#drawing-scope', 'label');
-    const text = await t.page.locator('#drawing-sheet').innerText();
-    t.ok(text.includes('Front') && text.includes('Side') && text.includes('Top') && text.includes('Isometric'));
-    for (const fmt of ['svg','dxf','png','pdf']) {
-      const file = await t.download(() => t.page.click(`[data-drawing-export="${fmt}"]`));
-      t.ok(file.name.endsWith('.'+fmt));
-      const head = file.bytes.subarray(0, 8).toString();
-      t.ok(fmt === 'png' ? file.bytes[0] === 137 : head.startsWith({ svg:'<svg', dxf:'0\nSECTIO', pdf:'%PDF-1.4' }[fmt]));
-    }
-    await t.page.selectOption('#drawing-scope','selected');
-    await t.page.locator('[data-drawing-part]').evaluateAll(inputs => {
-      inputs.forEach(input => { input.checked = false; });
-      inputs[0].dispatchEvent(new Event('change',{ bubbles:true }));
-    });
-    t.eq(await t.page.locator('#drawing-sheet').innerText(),'Select at least one component.');
-    await t.act('view3d');
-    t.ok(await t.page.locator('#panedrawings').isHidden());
-    await t.page.click('#open-drawings');
-    await t.page.waitForFunction(() => document.querySelector('#drawing-scope').value === 'selected');
-    t.eq(await t.page.locator('#dlg').evaluate(dialog => dialog.open), false);
+    const before = await t.eval(() => JSON.stringify(L));
+    await t.page.selectOption('[data-drawing-setting="paper"]', 'a4');
+    t.eq(await t.eval(() => JSON.stringify(L)), before);
+    t.eq(await t.eval(() => PROJECT.drawings.paper), 'a4');
   },
-  'section cuts intersect a known box and PDF offsets point to objects': async t => {
+  "paper-sized pages, tree navigation, zoom and all export formats": async (t) => {
+    await t.open();
+    await t.page.click("#drawing-properties > summary");
+    await t.page.waitForSelector("#drawing-sheet svg");
+    t.eq(await t.page.getAttribute("#work", "data-view"), "drawings");
+    t.eq(await t.page.locator("#dlg").evaluate((dialog) => dialog.open), false);
+    await t.page.selectOption("#drawing-scope", "label");
+    const count = await t.eval(() => drawingPages.length);
+    t.ok(count > 5, "separate view and schedule pages");
+    t.eq(await t.eval(() => [drawingPages[0].width, drawingPages[0].height]), [279.4, 215.9]);
+    await t.page.click('[data-drawing-page-button="2"]');
+    t.ok((await t.page.locator("#drawing-sheet").innerText()).includes("Top"));
+    await t.page.fill("#drawing-zoom", "200");
+    await t.page.locator("#drawing-zoom").dispatchEvent("change");
+    t.eq(await t.page.locator("#drawing-sheet").evaluate((sheet) => sheet.clientWidth), 559);
+    await t.page.click("#drawing-fit");
+    t.ok(await t.page.locator("#drawing-sheet").evaluate((sheet) => sheet.clientWidth <= document.querySelector("#drawing-viewport").clientWidth), "fitted page within viewport");
+    for (const format of ["pdf", "svg", "dxf", "png"]) {
+      await t.page.selectOption('[data-drawing-setting="exportFormat"]', format);
+      const file = await t.download(() => t.page.click("[data-drawing-export]"));
+      t.ok(file.name.endsWith("." + format));
+      const head = file.bytes.subarray(0, 8).toString();
+      t.ok(format === "png" ? file.bytes[0] === 137 : head.startsWith({ pdf: "%PDF-1.4", svg: "<svg", dxf: "0\nSECTIO" }[format]));
+    }
+    await t.page.selectOption('[data-drawing-setting="exportScope"]', "all");
+    await t.page.selectOption('[data-drawing-setting="exportFormat"]', "pdf");
+    const pdf = await t.download(() => t.page.click("[data-drawing-export]"));
+    t.ok(pdf.bytes.toString().includes("/Count " + count));
+    for (const format of ["svg", "dxf", "png"]) {
+      await t.page.selectOption('[data-drawing-setting="exportFormat"]', format);
+      const zip = await t.download(() => t.page.click("[data-drawing-export]"));
+      t.ok(zip.name.endsWith(".zip"));
+      t.eq(Array.from(zip.bytes.subarray(0, 2)), [80, 75]);
+      t.ok(zip.bytes.includes(Buffer.from("page " + count + "." + format)));
+    }
+    await t.page.selectOption("#drawing-scope", "selected");
+    await t.page.locator("[data-drawing-part]").evaluateAll((inputs) => {
+      window.drawingTestKeys = inputs.map((input) => input.dataset.partKey);
+    });
+    await t.eval(() => {
+      for (const key of window.drawingTestKeys) {
+        const input = [...document.querySelectorAll("[data-drawing-part]")].find((input2) => input2.dataset.partKey === key);
+        input.checked = false;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    t.eq(await t.eval(() => drawingPages.length), 0);
+    t.ok((await t.page.locator("#drawing-sheet").innerText()).includes("Select at least one component"));
+  },
+  "drawing settings persist in project files and older projects use defaults": async (t) => {
+    await t.open();
+    await t.page.click("#open-drawings");
+    await t.page.waitForSelector("#drawing-sheet svg");
+    await t.page.selectOption('[data-drawing-setting="paper"]', "tabloid");
+    await t.page.selectOption('[data-drawing-setting="orientation"]', "portrait");
+    await t.page.fill('[data-drawing-setting="margin"]', "15");
+    await t.page.locator('[data-drawing-setting="margin"]').dispatchEvent("change");
+    await t.page.selectOption("#drawing-scope", "divider");
+    await t.page.click('[data-drawing-page-button="1"]');
+    t.eq(await t.eval(() => [drawingPages[0].width, drawingPages[0].height]), [279.4, 431.8]);
+    t.eq(await t.eval(() => PROJECT.drawings.page), 1, "selected page before save");
+    await t.menu("file", "saveProject");
+    await t.page.selectOption("#dlg [name=location]", "server");
+    await t.confirm();
+    await t.page.waitForFunction(() => SAVED.labels.some((item) => item.label.kind === "project" && item.label.drawings?.paper === "tabloid"));
+    const persisted = await t.eval(() => SAVED.labels.find((item) => item.label.kind === "project").label.drawings);
+    t.eq(persisted.page, 1);
+    t.eq(persisted.margin, 15);
+    const restored = await t.eval(() => {
+      const snapshot = projectAutosave();
+      openProject({ kind: "project", schema: 1, active: snapshot.active, tabs: snapshot.tabs, drawings: snapshot.drawings }, "");
+      return PROJECT.drawings;
+    });
+    t.eq(restored.paper, "tabloid");
+    t.eq(restored.orientation, "portrait");
+    t.eq(restored.margin, 15);
+    t.eq(restored.scope, "divider");
+    t.eq(restored.page, 1, "restored page");
+    await t.page.waitForFunction(() => drawingData?.project === PROJECT);
+    await t.act("view3d");
+    await t.page.click("#open-drawings");
+    await t.page.waitForSelector("#drawing-sheet svg");
+    t.eq(await t.eval(() => PROJECT.drawings.page), 1, "page after view switch");
+    const defaults = await t.eval(() => {
+      const snapshot = projectAutosave();
+      delete snapshot.drawings;
+      initProject(snapshot);
+      return PROJECT.drawings;
+    });
+    t.eq(defaults.paper, "letter");
+    t.eq(defaults.orientation, "landscape");
+  },
+  "all paper sizes paginate within margins and PDF has valid offsets": async (t) => {
     await t.open();
     const result = await t.eval(async () => {
-      const geometry = new THREE.BoxGeometry(10,20,30);
-      const mesh = { pos:geometry.attributes.position.array, idx:geometry.index.array, name:'Box' };
-      const cut = drawingSection(mesh,0,0);
-      const sheet = engineeringSheet([mesh],'Box');
-      const pdf = await drawingPDF(sheet).text();
+      const geometry = new THREE.BoxGeometry(10, 20, 30), mesh = { pos: geometry.attributes.position.array, idx: geometry.index.array, name: "Box" };
+      const notes = Array.from({ length: 160 }, (_, i) => "Feature " + i + " " + "dimension ".repeat(25));
+      const counts = [];
+      for (const paper of Object.keys(DRAWING_PAPERS)) for (const orientation of ["portrait", "landscape"]) {
+        const settings2 = { ...normalizeDrawingSettings(), paper, orientation };
+        const pages2 = engineeringPages([mesh], "Box", settings2, notes);
+        counts.push(pages2.length);
+        for (const page of pages2) {
+          if (page.texts.some((text) => text.y > page.height - settings2.margin + 1e-3)) throw Error("Text below margin");
+          if (page.lines.some((line) => line.some((v, i) => v < settings2.margin - 1e-3 || v > (i % 2 === 0 ? page.width : page.height) - settings2.margin + 1e-3))) throw Error("Geometry outside margins");
+        }
+      }
+      const settings = normalizeDrawingSettings(), pages = engineeringPages([mesh], "Box", settings, notes), pdf = await drawingPDF(pages).text();
       const start = Number(pdf.match(/startxref\n(\d+)/)[1]);
-      geometry.dispose();
-      return { cut:cut.length, plane:cut.filter((_,i)=>i%3===0).every(x=>x===0), outside:drawingSection(mesh,0,100).length, xref:pdf.slice(start,start+4) };
+      const offsets = pdf.slice(start).split("\n").slice(2, 2 + 4 + pages.length * 2);
+      const validOffsets = offsets.slice(1).every((line, i) => pdf.slice(Number(line.slice(0, 10))).startsWith(i + 1 + " 0 obj"));
+      const cut = drawingSection(mesh, 0, 0);
+      return { counts, xref: pdf.slice(start, start + 4), validOffsets, cut: cut.length, plane: cut.filter((_, i) => i % 3 === 0).every((x) => x === 0), outside: drawingSection(mesh, 0, 100).length };
     });
-    t.ok(result.cut > 0); t.ok(result.plane); t.eq(result.outside,0); t.eq(result.xref,'xref');
-  },
+    t.ok(result.counts.every((count) => count > 6));
+    t.eq(result.xref, "xref");
+    t.ok(result.validOffsets);
+    t.ok(result.cut > 0);
+    t.ok(result.plane);
+    t.eq(result.outside, 0);
+  }
 };

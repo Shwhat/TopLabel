@@ -293,3 +293,9 @@ details.ipos summary{cursor:pointer;color:var(--muted);font-size:11.5px}
 :root[data-theme=dark] .bxicon{filter:invert(.88) hue-rotate(180deg) brightness(1.05)}
 .bxlist label:hover{background:#e8edf4}
 :root[data-theme=dark] .bxlist label:hover{background:#2f3640}
+
+#drawing-properties details{margin:6px 0;padding-left:8px}
+#drawing-properties summary{cursor:pointer}
+.drawing-choice{display:flex;gap:5px;align-items:center;margin:4px 0}
+#drawing-page-tree{display:flex;flex-direction:column;gap:4px}
+#drawing-page-tree .on{background:var(--accent-soft)}
