@@ -77,6 +77,21 @@ function ringTree(paths) {
   const outer = n => ({ ring: ring(n, true), holes: n.Childs().filter(h => h.IsHole()).map(h => ({ ring: ring(h, false), outers: h.Childs().filter(o => !o.IsHole() && Math.abs(gArea(o.Contour())) > 1).map(outer) })) });
   return tree.Childs().filter(n => !n.IsHole() && Math.abs(gArea(n.Contour())) > 1).map(outer);
 }
+// A point contact in an outline becomes a four-face vertical edge after extrusion.
+// Clear only the contact, before the same outline is used for both the inlay and its pocket.
+function separateOutlineContacts(paths) {
+  const seen = new Set(), cuts = new Map();
+  const visit = ({ ring, holes }) => {
+    for (const points of [ring, ...holes.map(h => h.ring)]) for (const [x, y] of points) {
+      const key = x + ':' + y;
+      if (seen.has(key) && !cuts.has(key)) cuts.set(key, gRect(0.024, 0.024, 0, x, y)[0]);
+      seen.add(key);
+    }
+    for (const hole of holes) hole.outers.forEach(visit);
+  };
+  ringTree(paths).forEach(visit);
+  return cuts.size ? gDiff(paths, [...cuts.values()]) : paths;
+}
 // a slab of outlines extruded between its z values, nested islands included
 function slabSolid(W, slab) {
   const walk = o => {

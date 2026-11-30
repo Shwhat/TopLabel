@@ -100,7 +100,7 @@ export const tests = {
     for (const id of await t.eval(() => DEMOS.map(d => d.id))) {
       await t.act('demo'); await t.page.selectOption('#dlg select[name=id]', id); await t.enter();
       const r = await t.eval(() => [MODEL.warnings, MODEL.parts.length]);
-      if(id==='mountain') t.ok(r[0].some(w=>w.includes('invalid mesh')),id+' topology warning');else t.eq(r[0], [], id + ' warnings'); t.ok(r[1] >= 1, id + ' parts');
+      t.eq(r[0], [], id + ' warnings'); t.ok(r[1] >= 1, id + ' parts');
     }
     t.eq(await t.eval(() => [L.kind, L.set.code, L.depth.id, MODEL.parts.map(p => p.key)]), ['divider', 'BLB', 'standard', ['base', 'symbol', 'text']]);
   },

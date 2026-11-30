@@ -1,6 +1,10 @@
 # TopLabel handoff
 
-Version 0.28.2, 2026-11-30. This document is updated with every build.
+Version 0.29.0, 2026-11-30. This document is updated with every build.
+
+## Project workflow and mesh fixes in 0.29.0
+
+The [November 30 bug list](BUG_LIST_2026-11-30.md) is implemented. Mountain's base and inlay now derive from an outline with the point contact cleared, so both pass the existing printable mesh validator. Drawer settings JSON restores the dependency designs by project id, with opacity and filament colors saved to user preferences. Automatic divider height is used when fitting a divider to drawers. Saved legacy divider depth settings migrate to slot numbers on project open.
 
 ## Audit fixes in 0.28.2
 

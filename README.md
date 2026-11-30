@@ -34,10 +34,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.28.2 (November 30, 2026)**
+**Highlights through v0.29.0 (November 30, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.29.0** | Project download fallback, Mountain mesh repair, settings import with label assignments, slot-snapped preview positioning, automatic divider height, and a 3D orientation cube. |
 | **0.28.2** | Protect saved data after read failures; preserve newer unsaved edits and the active project after rejected imports; invalidate stale drawings; improve handle clearance and fillet validation; repair inconsistent mesh winding and block invalid printable exports. |
 | **0.28.1** | Narrower frameless fronts preserve housing wall thickness; aligned front, holder and tray bottoms; fitted project labels and holders. |
 | **0.28.0** | Global and per-section settings-tree expansion controls; unified front-style selector; independent housing construction settings and frame validation. |
@@ -112,7 +113,7 @@ Version 0.28.2 improves safeguards in everyday workflows:
 - Curved-pull grip clearance and handle fillets are validated against their geometry.
 - Printable exports check mesh topology and winding; designs with invalid meshes display warnings and cannot be exported as printable meshes. Vector outlines and preview images remain available.
 
-**Known limitation:** inconsistent winding in the NEO example was repaired, but the Mountain symbol mesh topology issue remains open. Printable export protection is in place; the underlying Mountain defect is not fixed. See the [release notes](ui/about/19-release-notes.md) and [project handoff](docs/HANDOFF.md).
+The NEO winding and Mountain topology examples now pass printable mesh validation. See the [release notes](ui/about/19-release-notes.md) and [project handoff](docs/HANDOFF.md).
 
 ## Export formats
 

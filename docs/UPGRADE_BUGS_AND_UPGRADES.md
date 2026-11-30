@@ -1,6 +1,6 @@
 # TopLabel bugs and upgrades
 
-Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1. Items 5 through 7 implemented in 0.28.0. Items 8 and 9 implemented in 0.28.1. Audit items 10 through 18 are addressed in 0.28.2. Item 19 remains open for Mountain mesh repair; NEO winding is repaired and unsafe exports are blocked.
+Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1. Items 5 through 7 implemented in 0.28.0. Items 8 and 9 implemented in 0.28.1. Audit items 10 through 18 are addressed in 0.28.2. Item 19 was completed in 0.29.0 with the Mountain mesh repair.
 
 Base version: 0.25.0. Latest delivered version: 0.28.1.
 
@@ -28,7 +28,7 @@ The app is in development and has no existing user projects. Changes do not need
 | 16 | Documentation | Engineering drawing guide and release history are incomplete | Done in 0.28.2 |
 | 17 | Validation | Pull requests lack automated browser regression checks | Done in 0.28.2 |
 | 18 | Tooling | Playwright test dependency has an applicable security advisory | Done in 0.28.2 |
-| 19 | Bug | Mountain topology needs repair; NEO winding is fixed and invalid exports are blocked | Open |
+| 19 | Bug | Repair Mountain topology and NEO winding and block invalid exports | Done in 0.29.0 |
 
 ---
 

@@ -85,7 +85,7 @@ export const tests = {
       return { divider, card };
     });
     await position(t, "opening", 0);
-    await position(t, "dividerDepth", 75);
+    await t.page.selectOption("[data-preview-slot]", "20");
     await position(t, "dividerLift", 50);
     await position(t, "cardDepth", 20);
     await position(t, "cardLift", 100);
@@ -95,23 +95,30 @@ export const tests = {
         divider: meshBounds(VIEW_MESHES.filter((mesh) => mesh.role === "divider")),
         card: meshBounds(VIEW_MESHES.filter((mesh) => mesh.role === "card-preview")),
         inside,
-        depth: d.depth
+        depth: d.depth,
+        slots: drawerSlotPositions(d)
       };
     });
-    t.near((result.divider.y0 + result.divider.y1) / 2, result.inside + result.depth * 0.75, 1e-3);
+    t.near((result.divider.y0 + result.divider.y1) / 2, result.inside + result.slots[20], 1e-3);
     t.near(result.divider.z0, source.divider.z0 + (source.divider.z1 - source.divider.z0) / 2, 1e-3);
     t.near((result.card.y0 + result.card.y1) / 2, result.inside + result.depth * 0.2, 1e-3);
     t.near(result.card.z0, source.card.z1, 1e-3);
-    await t.page.selectOption('[data-preview-unit="dividerDepth"]', "mm");
-    await position(t, "dividerDepth", 20);
+    await t.page.selectOption("[data-preview-slot]", "1");
     await position(t, "opening", 50);
     const shifted = await t.eval(() => ({
       divider: meshBounds(VIEW_MESHES.filter((mesh) => mesh.role === "divider")),
       card: meshBounds(VIEW_MESHES.filter((mesh) => mesh.role === "card-preview")),
       travel: previewMeasurements(VIEW_MODEL, VIEW_DOC.drawers, 0).length / 2
     }));
-    t.near((shifted.divider.y0 + shifted.divider.y1) / 2, result.inside + 20 - shifted.travel, 1e-3);
+    t.near((shifted.divider.y0 + shifted.divider.y1) / 2, result.inside + result.slots[1] - shifted.travel, 1e-3);
     t.near(shifted.card.y0, result.card.y0 - shifted.travel, 1e-3);
+    const migrated = await t.eval(() => {
+      const snapshot = projectAutosave();
+      snapshot.preview.drawers["1-1"].dividerDepth = { unit: "percent", value: 75 };
+      initProject(snapshot);
+      return PROJECT.preview.drawers["1-1"].dividerDepth;
+    });
+    t.eq(migrated, { unit: "slot", value: 20 });
   },
   "preview positions save with the project and printable export stays identical": async (t) => {
     await t.open();

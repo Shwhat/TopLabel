@@ -139,6 +139,46 @@ document.addEventListener('keydown', e => {
 
 // ---------- 3D ----------
 const V3 = { renderer: null, scene: null, camera: null, controls: null, group: null, fitted: '' };
+const VIEW_CUBE_FACES = [
+  ['front', 'Front', [0, -1, 0]], ['back', 'Back', [0, 1, 0]],
+  ['left', 'Left', [-1, 0, 0]], ['right', 'Right', [1, 0, 0]],
+  ['top', 'Top', [0, 0, 1]], ['bottom', 'Bottom', [0, 0, -1]]
+];
+function addViewCube(host) {
+  const nav = document.createElement('div');
+  nav.className = 'view-cube-nav';
+  nav.setAttribute('role', 'group');
+  nav.setAttribute('aria-label', '3D orientation');
+  nav.innerHTML = `<div class="view-cube-stage"><div class="view-cube">${VIEW_CUBE_FACES.map(
+    ([id, name]) => `<button type="button" data-cube-view="${id}">${name}</button>`
+  ).join('')}</div></div><div class="view-cube-actions">
+    <button type="button" class="btn small" data-cube-view="iso" aria-label="Isometric">Iso</button>
+    <button type="button" class="btn small" data-cube-view="fit" title="Fit and reset view">Fit</button>
+  </div>`;
+  nav.addEventListener('click', event => {
+    const view = event.target.dataset.cubeView;
+    if (view === 'fit') { fit3D(); return; }
+    const direction = view === 'iso' ? [1, -1, 1] : VIEW_CUBE_FACES.find(([id]) => id === view)?.[2];
+    if (!direction) return;
+    const { camera, controls } = V3;
+    const distance = camera.position.distanceTo(controls.target);
+    V3.moved = true;
+    camera.position.copy(new THREE.Vector3(...direction).setLength(distance).add(controls.target));
+    controls.update();
+    paint3D();
+  });
+  host.appendChild(nav);
+  V3.cube = nav.querySelector('.view-cube');
+}
+function updateViewCube() {
+  // The cube uses screen-aligned CSS axes, with its front facing world -Y.
+  const camera = V3.camera;
+  const columns = [[1,0,0], [0,0,-1], [0,-1,0]].flatMap(axis => {
+    const local = new THREE.Vector3(...axis).transformDirection(camera.matrixWorldInverse);
+    return [local.x, -local.y, local.z, 0];
+  });
+  V3.cube.style.transform = `matrix3d(${[...columns, 0, 0, 0, 1].join(',')})`;
+}
 function init3D() {
   const host = $('#view3d'); if (V3.renderer || !host) return;
   let r;
@@ -153,13 +193,14 @@ function init3D() {
   const group = new THREE.Group(); scene.add(group);
   const controls = new THREE.OrbitControls(cam, r.domElement); controls.enableDamping = false; controls.addEventListener('change', () => paint3D());
   Object.assign(V3, { renderer: r, scene, camera: cam, controls, group });
+  addViewCube(host);
   controls.addEventListener('start', () => { V3.moved = true; });
   // keep the label in view when the pane changes size, unless the view was turned or moved by hand
   new ResizeObserver(() => { size3D(); if (V3.fitted && !V3.moved) fit3D(); else paint3D(); }).observe(host);
   size3D();
 }
 function size3D() { const host = $('#view3d'); if (!V3.renderer || !host) return; const w = host.clientWidth || 10, h = host.clientHeight || 10; V3.renderer.setSize(w, h); V3.camera.aspect = w / h; V3.camera.updateProjectionMatrix(); }
-function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.Color(surfaceDark() ? PREFS.surfaceDark : PREFS.surfaceLight); V3.renderer.render(V3.scene, V3.camera); }
+function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.Color(surfaceDark() ? PREFS.surfaceDark : PREFS.surfaceLight); V3.renderer.render(V3.scene, V3.camera); updateViewCube(); }
 function draw3D() {
   init3D(); if (!V3.renderer) return;
   for (const c of [...V3.group.children]) { V3.group.remove(c); c.geometry.dispose(); c.material.dispose(); }
@@ -230,7 +271,11 @@ function partToggleItems() {
   const items=new Map();
   if(!VIEW_MODEL) return items;
   const visibleKeys=new Set(VIEW_MESHES.map(m=>m.key));
-  for(const p of VIEW_MODEL.parts) if(visibleKeys.has(p.key) && !items.has(p.key)) items.set(p.key,{name:p.name,color:slotColor(p.slot)});
+  for(const p of VIEW_MODEL.parts) if(visibleKeys.has(p.key) && !items.has(p.key)) items.set(p.key, {
+    name: p.role === 'holder' ? `Label Holder ${p.name.split(' ').at(-1)}`
+      : p.role === 'handle' ? `Pull handle ${p.name.split(' ').at(-1)}` : p.name,
+    color: slotColor(p.slot)
+  });
   if(VIEW_MODEL.kind==='drawers' && VIEW_DOC.kind==='drawers') {
     if(VIEW_DOC.drawers.magnetCount) { items.set('preview-magnets',{name:'Preview magnets',color:'#b9c9d4'});items.set('preview-cavities',{name:'Magnet cavities',color:'#ff3030'}); }
     if(workViewKind()==='assembly') items.set('preview-cards',{name:'Preview cards',color:'#bd9b67'});

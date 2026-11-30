@@ -20,7 +20,8 @@ export const tests = {
       const d=L.drawers, label=projectDesign('label'), divider=projectDesign('divider');
       const tray=meshBounds([MODEL.meshes.find(m=>m.role==='tray')]);
       const plate=meshBounds(MODEL.meshes.filter(m=>m.role==='divider'));
-      return {d,label,divider,tray,plate,prefs:{bed:PREFS.bed,colors3mf:PREFS.colors3mf,namePattern:PREFS.namePattern}};
+      const ceiling = tray.z0 - d.clearance + drawerDimensions(d).openH;
+      return {d,label,divider,tray,plate,ceiling};
     });
     t.eq([r.d.columns,r.d.rows,r.d.housing,r.d.slotCount,r.d.magnetCount,r.d.connectors],[1,1,'single',27,2,false]);
     t.near(r.d.housingDepth,295,0.001,'saved housing depth');
@@ -31,7 +32,7 @@ export const tests = {
     t.eq([r.label.base.slot,r.label.text.font,r.divider.div.pattern.kind],[5,'comic-neue','slot']);
     t.near(r.d.height,65,0.001,'default automatic wall height');
     t.near(r.plate.z0,r.tray.z0+r.d.floor+r.d.clearance,0.01,'divider bottom stays inside');
-    t.near(r.plate.z1-r.tray.z1,10,0.01,'divider extends 10 mm above drawer');
+    t.near(r.ceiling-r.plate.z1,3,0.011,'divider clears the inside ceiling');
     t.ok(await t.page.locator('#props [data-p="drawers.slotSpacing"]').count()===0,'automatic spacing is read-only');
     t.ok((await t.page.locator('#props').textContent()).includes('Equal gap (mm)'),'calculated gap is displayed');
     t.ok((await t.page.locator('#props').textContent()).includes('Spacing between centers (mm)'),'calculated spacing is displayed');
@@ -68,7 +69,12 @@ export const tests = {
   'clearance, exposed divider, bottom handle and lip thickness stay independent': async t => {
     await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     const prop=async (key,value)=>{ try { await t.prop(key,value); } catch(e) { throw new Error(`${key}: ${await t.eval(()=>BUILD_ERR)}; ${e.message}`); } };
-    await prop('drawers.slotCount',3); await prop('drawers.dividerExposedHeight',14);
+    await prop('drawers.slotCount',3);
+    t.near(await t.eval(()=>{
+      const d=L.drawers, divider=meshBounds(MODEL.meshes.filter(m=>m.role==='divider'));
+      return drawerDimensions(d).housingWall+drawerDimensions(d).openH-divider.z1;
+    }),3,0.011,'automatic height clears the inside ceiling');
+    await prop('drawers.dividerHeightMode','manual'); await prop('drawers.dividerExposedHeight',14);
     await prop('drawers.aboveCardClearance',8);
     const measure=()=>t.eval(()=>{
       const d=L.drawers, dims=drawerDimensions(d), front=meshBounds([MODEL.meshes.find(m=>m.role==='front')]);

@@ -52,15 +52,34 @@ export const tests={
     t.ok(await t.eval(()=>!BUILD_ERR&&L.drawers.handleDepth===1&&L.drawers.handleFillet<1));
     await t.prop('drawers.autoEdges',false);const fillet=await t.eval(()=>L.drawers.handleFillet);await t.prop('drawers.handleFillet',5);t.eq(await t.eval(()=>L.drawers.handleFillet),fillet);
   },
-  'NEO winding is repaired and Mountain topology is surfaced and blocked for printable exports':async t=>{
+  'Mountain and NEO export with valid topology while broken meshes are rejected':async t=>{
     await t.open();
     const result=await t.eval(async()=>{
-      const neo=demoLabel(DEMOS.find(d=>d.id==='neo')),neoModel=await buildLabel(neo),neoMeshes=partMeshes(neoModel);
-      const mountain=demoLabel(DEMOS.find(d=>d.id==='mountain')),model=await buildLabel(mountain),meshes=partMeshes(model);
-      let blocked=false;try{await exportFile(mountain,model,meshes,'stl');}catch(e){blocked=e.message.includes('invalid mesh');}
-      return {neoValid:neoMeshes.every(m=>{const p=meshTopology(m);return !p.invalid&&!p.winding;}),blocked,warned:model.warnings.some(w=>w.includes('invalid mesh'))};
-    });t.eq(result,{neoValid:true,blocked:true,warned:true});
-    await t.act('newProject');await t.eval(()=>{applyLand(projectDesign('label'),LANDS[3]);switchDesign('drawers');});await t.built();
-    t.ok(await t.eval(async()=>{try{await exportDrawers();return false;}catch(e){return e.message.includes('invalid mesh');}}),'invalid label also blocks printable drawer export');
+      const valid = {};
+      for (const id of ['neo', 'mountain']) {
+        const doc = demoLabel(DEMOS.find(d=>d.id===id));
+        const model = await buildLabel(doc), meshes = partMeshes(model);
+        validatePrintableMeshes(meshes);
+        valid[id] = !model.warnings.some(w=>w.includes('invalid mesh'));
+      }
+      const broken = { name: 'Open triangle', idx: new Uint32Array([0, 1, 2]) };
+      try { validatePrintableMeshes([broken]); }
+      catch (error) { valid.rejected = error.message.includes('invalid mesh'); }
+      return valid;
+    });
+    t.eq(result,{neo:true,mountain:true,rejected:true});
+    await t.act('newProject');
+    await t.eval(()=>{
+      const drawers = projectDesign('drawers').drawers;
+      drawers.rows = 2;
+      drawers.columns = 3;
+      const label = projectDesign('label');
+      applyLand(label, LANDS.find(land=>land.id==='mountain'));
+      drawers.labels[5] = {labelId: activeDesignId('label')};
+      switchDesign('drawers');
+    });
+    await t.built();
+    const exported = await t.download(()=>t.eval(()=>exportDrawers('stl', 'label-6')));
+    t.ok(exported.bytes.length > 84, 'Mountain label in drawer 2-3 exports');
   }
 };

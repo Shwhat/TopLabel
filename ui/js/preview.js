@@ -9,14 +9,29 @@ function normalizePreviewSettings(value) {
     for (const field of PREVIEW_FIELDS) {
       const setting = fields[field];
       if (!setting || !Number.isFinite(setting.value)) continue;
-      const unit = setting.unit === "mm" ? "mm" : "percent";
-      drawers[key][field] = { unit, value: clamp(setting.value, 0, unit === "mm" ? 1e4 : 100) };
+      const unit = field === "dividerDepth" && setting.unit === "slot" ? "slot" : setting.unit === "mm" ? "mm" : "percent";
+      drawers[key][field] = { unit, value: clamp(setting.value, 0, unit === "percent" ? 100 : 1e4) };
     }
   }
   return { selected: typeof input.selected === "string" ? input.selected : "", drawers };
 }
 function previewDrawerKey(d, index) {
   return `${Math.floor(index / d.columns) + 1}-${index % d.columns + 1}`;
+}
+function nearestPreviewSlot(slots, distance) {
+  return slots.reduce((best, depth, index) =>
+    Math.abs(depth - distance) < Math.abs(slots[best] - distance) ? index : best, 0);
+}
+function snapSavedPreviewSlots(settings, d) {
+  const slots = drawerSlotPositions(d).sort((a, b) => a - b);
+  if (!slots.length) return;
+  for (const fields of Object.values(settings.drawers)) {
+    const previous = fields.dividerDepth;
+    if (previous && previous.unit !== "slot") {
+      const distance = previous.unit === "mm" ? previous.value : previous.value * d.depth / 100;
+      fields.dividerDepth = { unit: "slot", value: nearestPreviewSlot(slots, distance) };
+    }
+  }
 }
 function previewMeasurements(model, d, index) {
   if (!PREVIEW_MEASUREMENTS.has(model)) PREVIEW_MEASUREMENTS.set(model, new Map());
@@ -54,17 +69,23 @@ function previewPlacement(model, d, index, settings) {
     cardLift: defaults.cardHeight
   };
   const fallback = {
-    opening: index === d.columns - 1 ? defaults.length / 2 : 0,
+    opening: index === 0 ? defaults.length / 2 : 0,
     dividerDepth: defaults.dividerDepth,
     cardDepth: defaults.cardDepth,
     dividerLift: 0,
     cardLift: 0
   };
-  const result = { defaults, lengths };
+  const slots = drawerSlotPositions(d).sort((a, b) => a - b);
+  const result = { defaults, lengths, slots, dividerSlot: -1 };
   for (const field of PREVIEW_FIELDS) {
     const setting = fields[field];
     const distance = setting ? setting.unit === "mm" ? setting.value : setting.value * lengths[field] / 100 : fallback[field];
-    result[field] = clamp(distance, 0, lengths[field]);
+    if (field === "dividerDepth" && slots.length) {
+      result.dividerSlot = setting?.unit === "slot"
+        ? clamp(Math.round(setting.value), 0, slots.length - 1)
+        : nearestPreviewSlot(slots, distance);
+      result[field] = slots[result.dividerSlot];
+    } else result[field] = clamp(distance, 0, lengths[field]);
   }
   return result;
 }
@@ -86,7 +107,7 @@ function previewSelection() {
   const d = VIEW_DOC.drawers;
   const keys = Array.from({ length: d.columns * d.rows }, (_, index2) => previewDrawerKey(d, index2));
   const settings = PROJECT.preview;
-  const key = keys.includes(settings.selected) ? settings.selected : keys[d.columns - 1];
+  const key = keys.includes(settings.selected) ? settings.selected : keys[0];
   const index = keys.indexOf(key);
   return { d, keys, settings, key, index, placement: previewPlacement(VIEW_MODEL, d, index, settings) };
 }
@@ -102,12 +123,14 @@ function previewPositionControls() {
     const maximum = unit === "mm" ? length : 100;
     return `<div class="preview-position"><label for="preview-${field}">${label}</label><div class="pair"><input id="preview-${field}" type="number" data-preview-field="${field}" min="0" max="${maximum}" step="0.1" value="${r2(value)}"><select data-preview-unit="${field}" aria-label="${label} units"><option value="percent" ${unit === "percent" ? "selected" : ""}>%</option><option value="mm" ${unit === "mm" ? "selected" : ""}>mm</option></select></div><input type="range" data-preview-field="${field}" aria-label="${label}" min="0" max="${maximum}" step="0.1" value="${value}"></div>`;
   };
+  const slots = `<label class="prow">Divider slot<select data-preview-slot>${placement.slots.map((_, i) =>
+    `<option value="${i}" ${i === placement.dividerSlot ? "selected" : ""}>Slot ${i + 1}</option>`).join("")}</select></label>`;
   return `<details id="preview-positions" ${$("#preview-positions")?.open === false ? "" : "open"}><summary>Preview positions</summary>${workViewKind() === "drawers" ? '<div class="note">Select Assembly to view the divider and example card positions.</div>' : ""}<label class="prow">Drawer<select data-preview-drawer>${keys.map((value) => `<option value="${value}" ${value === key ? "selected" : ""}>Drawer ${value}</option>`).join("")}</select></label>
     ${control("Drawer opening", "opening")}
-    <details open><summary>Divider</summary>${placement.defaults.dividerHeight ? control("Divider depth from front", "dividerDepth") + control("Divider lift", "dividerLift") : '<div class="note">Enable divider slots to position a divider.</div>'}</details>
+    <details open><summary>Divider</summary>${placement.defaults.dividerHeight ? slots + control("Divider lift", "dividerLift") : '<div class="note">Enable divider slots to position a divider.</div>'}</details>
     <details open><summary>Example card</summary>${placement.defaults.cardHeight ? control("Card depth from front", "cardDepth") + control("Card lift", "cardLift") : ""}</details>
     <button type="button" class="btn small" data-preview-reset>Reset this drawer</button>
-    <div class="note">Opening uses the full tray length. Depth uses the usable interior length. Lift uses the displayed object's height. Divider positioning can move it between slots for viewing.</div></details>`;
+    <div class="note">Opening uses the full tray length. Card depth uses the usable interior length. Slots are numbered from the front. Lift uses the displayed object's height.</div></details>`;
 }
 function refreshPreviewPlacement() {
   if (!PROJECT) return;
@@ -153,6 +176,12 @@ function changePreviewPosition(input) {
       projectChanged();
       scheduleAutosave();
       renderPartToggles();
+      return;
+    }
+    if (input.hasAttribute("data-preview-slot")) {
+      const fields = settings.drawers[key] || (settings.drawers[key] = {});
+      fields.dividerDepth = { unit: "slot", value: Number(input.value) };
+      schedulePreviewPlacement();
       return;
     }
     const field = input.dataset.previewField || input.dataset.previewUnit;

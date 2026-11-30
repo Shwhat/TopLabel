@@ -145,14 +145,14 @@ export const tests = {
     await t.prop('drawers.slotCount',0);
     t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='divider').length),0);
   },
-  'preview opens only the bottom-right drawer without changing exported parts': async t => {
+  'preview opens only drawer 1-1 without changing exported parts': async t => {
     await t.open(); await t.act('newDrawers'); await t.prop('drawers.rows',2);
     const r=await t.eval(()=>{
       const d=L.drawers, tray=i=>MODEL.meshes.find(m=>m.key===`drawer-${i}`), shown=i=>MESHES.find(m=>m.key===`drawer-${i}`);
       return Array.from({length:4},(_,i)=>meshBounds([shown(i+1)]).y0-meshBounds([tray(i+1)]).y0);
     });
     const d=await t.eval(()=>L.drawers);
-    for(let i=0;i<4;i++) t.near(r[i],d.pullOut-(i===1?(d.depth+d.drawerRearWall)/2:0),0.001,'preview-only drawer offset');
+    for(let i=0;i<4;i++) t.near(r[i],d.pullOut-(i===0?(d.depth+d.drawerRearWall)/2:0),0.001,'preview-only drawer offset');
     t.ok(await t.eval(()=>MODEL.meshes.every(m=>m.role!=='card-preview'&&m.role!=='cavity-preview')),'preview aids are excluded from print exports');
   },
   'preview controls independently change opacity and cavity visibility': async t => {
@@ -717,6 +717,7 @@ export const tests = {
     await t.prop('size.w',80);
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.prop('drawers.objectWidth',85);
+    await t.prop('drawers.dividerHeightMode','manual');
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
     t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.65]);
@@ -732,7 +733,7 @@ export const tests = {
     await t.page.selectOption('#dlg select[name="id"]',id); await t.confirm();
     t.eq(await t.eval(()=>[L.kind,L.size.w,L.size.h]),['label',64.79,84.89]);
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
-    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.labels[0].labelId===PROJECT.tabs.label.pid]),[85.7,true]);
+    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.dividerHeightMode,L.drawers.labels[0].labelId===PROJECT.tabs.label.pid]),[85.7,'manual',true]);
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.65]);
     await t.page.waitForTimeout(2200); await t.open();
@@ -887,6 +888,7 @@ export const tests = {
     const built=async step=>{try { await t.built(); } catch(e) { throw new Error(`${step}: ${await t.eval(()=>BUILD_ERR)}; ${e.message}`); }};
     await t.open(); await t.prop('size.t',4); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.prop('drawers.slotCount',2);
+    await t.prop('drawers.dividerHeightMode','manual');
     await t.page.click('[data-act="fitProjectLabel"]'); await built('fit label');
     t.eq(await t.eval(()=>L.kind),'label');
     t.eq(await t.eval(()=>[L.size.w,L.size.h]),[64.79,84.89]);

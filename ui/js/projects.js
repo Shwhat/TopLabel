@@ -119,6 +119,7 @@ function initializeProject(saved = null) {
   PROJECT = project;
   for (const kind of LISTED_KINDS) if (PROJECT.tabs[kind]) designList(kind);
   const previous=saved?.tabs?.drawers?.doc?.drawers, drawer=PROJECT.tabs.drawers?.doc.drawers;
+  if (drawer) snapSavedPreviewSlots(PROJECT.preview, drawer);
   if(previous&&drawer?.autoFit&&(previous.labelWidth!==drawer.labelWidth||previous.labelHeight!==drawer.labelHeight)) {
     for(const {tab,updated} of fitProjectDocuments(drawer)) {tab.doc=updated;tab.dirty=true;}
     L=PROJECT.tabs[PROJECT.active].doc;dirty=PROJECT.tabs[PROJECT.active].dirty;PROJECT.dirty=true;
@@ -175,29 +176,39 @@ function saveProject() {
       renderLabels(); scheduleAutosave(); flash('Project saved as ' + name);
     } catch (e) { console.error(e); flash('Could not save project: ' + e.message); }
   };
-  const saveFile = async name => {
-    if (!window.showSaveFilePicker) {
-      flash('Saving to a chosen location requires a supported browser in a secure context. Choose server storage instead.');
-      return;
-    }
+  const saveFile = async (name, location) => {
     const currentProject=PROJECT, revision=PROJECT.revision, snapshot=projectAutosave();
     const project={format:'TopLabel project',version:APP_VERSION,project:{kind:'project',schema:1,active:snapshot.active,drawings:snapshot.drawings,preview:snapshot.preview,tabs:snapshot.tabs,lists:snapshot.lists}};
+    const filename = safeFile(name) + '.toplabel.json';
+    const contents = JSON.stringify(project, null, 2);
     try {
-      const handle=await window.showSaveFilePicker({suggestedName:safeFile(name)+'.toplabel.json',types:[{description:'TopLabel project',accept:{'application/json':['.json']}}]});
-      const writable=await handle.createWritable();
-      await writable.write(JSON.stringify(project,null,2)); await writable.close();
+      let savedName = filename;
+      if (location === 'download') download(filename, contents, 'application/json');
+      else {
+        const handle = await window.showSaveFilePicker({suggestedName:filename,types:[{description:'TopLabel project',accept:{'application/json':['.json']}}]});
+        const writable = await handle.createWritable();
+        await writable.write(contents);
+        await writable.close();
+        savedName = handle.name;
+      }
       if(PROJECT===currentProject) { PROJECT.id=''; PROJECT.fileSaved=true; PROJECT.dirty=PROJECT.revision!==revision; }
-      scheduleAutosave(); flash('Project saved to ' + handle.name);
+      scheduleAutosave(); flash(location === 'download' ? 'Project download started for ' + savedName : 'Project saved to ' + savedName);
     } catch(e) {
       if(e.name==='AbortError') { flash('Project save cancelled.'); return; }
       console.error(e); flash('Could not save project: '+e.message);
     }
   };
+  const pickerAvailable = window.isSecureContext && typeof window.showSaveFilePicker === 'function';
+  const locations = [
+    ...(pickerAvailable ? [['computer', 'Choose a file on this computer']] : []),
+    ['download', 'Download project file'],
+    ['server', 'Saved projects on this server']
+  ];
   dialog('Save project', [['name', 'Project name', existing ? existing.name : 'Card storage project', 'text'],
-    ['location','Save location','computer','select',[['computer','Choose a file on this computer'],['server','Saved projects on this server']]]], v => {
+    ['location','Save location',locations[0][0],'select',locations]], v => {
     if (!v.name) { alert('Enter a project name.'); return false; }
-    if(v.location==='computer') saveFile(v.name); else persist(v.name);
-  }, 'Save', '<div class="note">Saves the label, divider and drawer designs together.</div>');
+    if (v.location === 'server') persist(v.name); else saveFile(v.name, v.location);
+  }, 'Save', '<div class="note">Saves the label, divider and drawer designs together. Your browser controls where downloads are saved.</div>');
 }
 function openProjectFile() {
   const input=document.createElement('input'); input.type='file'; input.accept='.json,application/json';
@@ -205,7 +216,8 @@ function openProjectFile() {
     const file=input.files[0]; if(!file || !confirmDiscard()) return;
     try {
       const data=JSON.parse(await file.text());
-      if(data.format!=='TopLabel project' || !data.project || data.project.kind!=='project') throw new Error('This is not a TopLabel project file.');
+      if (data.format === 'TopLabel settings') { openProjectSettings(data); return; }
+      if(data.format!=='TopLabel project' || !data.project || data.project.kind!=='project') throw new Error('Choose a TopLabel project or settings JSON file.');
       openProject(data.project,''); PROJECT.fileSaved=true; scheduleAutosave(); flash('Opened project ' + file.name);
     } catch(e) { console.error(e); flash('Could not open project: ' + e.message); }
   };
@@ -267,14 +279,58 @@ async function exportProjectSettings(kind) {
   rememberDesign();
   const kinds=kind==='all'?DESIGN_KINDS:[kind];
   const files=kinds.map(k=>{
-    const data={format:'TopLabel settings',version:APP_VERSION,kind:k,document:clone(projectDesign(k)),filaments:clone(palette()),export:{bed:PREFS.bed,colors3mf:PREFS.colors3mf,namePattern:PREFS.namePattern}};
-    if(k==='drawers') data.projectDependencies={label:clone(projectDesign('label')),divider:clone(projectDesign('divider')),
-      labels:designList('label').map(t=>({pid:t.pid,name:t.name,doc:clone(designDoc('label',t))})),dividers:designList('divider').map(t=>({pid:t.pid,name:t.name,doc:clone(designDoc('divider',t))}))};
+    const data = {
+      format: 'TopLabel settings', version: APP_VERSION, kind: k, document: projectDesign(k),
+      filaments: palette(), partOpacity: Object.fromEntries(LAYER_OPACITY),
+      export: { bed: PREFS.bed, colors3mf: PREFS.colors3mf, namePattern: PREFS.namePattern }
+    };
+    if (k === 'drawers') data.projectDependencies = {
+      label: projectDesign('label'), divider: projectDesign('divider'),
+      labelId: activeDesignId('label'), dividerId: activeDesignId('divider'),
+      labels: designList('label').map(({ pid, name, doc }) => ({ pid, name, doc })),
+      dividers: designList('divider').map(({ pid, name, doc }) => ({ pid, name, doc }))
+    };
     return {name:`TopLabel-${k}-settings.json`,data:JSON.stringify(data,null,2)};
   });
   if(kind==='all') download('TopLabel-settings.zip',await makeZip(files));
   else download(files[0].name,files[0].data,'application/json');
   flash(kind==='all'?'Exported settings for all three designs.':`Exported ${kind} settings.`);
+}
+function openProjectSettings(data) {
+  const { kind, document: doc, projectDependencies: dependencies, filaments, partOpacity } = data;
+  if (!DESIGN_KINDS.includes(kind) || doc?.kind !== kind) throw new Error('The settings file has an invalid design.');
+  if (filaments !== undefined && (!Array.isArray(filaments) || !filaments.length ||
+      filaments.some(slot => typeof slot?.name !== 'string' || !/^#[0-9a-f]{6}$/i.test(slot.color)))) {
+    throw new Error('The settings file has an invalid filament palette.');
+  }
+  const opacity = Object.entries(partOpacity || {});
+  if (opacity.some(([, value]) => !Number.isFinite(value) || value < 0 || value > 1)) {
+    throw new Error('The settings file has an invalid part opacity.');
+  }
+  const project = { schema: 1, active: kind, tabs: { [kind]: { doc } }, lists: {} };
+  if (kind === 'drawers') {
+    validateDrawerSystem(normalizeDrawerSystem(doc).drawers);
+    for (const dependent of LISTED_KINDS) {
+      const active = dependencies?.[dependent];
+      const list = dependencies?.[dependent + 's'] || [];
+      project.lists[dependent] = list;
+      if (!active) continue;
+      const tab = list.find(item => item.pid === dependencies[dependent + 'Id']) ||
+        list.find(item => JSON.stringify(item.doc) === JSON.stringify(active));
+      project.tabs[dependent] = tab || { doc: active };
+    }
+  }
+  openProject(project, '');
+  if (filaments) PREFS.palette = filaments;
+  if (partOpacity !== undefined) {
+    LAYER_OPACITY.clear();
+    for (const [key, value] of opacity) LAYER_OPACITY.set(key, value);
+    PREFS.partOpacity = Object.fromEntries(LAYER_OPACITY);
+  }
+  projectChanged();
+  render();
+  scheduleAutosave();
+  flash('Imported ' + kind + ' settings.');
 }
 function fitDocumentToDrawer(doc, d, automatic = false) {
   const kind=doc.kind;
@@ -319,7 +375,7 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
       doc.depth.id='custom';
     }
   } else {
-    const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = d.height - drawerDividerOffset(d) + d.dividerExposedHeight - (d.dividerEdgeFit?0:d.clearance);
+    const w = d.width + (d.slotCount?2*d.slotDepth:0) - 2 * d.clearance, h = drawerDividerHeight(d);
     const originalThickness=baseValue('thickness',doc.size.t);
     const originalSymbolRaise=baseValue('symbolRaise',doc.depth.symbol.raise);
     const originalTextRaise=baseValue('textRaise',doc.depth.text.raise);

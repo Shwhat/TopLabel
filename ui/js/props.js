@@ -282,7 +282,13 @@ propsEl.addEventListener('change', e => {
     else t.checked?LAYERS_OFF.delete(key):LAYERS_OFF.add(key);
     draw2D();draw3D();return;
   }
-  if(t.dataset.opacity) { LAYER_OPACITY.set(t.dataset.opacity,Number(t.value)/100);draw3D();return; }
+  if (t.dataset.opacity) {
+    LAYER_OPACITY.set(t.dataset.opacity, Number(t.value) / 100);
+    PREFS.partOpacity = Object.fromEntries(LAYER_OPACITY);
+    savePrefs();
+    draw3D();
+    return;
+  }
   if (L.kind === 'drawers') {
     const candidate = clone(L.drawers);
     if (t.hasAttribute('data-drawer-preset')) {
