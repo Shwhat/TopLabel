@@ -164,6 +164,14 @@ input,textarea{user-select:text}
 #st-msg{margin-left:auto;color:var(--accent)}
 
 /* drop-down menus */
+.designlist{margin:2px 0 6px}
+.designlist .dlist{border:1px solid var(--line);border-radius:4px;background:var(--panel2);max-height:180px;overflow:auto;margin-bottom:4px}
+.designlist .drow{display:flex;justify-content:space-between;gap:8px;padding:3px 10px;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.designlist .drow:hover{background:#e8edf4}
+.designlist .drow.on{background:var(--accent-soft);color:#0f3f86}
+.designlist .drow .n{color:var(--muted);font-variant-numeric:tabular-nums}
+:root[data-theme=dark] .designlist .drow:hover{background:#2f3640}
+:root[data-theme=dark] .designlist .drow.on{color:#cfe0ff}
 #dropdown .ddhead{padding:4px 14px 2px;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
 #dropdown .swatches{display:grid;grid-template-columns:repeat(8,22px);gap:4px;padding:4px 14px 6px}
 #dropdown .swatch{width:22px;height:22px;border:1px solid var(--line);border-radius:3px;padding:0;cursor:pointer;position:relative}

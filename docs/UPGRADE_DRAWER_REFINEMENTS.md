@@ -18,7 +18,7 @@ The app is in development and has no existing user projects. Changes do not need
 | 6 | Feature | Rounded or chamfered drawer front face edges | Done in 0.23.0 |
 | 7 | Feature | Handle blended into the front face | Done in 0.23.0 |
 | 8 | Feature | Automatic edge blend and chamfer sizes | Done in 0.23.0 |
-| 9 | Feature | Multiple project labels and dividers; labels selectable per drawer | Specified |
+| 9 | Feature | Multiple project labels and dividers; labels selectable per drawer | Done in 0.25.0 |
 | 10 | Feature | Model visibility: show all, hide all, right-click show only and color | Done in 0.24.0 |
 | 11 | Bug, high priority | Entire assembly export fails: "Base 1-1 is not a closed mesh" | Done in 0.19.1 |
 
@@ -473,14 +473,14 @@ So the only way to give drawers different labels is to save each one to the libr
 - Each checked item becomes a new project label built from the active label as the template (its layout, text, depth and colors), with that set, land or watermark applied, the same way Export many builds from the open label. Each label is named after its set (or land or watermark).
 - The new labels are assigned to drawers in order: top row first, left to right, then each row below. A choice in the dialog picks Fill empty drawers only (default) or Replace all drawer labels.
 - If there are more items than drawers to fill, the extra labels are still created and left unassigned, and a message says how many. If there are fewer, the remaining drawers keep their labels.
-- The whole action is one undo step.
+- The whole action is one undo step. As built: undo reverts the drawer assignments in one step; the created labels stay in the list (the label list is not part of the undo history) and can be deleted.
 
 ### Multiple dividers
 
 - A project also holds a list of dividers, with the same Add, Duplicate, Rename, Delete and Add from saved actions under Dividers in the Properties tree. Selecting one opens it for editing.
 - New dividers start from the project's divider defaults, fitted to the drawer grooves, and automatic fitting applies to every project divider.
 - Dividers are not assigned to drawers and are not shown in the assembly preview for now (confirmed). The assembly keeps showing one divider in the groove nearest quarter depth, as now, using the active divider (confirmed).
-- Export: the export dialog's pieces list includes each project divider. Export many can still build dividers from a divider shape.
+- Export: the export dialog's pieces list includes each project divider. Export many can still build dividers from a divider shape. As built: each divider is exported from its own design, since drawers show only the selected divider.
 
 ### Implementation notes
 

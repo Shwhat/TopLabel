@@ -1,48 +1,85 @@
-// Project tabs retain independent documents and undo histories.
+// Project tabs retain independent documents and undo histories. A project holds lists of labels and dividers
+// (PROJECT.lists); PROJECT.tabs.label and PROJECT.tabs.divider are the active entries of those lists, and every
+// entry has a stable id (pid) and a name. Drawers choose labels by pid.
 let PROJECT = null;
-const DESIGN_KINDS = ['label', 'divider', 'drawers'];
+const DESIGN_KINDS = ['label', 'divider', 'drawers'], LISTED_KINDS = ['label', 'divider'];
+const DESIGN_PREFIX = { label: 'l_', divider: 'v_' };
 function projectChanged() { if (PROJECT) { PROJECT.dirty = true; PROJECT.revision++; } }
 function rememberDesign() {
   if (!PROJECT || !L) return;
-  PROJECT.tabs[PROJECT.active] = { doc: L, id: labelId, dirty, undo: undoStack, redo: redoStack };
+  const values = { doc: L, id: labelId, dirty, undo: undoStack, redo: redoStack }, tab = PROJECT.tabs[PROJECT.active];
+  if (tab) Object.assign(tab, values); else PROJECT.tabs[PROJECT.active] = values;
+  if (LISTED_KINDS.includes(PROJECT.active)) designList(PROJECT.active);
+}
+const designName = (kind, n) => `${kind === 'label' ? 'Label' : 'Divider'} ${n}`;
+// the labels or dividers of the project, with the active one always included
+function designList(kind) {
+  if (!PROJECT.lists) PROJECT.lists = { label: [], divider: [] };
+  const list = PROJECT.lists[kind], tab = PROJECT.tabs[kind];
+  if (tab && !list.includes(tab)) {
+    if (!tab.pid) tab.pid = DESIGN_PREFIX[kind] + uid();
+    if (!tab.name) { let n = list.length + 1; while (list.some(t => t.name === designName(kind, n))) n++; tab.name = designName(kind, n); }
+    list.push(tab);
+  }
+  return list;
+}
+// the current document of a list entry (the open design is L)
+function designDoc(kind, tab) { return PROJECT.active === kind && PROJECT.tabs[kind] === tab ? L : tab.doc; }
+function activeDesignId(kind) { projectDesign(kind); designList(kind); return PROJECT.tabs[kind].pid; }
+function designById(kind, pid) { return designList(kind).find(t => t.pid === pid) || null; }
+// copies of the project labels that drawers use, by pid
+function projectLabelDocs(doc) {
+  const out = {}; if (!PROJECT || !doc || doc.kind !== 'drawers') return out;
+  for (const sel of doc.drawers.labels) if (sel && sel.labelId && !sel.label && !out[sel.labelId]) {
+    const tab = designById('label', sel.labelId); if (tab) out[sel.labelId] = clone(designDoc('label', tab));
+  }
+  return out;
 }
 function makeProjectDesign(kind) {
   if (kind === 'label') return newLabel();
   if (kind === 'divider') return newDivider();
-  const label = PROJECT && PROJECT.tabs.label && PROJECT.tabs.label.doc;
-  const doc = newDrawerSystem(label);
-  if (label) doc.drawers.labels[0] = { labelId: '__project', labelName: 'Project label' };
+  const label = PROJECT && PROJECT.tabs.label;
+  const doc = newDrawerSystem();
+  if (label) doc.drawers.labels[0] = { labelId: activeDesignId('label') };
   return doc;
 }
-function applyNewProjectDefaults() {
-  const label=projectDesign('label'), divider=projectDesign('divider'), d=projectDesign('drawers').drawers;
-  const slot=n=>palette().length>=n?n:nearestSlot(DEFAULT_PALETTE[n-1].color);
+// the coordinated new-project settings of a label and a divider, also used for labels and dividers added later
+const projectSlot = n => palette().length >= n ? n : nearestSlot(DEFAULT_PALETTE[n - 1].color);
+function applyProjectLabelDefaults(label) {
+  const slot = projectSlot;
   Object.assign(label.size,{preset:'custom',w:76.59,h:99.59,t:1.4906,r:0,edge:'none',edgeR:0.0035});
   label.arr=arrFrom(ARRANGEMENTS.find(x=>x.id==='stack'));
   Object.assign(label.arr,{margin:6.48,gap:2.77});
   label.depth={id:'custom',sync:true,symbol:{raise:0.3993,sink:0.1996,engrave:false},text:{raise:0.3993,sink:0.1996,engrave:false}};
   label.base.slot=slot(5); Object.assign(label.text,{font:'comic-neue',bold:true,italic:false,upper:false,size:6.48,min:2.77,spacing:1.15,align:'center',slot:slot(2)});
+  label.symbol.slot=slot(2); label.symbol.slot2=slot(3);
+  for(const item of textItems(label)) item.slot=slot(2);
+}
+function applyProjectDividerDefaults(divider) {
+  const slot = projectSlot;
   Object.assign(divider.size,{preset:'custom',w:78.4,h:74.65,t:1.3,r:0.54,edge:'none',edgeR:0.3009});
   divider.depth={id:'custom',sync:true,symbol:{raise:0,sink:0.3009,engrave:false},text:{raise:0,sink:0.3009,engrave:false}};
   Object.assign(divider.text,{font:'comic-neue',bold:true,italic:false,upper:false,size:7,min:3,spacing:1.15,align:'center',slot:2});
   Object.assign(divider.div,{shape:'custom',band:12.45,tabH:34.65,tabInset:1.2,pattern:{kind:'slot',border:2,w:3,h:16,cx:5.5,cy:18,stagger:false},back:{mode:'flush',sink:0.5}});
-  for(const doc of [label,divider]) {
-    doc.symbol.slot=slot(2); doc.symbol.slot2=slot(3); doc.text.slot=slot(2);
-    for(const item of textItems(doc)) item.slot=slot(2);
-  }
+  divider.symbol.slot=slot(2); divider.symbol.slot2=slot(3); divider.text.slot=slot(2);
+  for(const item of textItems(divider)) item.slot=slot(2);
+}
+function applyNewProjectDefaults() {
+  const label=projectDesign('label'), divider=projectDesign('divider'), d=projectDesign('drawers').drawers;
+  applyProjectLabelDefaults(label); applyProjectDividerDefaults(divider);
   Object.assign(d,{columns:1,rows:1,housing:'single',wall:3.1,frontThickness:4.3,frontSurroundThickness:4.2,frontGap:1,recessFront:true,recessFrame:false,frameWidth:0.8,
     perforation:{floor:'square',sides:'solid',w:6,h:6,cx:8,cy:8,stagger:true,border:2},outsideRadius:1.5,
     slotCount:27,slotWidth:2,slotDepth:1.2,slotHeight:30,magnetCount:2,
     cardWidth:76,cardHeight:100,cardThickness:1.6,handleWidth:63,handleHeight:6,handleDepth:15.9,
     labelWidth:77,labelHeight:100,autoFit:true,labelClearX:0.2,labelClearY:0.2,labelClearDepth:0.2,
     holderLipWidth:3,holderLipThickness:1,holderBackThickness:1,holderSlotGap:2.3,holderThicknessLinked:true,
-    connectors:false,depthDriver:'housing',housingDepth:295,labels:[{labelId:'__project',labelName:'Project label'}]});
+    connectors:false,depthDriver:'housing',housingDepth:295,labels:[{labelId:activeDesignId('label')}]});
   d.drawerRearWall=d.housingRearWall=d.magnetThickness+2*d.magnetTolerance+2*d.magnetSkin;
   applyDrawerObjectSizing(d); applyDrawerAutoEdges(d); syncDrawerDepth(d); validateDrawerSystem(d);
   fitDocumentToDrawer(label,d,true); fitDocumentToDrawer(divider,d,true);
 }
 function projectDesign(kind) {
-  if (!PROJECT.tabs[kind]) PROJECT.tabs[kind] = { doc: makeProjectDesign(kind), id: '', dirty: false, undo: [], redo: [] };
+  if (!PROJECT.tabs[kind]) { PROJECT.tabs[kind] = { doc: makeProjectDesign(kind), id: '', dirty: false, undo: [], redo: [] }; if (LISTED_KINDS.includes(kind)) designList(kind); }
   return PROJECT.tabs[kind].doc;
 }
 function initProject(saved = null) {
@@ -57,7 +94,14 @@ function initProject(saved = null) {
       if (!tab) continue;
       const doc = normalizeLabel(clone(tab.doc));
       if (doc.kind !== kind) throw new Error(`The ${kind} project tab has the wrong document type.`);
-      project.tabs[kind] = { doc, id: tab.id || '', dirty: !!tab.dirty, undo: [], redo: [] };
+      project.tabs[kind] = { doc, id: tab.id || '', dirty: !!tab.dirty, undo: [], redo: [], pid: tab.pid, name: tab.name };
+    }
+    project.lists = { label: [], divider: [] };
+    for (const kind of LISTED_KINDS) for (const item of (saved.lists && saved.lists[kind]) || []) {
+      const active = project.tabs[kind] && project.tabs[kind].pid && project.tabs[kind].pid === item.pid;
+      if (active) { project.lists[kind].push(project.tabs[kind]); continue; }
+      const doc = normalizeLabel(clone(item.doc)); if (doc.kind !== kind) throw new Error(`A project ${kind} has the wrong document type.`);
+      project.lists[kind].push({ doc, id: item.id || '', dirty: !!item.dirty, undo: [], redo: [], pid: item.pid, name: item.name });
     }
     if (!project.tabs[saved.active]) throw new Error('The active project tab is missing.');
     project.active = saved.active;
@@ -65,6 +109,7 @@ function initProject(saved = null) {
     L = tab.doc; labelId = tab.id; dirty = tab.dirty; undoStack = []; redoStack = [];
   }
   PROJECT = project;
+  for (const kind of LISTED_KINDS) if (PROJECT.tabs[kind]) designList(kind);
   if (!saved) rememberDesign();
 }
 function projectAutosave() {
@@ -73,18 +118,19 @@ function projectAutosave() {
   const tabs = {};
   for (const kind of DESIGN_KINDS) {
     const tab = PROJECT.tabs[kind];
-    if (tab) tabs[kind] = { doc: clone(tab.doc), id: tab.id, dirty: tab.dirty };
+    if (tab) tabs[kind] = { doc: clone(tab.doc), id: tab.id, dirty: tab.dirty, pid: tab.pid, name: tab.name };
   }
-  return { schema: 1, active: PROJECT.active, id: PROJECT.id, fileSaved: PROJECT.fileSaved, dirty: PROJECT.dirty, drawings: clone(PROJECT.drawings), tabs };
+  const lists = {};
+  for (const kind of LISTED_KINDS) if (PROJECT.tabs[kind]) lists[kind] = designList(kind).map(t => ({ pid: t.pid, name: t.name, doc: clone(t.doc), id: t.id, dirty: t.dirty }));
+  return { schema: 1, active: PROJECT.active, id: PROJECT.id, fileSaved: PROJECT.fileSaved, dirty: PROJECT.dirty, drawings: clone(PROJECT.drawings), tabs, lists };
 }
 function standaloneDesign() {
   const doc = clone(L);
   if (doc.kind === 'drawers') {
-    for (const item of doc.drawers.labels) {
-      if (item && item.labelId === '__project') {
-        item.label = clone(projectDesign('label')); item.labelId = ''; item.labelName = 'Project label (saved copy)';
-      }
-    }
+    doc.drawers.labels = doc.drawers.labels.map(item => {
+      const tab = item && item.labelId && !item.label && designById('label', item.labelId);
+      return tab ? { label: clone(designDoc('label', tab)), labelId: '', labelName: tab.name + ' (saved copy)' } : item;
+    });
   }
   return doc;
 }
@@ -106,7 +152,7 @@ function saveProject() {
   const persist = async name => {
     const currentProject = PROJECT, revision = PROJECT.revision;
     const snapshot = projectAutosave();
-    const project = { kind: 'project', schema: 1, active: snapshot.active, drawings: snapshot.drawings, tabs: snapshot.tabs };
+    const project = { kind: 'project', schema: 1, active: snapshot.active, drawings: snapshot.drawings, tabs: snapshot.tabs, lists: snapshot.lists };
     const item = { id: existing ? existing.id : 'p_' + uid(), name, updated: new Date().toISOString(), label: project };
     const saved = existing ? SAVED.labels.map(x => x.id === item.id ? item : x) : SAVED.labels.concat([item]);
     try {
@@ -122,7 +168,7 @@ function saveProject() {
       return;
     }
     const currentProject=PROJECT, revision=PROJECT.revision, snapshot=projectAutosave();
-    const project={format:'TopLabel project',version:APP_VERSION,project:{kind:'project',schema:1,active:snapshot.active,drawings:snapshot.drawings,tabs:snapshot.tabs}};
+    const project={format:'TopLabel project',version:APP_VERSION,project:{kind:'project',schema:1,active:snapshot.active,drawings:snapshot.drawings,tabs:snapshot.tabs,lists:snapshot.lists}};
     try {
       const handle=await window.showSaveFilePicker({suggestedName:safeFile(name)+'.toplabel.json',types:[{description:'TopLabel project',accept:{'application/json':['.json']}}]});
       const writable=await handle.createWritable();
@@ -153,7 +199,7 @@ function openProjectFile() {
   input.click();
 }
 function openProject(doc, id) {
-  initProject({ schema: doc.schema, active: doc.active, tabs: doc.tabs, drawings: doc.drawings, id, dirty: false });
+  initProject({ schema: doc.schema, active: doc.active, tabs: doc.tabs, lists: doc.lists, drawings: doc.drawings, id, dirty: false });
   PREFS.workView=PROJECT.active==='drawers'?'assembly':PROJECT.active; savePrefs();
   V3.fitted = ''; render(); scheduleAutosave();
 }
@@ -166,6 +212,7 @@ function newProject(profile = null) {
     for (const kind of DESIGN_KINDS) {
       const tab=PROJECT.tabs[kind]; if(tab) { tab.id=''; tab.dirty=false; }
     }
+    for (const kind of LISTED_KINDS) for (const tab of (PROJECT.lists && PROJECT.lists[kind]) || []) { tab.id=''; tab.dirty=false; }
     labelId=''; dirty=false;
   } else {
     L=newLabel(); labelId=''; dirty=false; undoStack=[]; redoStack=[];
@@ -183,6 +230,7 @@ function saveProjectProfile() {
     const snapshot=projectAutosave();
     snapshot.id=''; snapshot.fileSaved=false; snapshot.dirty=false;
     for(const tab of Object.values(snapshot.tabs)) { tab.id=''; tab.dirty=false; }
+    for(const list of Object.values(snapshot.lists||{})) for(const tab of list) { tab.id=''; tab.dirty=false; }
     const profiles=(SAVED.presets.projectProfiles||[]).filter(p=>p.name!==v.name);
     profiles.push({name:v.name,project:snapshot});
     const presets=Object.assign({},SAVED.presets,{projectProfiles:profiles,defaultProjectProfile:v.default?v.name:SAVED.presets.defaultProjectProfile});
@@ -207,7 +255,8 @@ async function exportProjectSettings(kind) {
   const kinds=kind==='all'?DESIGN_KINDS:[kind];
   const files=kinds.map(k=>{
     const data={format:'TopLabel settings',version:APP_VERSION,kind:k,document:clone(projectDesign(k)),filaments:clone(palette()),export:{bed:PREFS.bed,colors3mf:PREFS.colors3mf,namePattern:PREFS.namePattern}};
-    if(k==='drawers') data.projectDependencies={label:clone(projectDesign('label')),divider:clone(projectDesign('divider'))};
+    if(k==='drawers') data.projectDependencies={label:clone(projectDesign('label')),divider:clone(projectDesign('divider')),
+      labels:designList('label').map(t=>({pid:t.pid,name:t.name,doc:clone(designDoc('label',t))})),dividers:designList('divider').map(t=>({pid:t.pid,name:t.name,doc:clone(designDoc('divider',t))}))};
     return {name:`TopLabel-${k}-settings.json`,data:JSON.stringify(data,null,2)};
   });
   if(kind==='all') download('TopLabel-settings.zip',await makeZip(files));
@@ -291,28 +340,122 @@ function fitDesignToDrawer(kind) {
   commit(()=>{L=doc;});
   flash(kind==='label'?'Label sized to the configured drawer holder.':'Divider sized to the drawer interior with clearance on each side.');
 }
+// automatic fitting sizes every project label and divider to the drawer
 function fitProjectDocuments(d) {
   const changes=[];
-  for(const kind of ['label','divider']) {
+  for(const kind of LISTED_KINDS) {
     if(kind==='label' && d.labelMode!=='holder') continue;
-    const doc=projectDesign(kind), updated=clone(doc);
-    fitDocumentToDrawer(updated,d,true);
-    if(JSON.stringify(doc)!==JSON.stringify(updated)) changes.push({kind,updated});
+    projectDesign(kind);
+    for(const tab of designList(kind)) {
+      const doc=designDoc(kind,tab), updated=clone(doc);
+      fitDocumentToDrawer(updated,d,true);
+      if(JSON.stringify(doc)!==JSON.stringify(updated)) changes.push({kind,tab,updated});
+    }
   }
   return changes;
 }
 function clearProjectFitReferences() {
   const changes=[];
-  for(const kind of ['label','divider']) {
-    const doc=projectDesign(kind);
-    if(doc.drawerFitReference) { const updated=clone(doc); delete updated.drawerFitReference; changes.push({kind,updated}); }
+  for(const kind of LISTED_KINDS) {
+    projectDesign(kind);
+    for(const tab of designList(kind)) {
+      const doc=designDoc(kind,tab);
+      if(doc.drawerFitReference) { const updated=clone(doc); delete updated.drawerFitReference; changes.push({kind,tab,updated}); }
+    }
   }
   return changes;
 }
+// replaces documents of designs that are not open, with an undo step in each design's own history
 function applyProjectFits(changes) {
-  for(const {kind,updated} of changes) {
-    const tab=PROJECT.tabs[kind];
+  for(const {kind,tab:target,updated} of changes) {
+    const tab=target||PROJECT.tabs[kind];
     tab.undo.push(JSON.stringify(tab.doc)); if(tab.undo.length>150)tab.undo.shift();
     tab.redo=[]; tab.doc=updated; tab.dirty=true;
   }
+}
+
+// ---------- project label and divider lists ----------
+// opens a label or divider of the project for editing
+function selectDesign(kind, pid) {
+  rememberDesign();
+  const tab = designById(kind, pid); if (!tab) return;
+  PROJECT.tabs[kind] = tab;
+  if (PROJECT.active === kind) { L = tab.doc; labelId = tab.id; dirty = tab.dirty; undoStack = tab.undo; redoStack = tab.redo; render(); scheduleAutosave(); }
+  else switchDesign(kind);
+}
+function addDesign(kind, doc, name) {
+  rememberDesign(); const list = designList(kind);
+  let n = list.length + 1; while (!name && list.some(t => t.name === designName(kind, n))) n++;
+  const tab = { doc: normalizeLabel(doc), id: '', dirty: true, undo: [], redo: [], pid: DESIGN_PREFIX[kind] + uid(), name: name || designName(kind, n) };
+  const d = projectDesign('drawers').drawers;
+  if (d.autoFit && (kind === 'divider' || d.labelMode === 'holder')) try { fitDocumentToDrawer(tab.doc, d, true); } catch (e) { flash(e.message); }
+  list.push(tab); projectChanged(); return tab;
+}
+// how many drawers use a project label
+const labelUses = pid => projectDesign('drawers').drawers.labels.filter(x => x && x.labelId === pid && !x.label).length;
+// changes the drawer design, as an undo step in it whether or not it is open
+function updateDrawerDesign(fn) {
+  if (L.kind === 'drawers') { commit(() => fn(L)); return; }
+  const updated = clone(projectDesign('drawers')); fn(updated); applyProjectFits([{ kind: 'drawers', updated }]); projectChanged(); render(); scheduleAutosave();
+}
+function newProjectDesign(kind) {
+  const doc = kind === 'label' ? newLabel() : newDivider();
+  if (kind === 'label') applyProjectLabelDefaults(doc); else applyProjectDividerDefaults(doc);
+  const tab = addDesign(kind, doc); selectDesign(kind, tab.pid); flash(`Added ${tab.name}.`);
+}
+function duplicateProjectDesign(kind) {
+  rememberDesign(); const from = PROJECT.tabs[kind];
+  const tab = addDesign(kind, clone(designDoc(kind, from)), from.name + ' copy'); selectDesign(kind, tab.pid); flash(`Added ${tab.name}.`);
+}
+function renameProjectDesign(kind) {
+  const tab = PROJECT.tabs[kind];
+  dialog(kind === 'label' ? 'Rename label' : 'Rename divider', [['name', 'Name', tab.name, 'text']], v => {
+    if (!v.name) { alert('Enter a name.'); return false; }
+    tab.name = v.name; projectChanged(); render(); scheduleAutosave(); flash('Renamed to ' + v.name + '.');
+  }, 'Rename');
+}
+function deleteProjectDesign(kind) {
+  const list = designList(kind), tab = PROJECT.tabs[kind];
+  if (list.length < 2) { flash(kind === 'label' ? 'A project keeps at least one label.' : 'A project keeps at least one divider.'); return; }
+  const uses = kind === 'label' ? labelUses(tab.pid) : 0;
+  if (!confirm(`Delete "${tab.name}"?` + (uses ? ` ${uses === 1 ? 'One drawer uses' : uses + ' drawers use'} it and will have no label.` : ''))) return;
+  rememberDesign();
+  list.splice(list.indexOf(tab), 1);
+  PROJECT.tabs[kind] = list[0];
+  if (PROJECT.active === kind) { const next = list[0]; L = next.doc; labelId = next.id; dirty = next.dirty; undoStack = next.undo; redoStack = next.redo; }
+  if (uses) updateDrawerDesign(doc => { doc.drawers.labels = doc.drawers.labels.map(x => x && x.labelId === tab.pid && !x.label ? null : x); });
+  projectChanged(); render(); scheduleAutosave(); flash(`Deleted ${tab.name}.`);
+}
+// copies saved labels or dividers from the library into the project
+function addSavedDesigns(kind) {
+  const saved = SAVED.labels.filter(x => x.label && (kind === 'label' ? !x.label.kind || x.label.kind === 'label' : x.label.kind === 'divider')).sort((a, b) => natCmp(a.name, b.name));
+  if (!saved.length) { flash(kind === 'label' ? 'There are no saved labels.' : 'There are no saved dividers.'); return; }
+  dialog(kind === 'label' ? 'Add saved labels' : 'Add saved dividers', saved.map((x, i) => ['s' + i, x.name, false, 'check']), v => {
+    const chosen = saved.filter((x, i) => v['s' + i]);
+    if (!chosen.length) { alert('Choose at least one.'); return false; }
+    let last = null; for (const x of chosen) last = addDesign(kind, clone(x.label), x.name);
+    selectDesign(kind, last.pid); flash(`Added ${chosen.length} ${kind === 'label' ? 'label' : 'divider'}${chosen.length === 1 ? '' : 's'} to the project.`);
+  }, 'Add', '<div class="note">Each one is copied into the project; later changes to the copy or to the saved one do not affect the other.</div>');
+}
+// the order drawers are filled in: the top row first, left to right
+function drawerFillOrder(d) {
+  const out = []; for (let r = d.rows - 1; r >= 0; r--) for (let c = 0; c < d.columns; c++) out.push(r * d.columns + c); return out;
+}
+// one project label per chosen set, land or watermark, built from the active label and assigned to drawers in order
+function createLabelsFromSets(keys, mode) {
+  rememberDesign();
+  const template = clone(designDoc('label', PROJECT.tabs.label)), made = [];
+  for (const key of keys) {
+    const item = batchItem(template, key); if (!item) continue;
+    const name = item.l.set && item.l.set.name ? item.l.set.name : item.label;
+    made.push(addDesign('label', item.l, name));
+  }
+  if (!made.length) { flash('None of the chosen items could be built.'); return; }
+  let assigned = 0;
+  updateDrawerDesign(doc => {
+    const d = doc.drawers, queue = made.slice();
+    for (const i of drawerFillOrder(d)) { if (!queue.length) break; if (mode === 'empty' && d.labels[i]) continue; d.labels[i] = { labelId: queue.shift().pid }; assigned++; }
+  });
+  const left = made.length - assigned;
+  flash(`Created ${made.length} label${made.length === 1 ? '' : 's'}` + (left ? `; ${left} not assigned to a drawer.` : ' and assigned them to drawers.'));
 }

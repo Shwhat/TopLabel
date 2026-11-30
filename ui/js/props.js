@@ -107,6 +107,7 @@ function propertyTree(el) {
     const belongs=kind==='assembly'?L.kind==='drawers':L.kind===kind;
     section.open=belongs && (PROPERTY_OPEN.has('section:'+kind)?PROPERTY_OPEN.get('section:'+kind):true);
     summary.textContent=name; section.appendChild(summary);
+    if(belongs && PROJECT && LISTED_KINDS.includes(kind)) section.appendChild(designListBlock(kind));
     if(belongs) section.appendChild(contents[kind]);
     el.appendChild(section);
   }
@@ -119,6 +120,16 @@ function propertyTree(el) {
     const key=input.dataset.if;
     input.title=input.dataset.rf==='h'?'Auto or 1 to 100%':key==='scale'?'5 to 1000%':key==='cols'?'Auto or a positive whole number':key==='size'?'Greater than 0 mm':'Any finite number';
   }
+}
+// the project's labels or dividers, with the actions on them, at the top of the Labels and Dividers groups
+function designListBlock(kind) {
+  const block=document.createElement('div'), active=PROJECT.tabs[kind], label=kind==='label';
+  block.className='designlist'; block.dataset.listKind=kind;
+  block.innerHTML=`<div class="dlist">${designList(kind).map(t=>`<div class="drow${t===active?' on':''}" data-design-pick="${esc(t.pid)}"><span>${esc(t.name)}</span>${label?`<span class="n">${labelUses(t.pid)||''}</span>`:''}</div>`).join('')}</div>
+    <div class="btnrow"><button class="btn small" type="button" data-design-act="add">Add</button><button class="btn small" type="button" data-design-act="duplicate">Duplicate</button><button class="btn small" type="button" data-design-act="rename">Rename...</button><button class="btn small" type="button" data-design-act="delete">Delete</button></div>
+    <div class="btnrow"><button class="btn small" type="button" data-design-act="saved">Add saved ${label?'labels':'dividers'}...</button>${label?'<button class="btn small" type="button" data-design-act="sets">Create from sets...</button>':''}</div>
+    <div class="note">${label?'Drawers choose from these labels in Drawers, Label holder; the number shows how many drawers use each one.':'The assembly shows the selected divider in each drawer.'}</div>`;
+  return block;
 }
 function fontOpts() {
   const cats = [...new Set(LIB.fonts.map(f => f.cat))];
@@ -201,6 +212,13 @@ function matchSize() { if (L.kind === 'divider') return; const m = SIZE_PRESETS.
 const EDGE_OPTS = [['none', 'Square'], ['round', 'Rounded'], ['chamfer', 'Chamfered']];
 const propsEl = $('#props');
 propsEl.addEventListener('click', e => {
+  const pick=e.target.closest('[data-design-pick]'), act=e.target.closest('[data-design-act]');
+  if(pick||act) {
+    const kind=e.target.closest('[data-list-kind]').dataset.listKind;
+    if(pick) { selectDesign(kind,pick.dataset.designPick); return; }
+    ({add:()=>newProjectDesign(kind),duplicate:()=>duplicateProjectDesign(kind),rename:()=>renameProjectDesign(kind),delete:()=>deleteProjectDesign(kind),saved:()=>addSavedDesigns(kind),sets:()=>createLabelsDlg()})[act.dataset.designAct]();
+    return;
+  }
   const layers=e.target.closest('[data-layers]'); if(layers) { showLayers(layers.dataset.layers); return; }
   const summary=e.target.closest('details.design-group > summary');
   if(!summary) return;
@@ -237,11 +255,8 @@ propsEl.addEventListener('change', e => {
         }
       }
     } else if (t.hasAttribute('data-drawer-label')) {
-      const saved = SAVED.labels.find(x => x.id === t.value);
       const index = Number(t.dataset.drawerLabel);
-      candidate.labels[index] = t.value === '__project' ? { labelId: '__project', labelName: 'Project label' } :
-        saved && saved.label && (!saved.label.kind || saved.label.kind === 'label') ? { label: clone(saved.label), labelId: saved.id, labelName: saved.name } : null;
-      if (t.value === '__current' && L.drawers.labels[index]) candidate.labels[index] = clone(L.drawers.labels[index]);
+      candidate.labels[index] = t.value === '__copy' ? clone(L.drawers.labels[index]) : t.value ? { labelId: t.value } : null;
     } else if (p) {
       const type = t.dataset.t;
       const value = type === 'bool' ? t.checked : type === 'num' || type === 'int' ? Number(t.value) : t.value;
