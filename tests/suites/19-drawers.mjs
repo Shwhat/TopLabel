@@ -717,6 +717,7 @@ export const tests = {
     await t.prop('size.w',80);
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.prop('drawers.objectWidth',85);
+    await t.prop('drawers.dividerHeightMode','manual');
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     await t.page.click('#props [data-act="fitDrawer"]'); await t.built();
     t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.65]);
@@ -732,7 +733,7 @@ export const tests = {
     await t.page.selectOption('#dlg select[name="id"]',id); await t.confirm();
     t.eq(await t.eval(()=>[L.kind,L.size.w,L.size.h]),['label',64.79,84.89]);
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
-    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.labels[0].labelId===PROJECT.tabs.label.pid]),[85.7,true]);
+    t.eq(await t.eval(()=>[L.drawers.width,L.drawers.dividerHeightMode,L.drawers.labels[0].labelId===PROJECT.tabs.label.pid]),[85.7,'manual',true]);
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     t.eq(await t.eval(()=>[L.size.w,L.size.h]),[85,74.65]);
     await t.page.waitForTimeout(2200); await t.open();
