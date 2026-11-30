@@ -110,7 +110,7 @@ export const tests = {
     const r=await t.eval(()=>{
       const old=drawerDefaults(), d=old.drawers;
       Object.assign(d,{slotCount:2,slotMode:'even',slotStart:20,slotSpacing:30,handleZ:-10});
-      for(const k of ['wallHeightRatio','aboveCardClearance','clearanceSizing','dividerExposedHeight','dividerEdgeFit','handleAlignBottom','frontSurroundThickness']) delete d[k];
+      for(const k of ['wallHeightRatio','aboveCardClearance','clearanceSizing','dividerExposedHeight','dividerEdgeFit','handleAlignBottom','housingWall']) delete d[k];
       const restored=normalizeDrawerSystem(old).drawers;
       return {positions:drawerSlotPositions(restored),mode:restored.slotMode,ratio:restored.wallHeightRatio,align:restored.handleAlignBottom,exposed:restored.dividerExposedHeight};
     });

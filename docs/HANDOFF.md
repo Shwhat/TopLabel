@@ -1,6 +1,10 @@
 # TopLabel handoff
 
-Version 0.25.0, 2026-11-29. This document is updated with every build.
+Version 0.26.0, 2026-11-30. This document is updated with every build.
+
+## Housing wall upgrade in 0.26.0
+
+Implemented item 1 of `UPGRADE_BUGS_AND_UPGRADES.md`. Housing side, top, bottom and shared walls now use `drawers.housingWall`, default 3 mm, independently of tray walls and overlap. Front sideways reach and opening-height allowance derive from half the housing wall. The hidden front surround setting is removed. Recessed frame width plus edge gap must be less than half the housing wall, so the default 3 mm housing may require a smaller gap or a thicker wall for a framed front. New drawer frame width defaults to 1 mm. Housing walls accept 0.8 to 10 mm, subject to the frame limit.
 
 ## Project
 

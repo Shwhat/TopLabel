@@ -4,6 +4,8 @@ Open
 
 Done
 
+- DONE (0.26.0): Add independent Housing wall thickness, defaulting to 3 mm. Overlap and tray wall changes retain the housing thickness; front reach and opening height derive from the housing wall.
+
 - DONE (0.25.0): Keep several labels and dividers in a project, choose a project label for each drawer, copy in saved labels, and create labels from sets that fill the drawers top row first.
 - DONE (0.24.0): Add Show all and Hide all to Model visibility, and a right-click part menu (visibility list and 3D preview) to show only, hide or change a part's color.
 - DONE (0.23.0): Round or chamfer drawer front edges on the face and back (bottom square) and round the front's top corners.

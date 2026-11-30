@@ -15,6 +15,63 @@ function readZip(bytes) {
 }
 
 export const tests = {
+  'housing walls are independent of tray walls and overlap': async t => {
+    await t.open();
+    const results=await t.eval(()=>{
+      const d=drawerDefaults().drawers, out=[];
+      for(const frontOverlap of [false,true]) for(const housing of ['single','modular']) {
+        Object.assign(d,{frontOverlap,housing,columns:2,rows:2});
+        const before=drawerDimensions(d);
+        d.wall+=1; const trayChange=drawerDimensions(d);
+        d.housingWall+=1; const housingChange=drawerDimensions(d);
+        out.push({housing,wall:before.housingWall,trayWall:trayChange.housingWall,unchangedTray:housingChange.trayW===trayChange.trayW,
+          calculated: housing==='single' ? [before.openW*2+3*before.housingWall,before.openH*2+3*before.housingWall] : [2*before.moduleW+(d.connectors?d.connectorClearance:0),2*before.moduleH+(d.connectors?d.connectorClearance:0)],
+          actual:[before.housingW,before.housingH]});
+        d.wall-=1;d.housingWall-=1;
+      }
+      return out;
+    });
+    for(const r of results) {t.eq(r.wall,3);t.eq(r.trayWall,3);t.ok(r.unchangedTray);r.actual.forEach((value,i)=>t.near(value,r.calculated[i],.001));}
+    await t.act('newProject');
+    const wall=await t.eval(()=>drawerDimensions(projectDesign('drawers').drawers).housingWall);
+    await t.page.click('[data-design-kind="drawers"] > summary');await t.built();
+    await t.prop('drawers.frontOverlap',false);
+    t.eq(await t.eval(()=>drawerDimensions(projectDesign('drawers').drawers).housingWall),wall);
+  },
+  'independent housing walls keep fronts centered and meshes closed': async t => {
+    await t.open();
+    const results=await t.eval(async()=>{
+      const out=[];
+      for(const grid of [1,2]) for(const housing of ['single','modular']) for(const magnets of [0,1]) for(const position of ['surface','framed','frameless']) {
+        const doc=drawerDefaults();const d=doc.drawers;
+        Object.assign(d,{columns:grid,rows:grid,housing,housingWall:3,objectSizing:false,autoEdges:false,outsideRadius:0,insideRadius:0,frontEdge:'square',frontCornerRadius:0,handle:'none',labelMode:'none',magnetCount:magnets,
+          recessFront:position!=='surface',recessFrame:position==='framed',frameWidth:1,frontGap:.2});
+        d.perforation.floor='solid';d.perforation.sides='solid';syncDrawerDepth(d);
+        const model=await buildDrawerSystem(doc),dims=drawerDimensions(d);
+        const fronts=model.meshes.filter(mesh=>mesh.key.startsWith('front-')).map(mesh=>meshBounds([mesh]));
+        const trays=model.meshes.filter(mesh=>mesh.role==='tray').map(mesh=>meshBounds([mesh]));
+        const first=fronts[0],inset=d.recessFront&&d.recessFrame?d.frameWidth:0;
+        out.push({name:[grid,housing,magnets,position].join('/'),closed:model.meshes.filter(mesh=>['housing','front'].includes(mesh.role)).every(drawerMeshIsClosed),
+          fronts:fronts.every((b,i)=>Math.abs((b.x0+b.x1-trays[i].x0-trays[i].x1)/2)<.001&&Math.abs(b.x1-b.x0-first.x1+first.x0)<.001&&Math.abs(b.z1-b.z0-first.z1+first.z0)<.001),
+          expectedWidth:dims.openW+2*(housing==='modular'||grid===1?d.housingWall:d.housingWall/2)-2*(d.frontGap+inset),width:first.x1-first.x0});
+      }
+      return out;
+    });
+    for(const r of results) {t.ok(r.closed,r.name+' closed meshes');t.ok(r.fronts,r.name+' identical centered fronts');t.near(r.width,r.expectedWidth,.001,r.name+' front reaches housing edges or shared wall centers');}
+  },
+  'housing wall UI validates, saves, reopens and supports undo': async t => {
+    await t.open();await t.act('newDrawers');
+    await t.prop('drawers.housingWall',4.6);await t.act('undo');t.eq(await t.eval(()=>L.drawers.housingWall),3);
+    await t.act('redo');t.eq(await t.eval(()=>L.drawers.housingWall),4.6);
+    await t.prop('drawers.frontPosition','framed');await t.prop('drawers.housingWall',2.4);
+    t.eq(await t.eval(()=>L.drawers.housingWall),4.6,'frame and gap require material within half the wall');
+    await t.prop('drawers.housingWall',.4);t.eq(await t.eval(()=>L.drawers.housingWall),4.6);
+    await t.menu('file','saveProject');await t.page.selectOption('#dlg [name=location]','server');await t.confirm();
+    await t.page.waitForFunction(()=>SAVED.labels.some(item=>item.label.kind==='project'));
+    await t.eval(()=>{const item=SAVED.labels.find(item=>item.label.kind==='project');openProject(item.label,item.id);});await t.built();
+    t.eq(await t.eval(()=>L.drawers.housingWall),4.6);
+    t.eq(await t.eval(()=>{const doc=drawerDefaults();delete doc.drawers.housingWall;return normalizeDrawerSystem(doc).drawers.housingWall;}),3);
+  },
   'automatic project sizing follows drawer settings and undo': async t => {
     await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.prop('drawers.slotCount',1); await t.prop('drawers.autoFit',true);
@@ -324,7 +381,7 @@ export const tests = {
     });
     t.eq(result.interior,[76.7,220,65]);
     result.body.forEach((v,i)=>t.near(v,[83.7,223.5,67][i],0.01,'tray exterior'));
-    result.front.forEach((v,i)=>t.near(v,[92.35,115.15][i],0.01,'front exterior'));
+    result.front.forEach((v,i)=>t.near(v,[87,109.8][i],0.01,'front exterior'));
     t.near(result.depth,227.5,0.01,'drawer depth excluding pull');
     t.near(result.fillet,2,0.001,'the automatic fillet is half the grip, at most 2 mm');
     result.handle.forEach((v,i)=>t.near(v,[63+2*result.fillet,15.9,6+result.fillet][i],0.15,'pull dimensions with the fillet at the front'));
@@ -787,7 +844,7 @@ export const tests = {
       for(let c=0;c<d.columns;c++)for(let row=0;row<d.rows;row++){
         const x=wall+c*(ow+wall)+ow/2,z=wall+row*(oh+wall)+oh/2;
         const ray=new THREE.Raycaster(new THREE.Vector3(x,-1,z),new THREE.Vector3(0,1,0),0,dim.housingD+2);
-        const hits=ray.intersectObject(mesh);openings=openings&&hits.length>=2&&hits.every(hit=>hit.point.y>=dim.housingD-wall-0.001);
+        const hits=ray.intersectObject(mesh);openings=openings&&hits.length>=2&&hits.every(hit=>hit.point.y>=dim.housingD-d.housingRearWall-0.001);
       }
       const edges=new Map();
       for(let i=0;i<m.idx.length;i+=3)for(const [a,b] of [[m.idx[i],m.idx[i+1]],[m.idx[i+1],m.idx[i+2]],[m.idx[i+2],m.idx[i]]]){
@@ -1089,7 +1146,7 @@ export const tests = {
     const limit=(await measure()).limit.edge;
     await t.prop('drawers.frontEdgeSize',limit+0.5);
     t.near(await t.eval(()=>L.drawers.frontEdgeSize),0.3,0.001,'sizes over the limit are refused');
-    await t.prop('drawers.frontPosition','framed'); await t.prop('drawers.frameWidth',1.5);
+    await t.prop('drawers.housingWall',5); await t.prop('drawers.frontPosition','framed'); await t.prop('drawers.frameWidth',1.5);
     t.ok((await measure()).housingClosed,'the framed housing with rounded recess corners is closed');
   },
   'handle fillets blend every handle style into the front without going below it': async t => {
