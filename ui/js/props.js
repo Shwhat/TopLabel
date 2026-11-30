@@ -228,7 +228,7 @@ propsEl.addEventListener('click', e => {
 });
 propsEl.addEventListener('change', e => {
   const t = e.target, p = t.dataset.p;
-  if (t.closest('#drawing-properties')) return;
+  if (t.closest('#drawing-properties, #preview-positions')) return;
   if(t.dataset.layer) {
     const key=t.dataset.layer;
     if(key==='preview-magnets') MAGNET_VISIBILITY=t.checked;

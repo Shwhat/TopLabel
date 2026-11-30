@@ -55,6 +55,14 @@ The three panels (Sets, Properties, Saved labels) sit in three docks: left, righ
 | View, Hide or Show each panel | Hides and shows the panels |
 | Workspace, Reset panel layout | Restores the selected built-in panel layout, or Design when using a saved workspace |
 
+## Preview positions
+
+Under **Model visibility and opacity**, **Preview positions** selects a drawer by its row-column name. **Drawer opening** ranges from closed at 0% to the full tray length at 100%, with a millimeter option. Switching units keeps the physical position. The bottom-right drawer starts 50% open and the others closed.
+
+Each drawer has its own **Divider depth from front**, **Divider lift**, **Card depth from front**, and **Card lift** controls. Depth is measured along the usable interior from its front. Lift is measured upward from the original seated position, with 100% equal to the displayed object's height. Each control supports percent or millimeters. Divider positioning can show it between slots. The divider and example card follow the drawer as it opens. Enable divider slots to show its controls.
+
+The controls update the preview directly and keep the camera. **Reset this drawer** restores its initial opening and the original divider and card positions. Settings save with the project. Printable meshes retain their original placement; existing current-view image exports reflect the visible view.
+
 ## Model visibility and the part menu
 
 **Model visibility and opacity** in Properties lists every part of the preview with a checkbox and an opacity slider, followed by preview-only items such as preview cards, magnets and magnet cavities. **Show all** and **Hide all** at the top of the list act on every entry; hiding does not change opacity.

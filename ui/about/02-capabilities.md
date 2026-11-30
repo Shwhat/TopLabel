@@ -49,6 +49,8 @@ This page lists what TopLabel does in the current version, followed by what is p
 
 ### Drawer systems
 
+- Choose each drawer's preview opening in percent or millimeters. Adjust its divider and example card front-to-back and upward, with project-saved positions and live updates.
+
 - Set housing side, top, bottom and shared walls independently of tray walls. Housing wall thickness defaults to 3 mm and stays the same with front overlap on or off.
 
 - Choose surface fronts, recessed fronts inside adjustable housing frames, or recessed fronts without a frame that reach over the housing walls; preview cards, magnet cavities and one half-open drawer.

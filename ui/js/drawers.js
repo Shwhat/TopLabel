@@ -1117,15 +1117,17 @@ function drawerMeshIsClosed(mesh) {
   }
   return edges.size>0&&[...edges.values()].every(n=>n===2);
 }
-function drawerPreviewMeshes(model,d) {
+function drawerPreviewMeshes(model,d,settings = null) {
   const all=model.meshes.concat(model.previewMeshes || []);
-  return all.map(m=>{
-    const match=m.key.match(/^(?:drawer|front|holder|handle|label|divider|card-preview)-(\d+)/) || m.key.match(/^(?:magnet|cavity)-preview-(\d+)-drawer-/);
-    if(!match) return m;
-    const index=Number(match[1])-1, target=index===d.columns-1?d.depth/2:0, shift=d.pullOut-target;
-    const pos=new Float32Array(m.pos);
-    for(let i=1;i<pos.length;i+=3) pos[i]+=shift;
-    return Object.assign({},m,{pos});
+  return all.map(mesh=>{
+    const match=mesh.key.match(/^(?:drawer|front|holder|handle|label|divider|card-preview)-(\d+)/) || mesh.key.match(/^(?:magnet|cavity)-preview-(\d+)-drawer-/);
+    if(!match) return mesh;
+    const index=Number(match[1])-1;
+    const placement=previewPlacement(model,d,index,settings);
+    let y=d.pullOut-placement.opening, z=0;
+    if(mesh.role==='divider') { y+=placement.dividerDepth-placement.defaults.dividerDepth;z=placement.dividerLift; }
+    if(mesh.role==='card-preview') { y+=placement.cardDepth-placement.defaults.cardDepth;z=placement.cardLift; }
+    return positionPreviewMesh(mesh,y,z);
   });
 }
 function drawerPartList(model) {

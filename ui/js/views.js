@@ -21,7 +21,7 @@ async function runBuild() {
     const projectDivider = doc.kind === 'drawers' && doc.drawers.slotCount ? clone(projectDesign('divider')) : null;
     const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, projectLabelDocs(doc), projectDivider) : await buildLabel(doc);
     if (seq !== BUILD_SEQ) return;
-    MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers) : partMeshes(model); BUILD_ERR = '';
+    MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers,PROJECT.preview) : partMeshes(model); BUILD_ERR = '';
     if(!PREFS.workView) PREFS.workView=doc.kind==='drawers'?'assembly':doc.kind;
     const viewKind=workViewKind(), targetKind=['assembly','drawers'].includes(viewKind)?'drawers':viewKind;
     VIEW_DOC=targetKind===doc.kind?doc:clone(projectDesign(targetKind));
@@ -30,7 +30,7 @@ async function runBuild() {
         ? await buildDrawerSystem(VIEW_DOC,projectLabelDocs(VIEW_DOC),clone(projectDesign('divider')))
         : await buildLabel(VIEW_DOC);
       if(seq!==BUILD_SEQ) return;
-      VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers):partMeshes(VIEW_MODEL);
+      VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers,PROJECT.preview):partMeshes(VIEW_MODEL);
       if(viewKind==='drawers') VIEW_MESHES=VIEW_MESHES.filter(m=>!m.key.startsWith('label-') && m.role!=='divider' && m.role!=='card-preview');
       VIEW_ERR='';
     } catch(e) { if(seq!==BUILD_SEQ) return; console.error(e); VIEW_MODEL=null; VIEW_MESHES=[]; VIEW_ERR='The selected view could not be built: '+e.message; flash(VIEW_ERR); }
@@ -186,7 +186,7 @@ function draw3D() {
       }
     }
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?(texture?'#ffffff':'#bd9b67'):slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1 });
-    const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; V3.group.add(mesh);
+    const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; mesh.userData.previewSource = m.previewSource || m; mesh.userData.previewOffset = m.previewOffset || [0,0,0]; V3.group.add(mesh);
   }
   const key = workViewKind();
   if (V3.fitted !== key) { fit3D(); V3.fitted = key; }
@@ -241,7 +241,7 @@ function renderPartToggles() {
   const el = $('#parttoggles'); if (!el) return;
   if(!VIEW_MODEL) { el.innerHTML=''; return; }
   const items=partToggleItems();
-  el.innerHTML=`<div class="btnrow"><button class="btn small" type="button" data-layers="show">Show all</button><button class="btn small" type="button" data-layers="hide">Hide all</button></div>`+[...items].map(([key,p])=>`<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key)?'checked':''}><i style="background:${p.color}"></i>${esc(p.name)}</label><label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.has(key)?LAYER_OPACITY.get(key):1)*100)}" aria-label="${esc(p.name)} opacity"></label></div>`).join('');
+  el.innerHTML=previewPositionControls()+`<div class="btnrow"><button class="btn small" type="button" data-layers="show">Show all</button><button class="btn small" type="button" data-layers="hide">Hide all</button></div>`+[...items].map(([key,p])=>`<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key)?'checked':''}><i style="background:${p.color}"></i>${esc(p.name)}</label><label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.has(key)?LAYER_OPACITY.get(key):1)*100)}" aria-label="${esc(p.name)} opacity"></label></div>`).join('');
 }
 // show or hide entries of the Model visibility list; hiding never changes opacity
 function setLayerVisible(key,on) {

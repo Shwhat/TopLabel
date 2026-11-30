@@ -2,6 +2,13 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.27.0 (2026-11-30): Adjustable preview positions
+
+- Add per-drawer opening, divider depth and lift, and example-card depth and lift under Model visibility and opacity.
+- Switch every position between percent and millimeters while keeping its physical distance. Full opening uses the tray length; depth uses usable interior length; lift uses the object's height.
+- Move the divider and card with their drawer. Retain per-drawer settings in project files, server saves, profiles and autosaves, and provide Reset this drawer.
+- Update display transforms directly, preserving the camera and render geometry. Printable mesh exports retain the same geometry.
+
 ## 0.26.0 (2026-11-30): Independent housing wall thickness
 
 - Add Housing wall thickness to Housing construction, defaulting to 3 mm for the side, top, bottom and shared walls.

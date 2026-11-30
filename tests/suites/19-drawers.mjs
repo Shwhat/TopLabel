@@ -152,12 +152,12 @@ export const tests = {
       return Array.from({length:4},(_,i)=>meshBounds([shown(i+1)]).y0-meshBounds([tray(i+1)]).y0);
     });
     const d=await t.eval(()=>L.drawers);
-    for(let i=0;i<4;i++) t.near(r[i],d.pullOut-(i===1?d.depth/2:0),0.001,'preview-only drawer offset');
+    for(let i=0;i<4;i++) t.near(r[i],d.pullOut-(i===1?(d.depth+d.drawerRearWall)/2:0),0.001,'preview-only drawer offset');
     t.ok(await t.eval(()=>MODEL.meshes.every(m=>m.role!=='card-preview'&&m.role!=='cavity-preview')),'preview aids are excluded from print exports');
   },
   'preview controls independently change opacity and cavity visibility': async t => {
     await t.open(); await t.act('newDrawers'); await t.prop('drawers.magnetCount',1);
-    await t.page.locator('details.property-group', {hasText:'Model visibility and opacity'}).locator('summary').click();
+    await t.page.locator('details.property-group', {hasText:'Model visibility and opacity'}).locator(':scope > summary').click();
     await t.page.uncheck('#parttoggles input[data-layer="preview-cavities"]');
     t.ok(await t.eval(()=>!V3.group.children.some(m=>m.userData.key.startsWith('cavity-preview-'))),'cavities can be hidden');
     t.ok(await t.eval(()=>V3.group.children.some(m=>m.userData.key.startsWith('magnet-preview-'))),'magnets remain visible');
@@ -268,7 +268,7 @@ export const tests = {
     });
     t.ok(r.tray&&r.housing&&!r.exported&&r.preview===8,'each drawer and housing contains closed pockets, with preview-only magnets');
     t.ok(r.note.includes('drawer magnets before the roof')&&r.note.includes('housing magnets before the roof'),'the pause heights are reported');
-    await t.page.locator('details.property-group', {hasText:'Model visibility and opacity'}).locator('summary').click();
+    await t.page.locator('details.property-group', {hasText:'Model visibility and opacity'}).locator(':scope > summary').click();
     const before=await t.eval(()=>JSON.stringify(L));
     await t.page.uncheck('#parttoggles input[data-layer="preview-magnets"]');
     t.ok(await t.eval(()=>!V3.group.children.some(m=>m.userData.key.startsWith('magnet-preview-'))),'magnets are hidden');
