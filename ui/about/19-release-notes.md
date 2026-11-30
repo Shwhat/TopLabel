@@ -2,6 +2,23 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.28.2 (2026-11-30): Audit fixes and drawing documentation
+
+- Protect saved stores after read failures, keep failed label saves out of the saved list, and retain the unsaved marker for edits made during saving.
+- Restore the previous project after rejected imports. Invalidate drawings after build failures and block stale geometry from being displayed or exported.
+- Validate curved-pull grip clearance for automatic profiles and limit fillets by projection, including short knobs.
+- Repair inconsistent triangle winding on closed label meshes. Surface invalid topology and block unsafe printable exports; Mountain mesh repair remains open.
+- Add the engineering drawing guide and reconcile capabilities, export instructions and handoff. Add PR browser/Go validation and update Playwright to 1.65.1.
+
+### Previously omitted drawing history
+
+- PR #15 (commit 618bd2c) added engineering sheets, projections, sections and vector/raster exports.
+- PR #16 (0d937be) moved drawings from the popup into a zoomable workspace.
+- PR #17 (8c9bd83) added paper pagination and project drawing settings in Properties.
+- PR #25 (e57a6b7) cached drawing models and projections and deferred rendering to improve responsiveness.
+
+These merged changes lacked separate release-note entries. Their source history is recorded here without inventing retrospective release numbers. The first three retained 0.19.0 in package metadata; the performance change retained 0.25.0.
+
 ## 0.28.1 (2026-11-30): Front and housing junctions
 
 - Narrow frameless fronts to fit inside the normal openings, preserving the selected housing wall thickness without side or top cutouts.

@@ -133,7 +133,7 @@ function validateDrawerSystem(d) {
   if (!Number.isFinite(Number(d.handleGrip)) || d.handleGrip < 0 || (d.handleGrip > 0 && d.handleGrip < 0.5)) throw new Error('Grip width must be 0 (automatic) or at least 0.5 mm.');
   if (d.handle==='loop' && d.handleGrip > 0 && d.handleGrip > Math.min(d.handleWidth/3,d.handleDepth*2/3)) throw new Error('Grip width is too large for the handle width or projection.');
   if (['square','angled'].includes(d.handle) && d.handleGrip > 0 && d.handleGrip > Math.min(d.handleWidth/4,d.handleDepth/2)) throw new Error('Grip width is too large for this pull. Reduce grip width or increase handle width and projection.');
-  if (d.handle==='loop' && (d.handleCurve > 0 || d.handleGrip > 0)) {
+  if (d.handle==='loop') {
     const r=d.handleGrip ? d.handleGrip/2 : Math.min(d.handleHeight/2,d.handleWidth/6,d.handleDepth/3);
     const a=d.handleWidth/2-r, b=d.handleDepth-r, curve=Number(d.handleCurve);
     for (let i=0;i<=128;i++) {
@@ -208,7 +208,7 @@ function validateDrawerSystem(d) {
   if (d.frontEdge !== 'square' && d.frontEdgeSize > 0 && (d.frontEdgeSize < 0.2 || d.frontEdgeSize > edgeLimits.edge + 1e-9))
     throw new Error(`Front edge size must be 0 or from 0.2 to ${r2(edgeLimits.edge)} mm, so material remains at the face, back and label window.`);
   if (d.frontCornerRadius > edgeLimits.corner + 1e-9) throw new Error(`Front corner radius must be at most ${r2(edgeLimits.corner)} mm, so it stays clear of the label window.`);
-  if (d.handleFillet > 5) throw new Error('Handle fillet must be at most 5 mm.');
+  if(d.handle!=='none'&&d.handleFillet>drawerHandleFilletLimit(d)) throw new Error(`Handle fillet must be at most ${r2(drawerHandleFilletLimit(d))} mm for this projection. Reduce the fillet or increase Projection.`);
   const p = d.printer || {};
   for (const k of ['width', 'depth', 'height']) if (!Number.isFinite(Number(p[k])) || Number(p[k]) <= 0) {
     throw new Error(`Printer build ${k} must be a finite number greater than 0.`);
@@ -382,6 +382,7 @@ function drawerEdgeLimits(d) {
 }
 // Automatic edge sizes: tray edges 25% of the wall, front edges and corners 25% of the front thickness, and the handle
 // fillet half the grip thickness (at most 2 mm), each reduced to stay within its limits.
+function drawerHandleFilletLimit(d) {return Math.max(0,Math.min(5,d.handleDepth-0.1));}
 function applyDrawerAutoEdges(d) {
   if(!d.autoEdges) return;
   const down=v=>Math.max(0,Math.floor(v*100+1e-6)/100);
@@ -392,7 +393,7 @@ function applyDrawerAutoEdges(d) {
   const limits=drawerEdgeLimits(d), edge=d.frontEdge==='square'?0:Math.min(0.25*d.frontThickness,limits.edge);
   d.frontEdgeSize=edge>=0.2?down(edge):0;
   d.frontCornerRadius=down(Math.min(d.frontEdgeSize,limits.corner));
-  d.handleFillet=d.handle==='none'?0:down(Math.min(2,0.5*drawerGripThickness(d)));
+  d.handleFillet=d.handle==='none'?0:down(Math.min(2,0.5*drawerGripThickness(d),drawerHandleFilletLimit(d)));
 }
 // A front outline with rounded top corners, inset by k on the top and sides; the bottom edge stays put.
 function drawerFrontRing(s,k) {
@@ -1300,6 +1301,7 @@ async function exportDrawers(fmt='bambu',scope='all') {
   const bed={w:L.drawers.printer.width,h:L.drawers.printer.depth};
   const create=async (chosen,name)=>{
     const fused=await Promise.all(chosen.map(drawerFuseGroup));
+    for(const group of fused) validatePrintableMeshes(group.meshes);
     const objects=fused.map(o=>Object.assign({},o,{meshes:o.meshes.map(drawerPrintMesh)}));
     const placements=packPlates(objects.map(o=>{const b=meshBounds(o.meshes);return{w:b.x1-b.x0,h:b.y1-b.y0};}),bed,2,L.drawers.printer.margin);
     objects.forEach((o,i)=>Object.assign(o,placements[i]));

@@ -1,6 +1,6 @@
 # TopLabel bugs and upgrades
 
-Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1. Items 5 through 7 implemented in 0.28.0. Items 8 and 9 implemented in 0.28.1.
+Status: item 1 implemented in 0.26.0. Items 2 through 4 implemented in 0.27.1. Items 5 through 7 implemented in 0.28.0. Items 8 and 9 implemented in 0.28.1. Audit items 10 through 18 are addressed in 0.28.2. Item 19 remains open for Mountain mesh repair; NEO winding is repaired and unsafe exports are blocked.
 
 Base version: 0.25.0. Latest delivered version: 0.28.1.
 
@@ -19,6 +19,16 @@ The app is in development and has no existing user projects. Changes do not need
 | 7 | Bug | Selecting Recessed without frame fails with a frame-width error | Done in 0.28.0 |
 | 8 | Bug | Raised lip at the inside front-to-floor join | Done in 0.28.1 |
 | 9 | Bug | Unwanted side-wall setback in Recessed without frame | Done in 0.28.1 |
+| 10 | Bug | Saved-data read failure can lead to overwriting an existing saved list | Done in 0.28.2 |
+| 11 | Bug | Failed drawing generation can revive stale exportable pages | Done in 0.28.2 |
+| 12 | Bug | Failed project import can partially replace the current project | Done in 0.28.2 |
+| 13 | Bug | Failed label save leaves phantom saved state and an unhandled rejection | Done in 0.28.2 |
+| 14 | Bug | Save completion clears the unsaved marker for later edits | Done in 0.28.2 |
+| 15 | Bug | Small handle settings pass validation but fail geometry generation | Done in 0.28.2 |
+| 16 | Documentation | Engineering drawing guide and release history are incomplete | Done in 0.28.2 |
+| 17 | Validation | Pull requests lack automated browser regression checks | Done in 0.28.2 |
+| 18 | Tooling | Playwright test dependency has an applicable security advisory | Done in 0.28.2 |
+| 19 | Bug | Mountain topology needs repair; NEO winding is fixed and invalid exports are blocked | Open |
 
 ---
 
@@ -318,3 +328,16 @@ Implemented in 0.28.1 after the user confirmed narrowing the front to preserve t
 - This clarification supersedes the previous bottom-front-gap placement: front edge gap controls the sides and top; the bottom follows tray clearance. The settings remain independently adjustable and are not forced equal.
 - Share front-attachment fitting across defaults, property edits and reopened frameless designs. Reduce oversized holders and automatically fitted labels to the narrower front.
 - Verify full housing walls, gap measurements, aligned bottoms, closed connected bodies and STL bounds across layouts, frame styles, floor thicknesses and gap values.
+
+## Full program audit, 2026-11-30
+
+Items 10 through 19 are documented with reproduction steps, severity, source locations and recommended fixes in `PROGRAM_AUDIT_2026-11-30.txt`. This audit does not implement those fixes. The application remains at 0.28.1.
+
+## Audit implementation in 0.28.2
+
+- Items 10-14: protect failed-read stores, stage and serialize label saves, preserve newer dirty state, roll back rejected project imports, and require current design/label snapshots for drawing refresh and export. Drawing failures invalidate both pages and source data.
+- Item 15: use curvature checks for automatic curved-pull profiles and constrain fillets to the available projection. Invalid edits are rejected before committing; short knobs get a smaller automatic fillet.
+- Item 16: add the engineering drawing guide and reconcile capabilities, export/storage instructions, handoff and omitted drawing history. Historical source versions are recorded without invented retrospective release numbers.
+- Items 17-18: add a read-only PR validation workflow with browser tests, Go checks and dependency audit; upgrade Playwright to 1.65.1. Publishing remains separate.
+- Item 19 is partially addressed: consistently orient closed meshes to repair NEO, warn about invalid topology, and block invalid printable exports. Mountain's degenerate topology still needs a geometry repair and remains open. SVG/DXF/PNG outputs are still available.
+- Add failure/recovery regressions for the audited error paths. No keyboard shortcuts changed.

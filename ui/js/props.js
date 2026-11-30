@@ -31,7 +31,7 @@ function propertyLimits(path) {
     'drawers.dividerExposedHeight':'0 to 300 mm',
     'drawers.frontEdgeSize':d ? `0, or 0.2 to ${r2(drawerEdgeLimits(d).edge)} mm` : '0, or at least 0.2 mm',
     'drawers.frontCornerRadius':d ? `0 to ${r2(drawerEdgeLimits(d).corner)} mm` : '0 mm or more',
-    'drawers.handleFillet':'0 to 5 mm',
+    'drawers.handleFillet':d?`0 to ${r2(drawerHandleFilletLimit(d))} mm for this projection`:'0 to 5 mm',
     'drawers.dividerBottomOffset':d ? `${r2(drawerDividerOffsetLimits(d)[0])} (drawer clearance) to ${r2(drawerDividerOffsetLimits(d)[1])} mm (bottom of the grooves)` : 'From the drawer clearance to the bottom of the grooves',
     'drawers.handleX':'Must fit across the front','drawers.handleZ':'Must fit on the front',
     'drawers.handleCurve':'0 to 0.5','drawers.handleGrip':'0 for automatic, otherwise at least 0.5 mm; maximum depends on the handle',

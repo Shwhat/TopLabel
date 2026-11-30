@@ -58,3 +58,7 @@ In the project, each label is one object named with its set code and name, or wi
 ## What the export contains
 
 The export uses the label as currently built, including parts hidden in the views. A label is rebuilt before export if a change is still being processed. Engraved elements are cut into the base and are not separate parts.
+
+## Engineering drawing exports
+
+Use the Drawings tree export controls for PDF, SVG, DXF or PNG engineering sheets, independently of this model export dialog. Choose the current page or all pages. See [Engineering drawings](/about/engineering-drawings). Printable mesh exports check topology and winding; a design that needs mesh repair is reported and its printable export is blocked. Vector outlines and preview pictures remain available.

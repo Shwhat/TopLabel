@@ -1,6 +1,14 @@
 # TopLabel handoff
 
-Version 0.28.1, 2026-11-30. This document is updated with every build.
+Version 0.28.2, 2026-11-30. This document is updated with every build.
+
+## Audit fixes in 0.28.2
+
+Audit items 10-18 are addressed. `SAVED_READ_ERRORS` blocks writes to stores that failed to load until a successful reload. Label saves stage snapshots, serialize their writes, commit saved ids/lists after success, and clear dirty only for unchanged active documents. `initProject` rolls back project/document/id/dirty/history references after late rejection. Drawings retain design and label snapshots; page refresh and export require a matching snapshot, and generation errors clear cached drawing data.
+
+Curved pulls now validate automatic grips with the existing curvature constraint. Fillet limits follow projection and automatic edges reduce them. `meshTopology` repairs winding on closed label meshes and validates triangle use counts. Invalid meshes warn in the model and are blocked from printable exports. NEO is repaired; the Mountain topology defect in item 19 remains open and protected, not marked repaired.
+
+The engineering drawing guide documents actual capabilities and limits. Release notes recover omitted merged drawing changes without assigning invented historical versions. PR validation runs browser tests, Go checks and npm audit with read-only permissions; publishing stays in the separate main-branch workflow. Playwright is pinned to 1.65.1. No keyboard shortcuts changed.
 
 ## Front junction fixes in 0.28.1
 
@@ -122,8 +130,8 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Open bugs
 
-- Dimensioned engineering drawings with orthographic, isometric and section views and PDF, SVG, DXF and PNG exports remain unimplemented; existing vector exports are not manufacturing drawings.
-- Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
+- Engineering drawings are implemented: workspace pages, paper sizes, projections, sections, overall dimensions, parameter schedules and PDF/SVG/DXF/PNG exports. Fully verified feature callouts, hidden-line removal, tolerances and section hatching remain outside the implemented drawing scope.
+- Closed label meshes repair inconsistent winding by propagating face orientation across shared edges. The NEO rare case is covered by a regression.
 - The Mountain basic land label's base and symbol each have one edge not shared by exactly two triangles (the engraved Foundations demo was fixed in 0.22.0 by the triangulation fallback). They export and slice as labels; since 0.19.1 drawer labels have their own `label` role and are never sent to the drawer body union, so this no longer blocks drawer exports.
 
 ## Resolved reports in 0.25.0

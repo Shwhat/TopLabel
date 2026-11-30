@@ -56,3 +56,7 @@ Every file is written to a temporary file first and then renamed, so a crash nev
 ## Backups
 
 Back up the whole data folder, together with the stack's environment values and `docker-compose.yml`, and keep one copy off the Docker host. A Docker volume is not a backup. To restore, stop the stack, put the folder back with owner 65532 (`sudo chown -R 65532:65532 /opt/toplabel/data`) and start the stack. The `library` folder can be left out of backups.
+
+## Failed reads and saves
+
+If saved data cannot be loaded, the affected store is protected from replacement writes. Reload to retry after the connection recovers. A failed label save leaves the previous saved list and id unchanged. Edits made while saving keep their unsaved marker. Invalid project imports leave the current project and its history intact.

@@ -190,6 +190,7 @@ async function start() {
   if (/^#about(\/|$)/.test(location.hash)) openAbout(location.hash.slice(7));
   // a new server downloads the library by itself; show it arriving
   if (!LIB.ready && host.has) pollFirstLibrary();
+  if(SAVED_READ_ERRORS.size) flash('Some saved data could not be loaded. Saving affected data is blocked. Reload to retry.');
   window.TL_READY = true;
 }
 async function pollFirstLibrary() {

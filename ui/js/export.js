@@ -249,6 +249,7 @@ function exportBaseName(l = L) {
 // one export file for a built label: { name, blob }
 async function exportFile(l, model, meshes, fmt, thumb) {
   const base = exportBaseName(l), name = l.set ? fixDashes(l.set.name) : labelTitle(l);
+  if(!['svg','dxf','png'].includes(fmt)) validatePrintableMeshes(meshes);
   if (fmt === 'stl') return { name: base + '.stl', blob: new Blob([stlBinary(meshes, name)], { type: 'model/stl' }) };
   if (fmt === 'stlcolors') {
     const files = meshesBySlot(meshes).map(g => ({ name: `${base} - slot ${g.slot} ${safeFile((palette()[g.slot - 1] || {}).name || '')}.stl`.replace(/ \.stl$/, '.stl'), data: stlBinary(g.meshes, name) }));

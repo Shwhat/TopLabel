@@ -1,0 +1,189 @@
+TopLabel program audit
+2026-11-30
+Snapshot: 0.28.1, main commit 352b08b09f13f9cba02b79a945748d2470eac95e
+Scope: source review, existing automated tests, isolated browser failure probes,
+documentation reconciliation and lockfile dependency audit. Audit only; no
+application fixes, dependency upgrades, deployment or release changes were made.
+
+SUMMARY
+
+Ten confirmed findings: seven reproduced code failures, one documentation gap,
+one CI coverage gap, and one test-tool dependency advisory. Prioritize #10 and
+#11 because they can overwrite stored data or present obsolete drawings.
+
+Validation:
+- go vet ./... passed.
+- go test with coverage passed: 74.8% Go statement coverage.
+- Syntax checks passed for all 47 first-party JavaScript/test/tool files checked.
+- Full existing browser suite completed: 181 passed, 0 failed.
+- Additional failure probes ran against a disposable test server and separate
+  audit accounts. No real project storage was used for the destructive probes.
+- npm audit reports one high-severity finding in the Playwright dev dependency.
+
+CONFIRMED CODE FAILURES
+
+#10 [P1] Failed saved-data reads can lead to overwriting an existing saved list.
+Location: ui/js/host.js:58; ui/js/dialogs.js:259; ui/js/projects.js:150.
+loadSaved catches each read error and substitutes null. It then uses an empty
+array for the saved list, without a load-failed state that blocks later writes.
+Reproduction: seed one label in an isolated account; make GET labels.json return
+503; loadSaved finishes with zero saved items and no error message. Remove the
+read failure and use the normal Save as dialog. The resulting server list
+contains only the new item. The original fixture has been overwritten.
+The same fallback pattern also covers shared arrangements, presets and prefs.
+Those stores need the same protection; the destructive probe used labels only.
+Required fix: distinguish absent files from failed reads, show a recoverable
+load error, and block replacement writes until the original store is loaded.
+Test both recovery and protection of every persistent collection.
+
+#11 [P1] A failed drawing build can be followed by stale, exportable drawings.
+Location: ui/js/drawings.js:290 and ui/js/drawings.js:551.
+The error handler clears pages but retains drawingData for the same project.
+A subsequent paper/scale update can regenerate pages from that old data without
+checking that its design snapshot still matches the current project.
+Reproduction: generate drawings for a 15.9 mm handle; change to a knob with a
+1 mm projection, which causes the confirmed geometry failure in #15. The
+failure leaves zero pages, while drawingData still contains the 15.9 mm design.
+Change the paper size through the same refresh path used by the interface.
+One side-view drawing page reappears and the drawing error clears, but the current handle
+is still 1 mm and the cached drawing source is still 15.9 mm. The export path
+uses these restored pages without a current-design check. A PDF download was
+confirmed from those stale pages (1,198,105 bytes in the fixture).
+Required fix: invalidate drawingData on failure and/or bind all page generation
+and export to a matching project revision and design snapshot. Add failure,
+settings-change and export regressions, not just immediate page clearing.
+
+#12 [P2] Project opening is not transactional when late validation fails.
+Location: ui/js/projects.js:85 and ui/js/projects.js:111.
+initProject assigns the new L and PROJECT before the automatic fitting that may
+throw. openProject does not restore the previous project on that failure.
+Reproduction: open a project containing an older oversized holder and an invalid
+automatic sizing reference with factor 0. The import reports that the reference
+is invalid, but PROJECT has already been replaced. This also affects callers
+that catch the error and assume the previous project remains active.
+Required fix: normalize, validate and fit a candidate in isolation, then swap
+state only on success, or restore all state reliably on failure. Preserve
+selection, dirty flags and undo history during rejection.
+
+#13 [P2] Failed label saves leave phantom saved state and an unhandled rejection.
+Location: ui/js/dialogs.js:259 and ui/js/dialogs.js:260.
+Save as pushes the new item and sets labelId before the PUT succeeds. The
+promise chain has no rejection handler to roll those changes back.
+Reproduction: return 503 for PUT labels.json, then use Save as. The server has
+not saved the item, but the client has one new item and a nonempty labelId.
+The failure message is shown and also emitted as a browser page error from the
+unhandled rejection. Overwrite saves also mutate the local saved copy first.
+Required fix: stage the snapshot and only commit saved-list/id changes after a
+successful write, with explicit failure handling and retry-safe state.
+
+#14 [P2] Save completion can mark later edits as saved.
+Location: ui/js/dialogs.js:260.
+The label save completion unconditionally sets the global dirty flag to false.
+It does not verify that the saved design and revision are still current.
+Reproduction: save a label named 'Before save' while delaying its PUT response;
+edit the active label to 'Edited while saving'; then release the response.
+The server contains 'Before save', the active label contains 'Edited while
+saving', dirty is false, and the title no longer has the unsaved marker.
+The project-save path already has a project/revision guard; label saves need
+an equivalent guard, including when switching designs while a save is pending.
+Required fix: clear dirty only for the successfully saved snapshot/revision and
+never clear another active document's dirty state. Test delayed writes.
+
+#15 [P2] Accepted small handle settings fail during geometry generation.
+Location: ui/js/drawers.js:211, ui/js/drawers.js:385 and ui/js/drawers.js:437.
+Validation accepts settings that automatic edges and handle fillets cannot
+build. Reproduced with otherwise default one-drawer settings and no label:
+- Curved pull, projections 1, 2 and 5 mm: validation succeeds, then the build
+  throws 'Not manifold'. Automatic fillets are 0.33, 0.66 and 1.66 mm.
+- Knob, projection 1 mm: validation succeeds, then the automatic 1.5 mm fillet
+  is rejected as too deep for the profile.
+The curved-pull cases build successfully with the fillet disabled, isolating
+the failure to the blend operation. The knob case was also reproduced through the actual Properties change event,
+and causes the drawing failure used in #11.
+Required fix: derive safe edge limits from projection and actual handle profile,
+provide visible dynamic limits, and validate unsupported geometry before
+committing an edit. Test small projections with automatic and manual fillets
+across all handle styles. Preserve the last valid model on rejected edits.
+
+#19 [P2, previously known] Demo label meshes can be invalid without warnings.
+Locations: ui/js/mesh.js:10, :93, :146; docs/HANDOFF.md open bugs.
+The audit reconfirmed two reports that were already recorded in the handoff but
+were absent from the main open bug list:
+- Mountain demo: both the base and symbol have one edge whose triangle-use
+  count is not exactly two. The model's warning list is empty.
+- NEO rare two-tone demo: the symbol has six edges with inconsistent directed
+  winding, although every edge has two triangle uses. Its warning list is empty.
+The shared drawerMeshIsClosed check only counts triangle uses and would not
+identify the NEO winding defect. Existing demo tests check for warnings but do
+not assert valid closed, consistently oriented meshes.
+Required fix: add topology and winding validation to label/export coverage,
+repair the degenerate outline/triangulation cases, and surface unprintable
+geometry before export. Do not assume successful rendering proves printability.
+No physical slicer repair or print outcome was verified in this audit.
+
+DOCUMENTATION AND VALIDATION GAPS
+
+#16 [P2] Engineering drawings are implemented but missing from the current guide
+and release history, while the handoff incorrectly calls them unimplemented.
+Locations: ui/about/02-capabilities.md, 04-screen-layout.md, 12-export.md,
+18-release-notes.md; docs/HANDOFF.md:125.
+The latest feature releases do have entries, but drawing introduction,
+workspace migration, pagination/paper sizes and performance changes are not
+properly covered. Source history includes PRs #15, #16, #17 and #25. The brief
+mention of drawing tree expansion is not a drawing user guide. The wish list
+marks the engineering drawing request done, contradicting the handoff.
+Required fix: reconcile capabilities, user instructions, export instructions,
+release history, handoff and the generated About bundle against actual source
+and commit history. Do not invent historical version numbers or publish dates.
+Further verification: the drawing code explicitly dimensions overall projected
+bounds and provides parameter/bounds schedules. Do not equate that with a
+verified feature-by-feature manufacturing drawing specification; check the
+original acceptance criteria for feature callouts before claiming completeness.
+
+#17 [P2] GitHub checks do not protect PRs or run the browser regressions.
+Location: .github/workflows/docker.yml:3 and :21.
+The workflow runs on pushes to main/tags or manual dispatch, not pull_request.
+Its test job runs Go vet/tests only. It does not run the browser suite, the
+static About-bundle tests or browser dependency setup. Consequently the large
+JavaScript feature set has no automated PR check in this workflow. Current
+browser tests also lack the failure/recovery paths reproduced in #10-#15.
+Required fix: add a pull-request validation job for Go and browser tests. Keep
+publishing separate from PR validation and preserve least-privilege permissions.
+Add the missing error-path tests before treating green checks as sufficient.
+
+#18 [P2, tooling] Playwright 1.48.2 is covered by a high-severity advisory.
+Location: package.json:17 and package-lock.json.
+npm audit reports GHSA-7mvr-c777-76hp (CVE-2025-59288), affecting Playwright
+versions below 1.55.1, patched in 1.55.1. The advisory concerns insecure browser
+installer scripts on macOS; it is a development/test-tool issue, not evidence
+of a vulnerability in the shipped Go server or this Windows test run.
+Primary reference: https://github.com/advisories/GHSA-7mvr-c777-76hp
+Required fix: update Playwright and its matching browser setup in a separate,
+validated tooling change. Audit output was retained for review.
+
+EVIDENCE AND LIMITS
+
+Ignored build artifacts contain the existing-suite log (full-audit-browser.log),
+Go coverage (audit-go-coverage.out), npm audit JSON (audit-dependencies.json), and
+isolated repro scripts/results (audit-probes.*, audit-more-probes.*,
+audit-save-race.*, audit-mesh-probes.*). They are diagnostic artifacts, not shipped application code.
+
+The broad existing suite and successful syntax/Go checks do not cover all
+possible inputs, storage/network failures or timing sequences. The new probes
+show concrete gaps despite the normal-case tests. No production service was
+probed. No physical print fit, slicer interoperability, OS/browser matrix or
+complete third-party vendored-library security review was performed. Go's race
+detector validation was not performed in this environment.
+
+Suggested implementation order: #10 and #11 first; then save/import state
+(#12-#14), handle limits (#15), mesh defects (#19), documentation (#16), and
+CI/tooling (#17-#18).
+
+RESOLUTION IN 0.28.2
+
+Items 10-18 are addressed by the implementation and new regression coverage.
+The detailed findings above describe the audited 0.28.1 snapshot and remain as
+historical reproduction records. Item 19 is partially addressed: NEO winding
+is repaired, invalid topology is visible, and unsafe printable exports are
+blocked. Mountain's geometry repair remains open. New guidance explicitly
+states the limits of feature dimensioning in engineering drawings.

@@ -32,6 +32,9 @@ The full user guide is built into the program: Help, About TopLabel.
 
 Planned for later: several styles of one uploaded font; WOFF2 fonts.
 
+- Engineering drawings: a dedicated workspace with selectable Letter, Legal, Tabloid, A4 and A3 pages, orthographic/isometric/section views, overall dimensions and parameter schedules, plus PDF/SVG/DXF/PNG page exports. See the in-app Engineering drawings guide for dimensioning limits.
+- Storage recovery protects unread saved data from overwrite, rejected imports retain the current project, and label saves preserve newer unsaved edits. Printable exports validate mesh topology and winding.
+
 ## Keyboard shortcuts
 
 | Keys | Action |

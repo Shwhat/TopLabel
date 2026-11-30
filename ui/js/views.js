@@ -42,7 +42,7 @@ async function runBuild() {
   const error=$('#viewerror'); error.textContent=VIEW_ERR||BUILD_ERR; error.classList.toggle('hidden',!error.textContent);
   draw2D(); draw3D(); renderStatus(); renderPartToggles(); applyWorkView();
   if (PREFS.view === 'drawings') openEngineeringDrawings();
-  if (L.kind === 'drawers') renderWarnings();
+  renderWarnings();
 }
 const LAYERS_OFF = new Set();
 const LAYER_OPACITY = new Map(), CARD_TEXTURES = new Map();

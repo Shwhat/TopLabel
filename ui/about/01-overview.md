@@ -25,6 +25,7 @@ The library feeds the Sets panel. Picking a set fills the open label with that s
 
 | Page | Covers |
 |---|---|
+| [Engineering drawings](/about/engineering-drawings) | Paper pages, views, sections, dimensions and PDF/SVG/DXF/PNG drawing exports |
 | [Capabilities](/about/capabilities) | What TopLabel can do today, and what is planned |
 | [Getting started](/about/getting-started) | First sign-in and the first label |
 | [Screen layout](/about/screen-layout) | Menus, the design tree, workspaces, panels, views and the status bar |
