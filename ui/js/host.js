@@ -20,7 +20,7 @@ const host = {
   has: !!SERVER,
   user: SERVER ? SERVER.user : null,
   async read(name) {
-    if (!this.has) { try { return JSON.parse(localStorage.getItem('toplabel:' + name) || 'null'); } catch (e) { return null; } }
+    if (!this.has) return JSON.parse(localStorage.getItem('toplabel:' + name) || 'null');
     return api('GET', '/api/data/' + name);
   },
   async write(name, value) {
