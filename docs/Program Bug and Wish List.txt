@@ -1,15 +1,16 @@
 Feature Requests
 
 Open
-- Add automatic engineering-style drawings:
+
+Done
+
+- DONE: Add automatic engineering-style drawings:
     - Add a drawing view without replacing the existing 2D views.
     - Include front, side, top and isometric views, plus section views where needed to show hidden features such as magnet cavities.
     - Dimension all manufacturable features in millimeters. Use quantity and spacing callouts for repeated features.
     - Dimension the overall bounds, placement and depth of label text and symbols, rather than individual glyph contours.
     - Let users choose the complete project or selected components for drawing display and export.
     - Offer PDF, SVG, DXF and PNG exports.
-
-Done
 
 - DONE: Exclude raised text and symbols from a label's reported dimensions and holder-depth checks; raised details alone do not trigger the slot-depth warning.
 - DONE: Label driven values as read-only and display them without editable-looking input boxes.
