@@ -31,7 +31,7 @@ The options are kept per user.
 
 ## Drawer system export
 
-For a drawer system, choose **Entire system**, **Separate files for all pieces**, or one named assembly in the Export dialog. Printable exports include trays, housings, handles, connectors, labels and one project divider per drawer when grooves are enabled. The Bambu 3MF groups connected pieces and places objects on printer plates using the configured width, depth and plate margin; other 3D formats lay out the parts in print orientation. Build height is used for printability checks, not plate placement.
+For a drawer system, choose **Entire system**, **Separate files for all pieces**, or one named assembly in the Export dialog. Printable exports include trays, housings, handles, connectors, labels and one project divider per drawer when grooves are enabled. Each drawer's label is a separate object, laid face up for printing, with its base, symbol and text as separate parts on their own filament slots. The Bambu 3MF groups connected pieces and places objects on printer plates using the configured width, depth and plate margin; other 3D formats lay out the parts in print orientation. Build height is used for printability checks, not plate placement.
 
 Drawer SVG and DXF are wireframe projections of the current view, not dimensioned cutting outlines; a 3D perspective projection is not to scale. PNG captures the current 2D or 3D view. Hide parts in the preview to exclude them from these view exports; printable exports always include the selected assemblies.
 

@@ -1,6 +1,6 @@
 # TopLabel handoff
 
-Version 0.19.0, 2026-11-29. This document is updated with every build.
+Version 0.19.1, 2026-11-29. This document is updated with every build.
 
 ## Project
 
@@ -98,6 +98,12 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 - Dimensioned engineering drawings with orthographic, isometric and section views and PDF, SVG, DXF and PNG exports remain unimplemented; existing vector exports are not manufacturing drawings.
 - Two-tone outlines of some symbols (for example NEO rare) contain a few triangles with inconsistent winding where a gap in the symbol touches the outline at a point. The mesh is closed and slicers accept it.
+- Some label bases (for example the Mountain basic land label and the engraved Foundations demo) do not pass the strict `drawerMeshIsClosed` check (every edge shared by exactly two triangles). They export and slice as labels; since 0.19.1 drawer labels have their own `label` role and are never sent to the drawer body union, so this no longer blocks drawer exports.
+
+## Resolved reports in 0.19.1
+
+- Entire drawer system export failed with "Base 1-1 is not a closed mesh": label pieces used the label mode (`holder`) as their role, so `drawerFuseGroup` tried to union the label's base, symbol and text. Labels now use the `label` role, keep separate colored parts and are laid face up by `drawerPrintMesh`.
+- The inside rim blend of a rear wall thicker than the side walls started from the side wall thickness, leaving a ledge. The blend now starts from `drawerRearWall`.
 
 ## Resolved reports in 0.18.0
 
@@ -152,6 +158,8 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 - GitHub limits anonymous downloads to 60 per hour per address, which only matters for repeated refreshes.
 
 ## Where work stopped
+
+0.19.1 fixes items 11 and 4 of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
 
 0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; users may also upload card backs they have permission to use.
 

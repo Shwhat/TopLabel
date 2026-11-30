@@ -971,6 +971,48 @@ export const tests = {
     for (const x of [mins[0],maxs[0]]) for (const y of [mins[1],maxs[1]])
       t.ok(vertices.some(v=>Math.abs(v[0]-x)<0.001&&Math.abs(v[1]-y)<0.001&&Math.abs(v[2]-mins[2])<0.001),'closed-back corners are on the build plate');
   },
+  'a thicker rear wall keeps the inside rim blend without a ledge': async t => {
+    await t.open(); await t.act('newDrawers');
+    for(const style of ['round','chamfer']) {
+      await t.prop('drawers.insideCorner',style); await t.prop('drawers.drawerRearWall',5); await t.built();
+      const r=await t.eval(()=>{
+        const d=L.drawers, m=MODEL.meshes.find(x=>x.role==='tray'), b=meshBounds([m]), p=m.pos, rim=Math.max(d.insideRadius,d.outsideRadius);
+        const side=b.x0+d.wall, rear=b.y1-d.drawerRearWall, levels=new Map();
+        for(let i=0;i<p.length;i+=3){
+          const x=p[i],y=p[i+1],z=Math.round(p[i+2]*1e3)/1e3;
+          if(z<=b.z1-rim+1e-4) continue;
+          if(!levels.has(z)) levels.set(z,{side:Infinity,rear:-Infinity});
+          const l=levels.get(z);
+          if(x>=side-d.insideRadius-0.01&&x<=side+0.01) l.side=Math.min(l.side,x);
+          if(x>=side-d.insideRadius-0.01&&x<=side+d.insideRadius+0.01&&y>=rear-0.01&&y<=b.y1-d.outsideRadius-0.05) l.rear=Math.max(l.rear,y);
+        }
+        const complete=[...levels.values()].filter(l=>Number.isFinite(l.side)&&Number.isFinite(l.rear));
+        const mismatch=complete.map(l=>Math.abs((l.rear-rear)-(side-l.side))).reduce((a,b)=>Math.max(a,b),0);
+        return {mismatch,levels:complete.length,closed:drawerMeshIsClosed(m),rear:d.drawerRearWall,wall:d.wall};
+      });
+      t.ok(r.rear>r.wall,'the rear wall is thicker than the side walls');
+      t.ok(r.levels>=8,'the blend has its steps');
+      t.near(r.mismatch,0,0.001,`${style} rear rim blend matches the side walls`);
+      t.ok(r.closed,`${style} tray stays closed`);
+    }
+  },
+  'new project exports the entire assembly with separate, flat label parts': async t => {
+    await t.open(); await t.act('newProject');
+    await t.eval(()=>{applyLand(projectDesign('label'),LANDS[3]);});
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    const r=await t.eval(async()=>{
+      try { await runBuild(); const groups=drawerExportGroups(MODEL), label=groups.find(g=>g.key==='label-1');
+        const fused=await drawerFuseGroup(label);
+        const flat=meshBounds(fused.meshes.map(drawerPrintMesh));
+        return {roles:fused.meshes.map(m=>m.role),parts:fused.meshes.length,height:flat.z1-flat.z0,thickness:projectDesign('label').size.t};
+      } catch(e) { return {error:e.message}; }
+    });
+    t.ok(!r.error,`label group exports without fusing: ${r.error||''}`);
+    t.ok(r.parts>1&&r.roles.every(x=>x==='label'),'label base, symbol and text stay separate label parts');
+    t.ok(r.height<r.thickness+1.5,'the label is laid flat for printing');
+    const file=await t.download(()=>t.page.evaluate(()=>exportDrawers()));
+    t.ok(file.name.endsWith('.3mf'),'the entire assembly exports');
+  },
   'drawer export fuses the tray, front and holder into one closed solid': async t => {
     await t.open(); await t.act('newDrawers');
     await t.prop('drawers.slotCount',1); await t.prop('drawers.magnetCount',2);

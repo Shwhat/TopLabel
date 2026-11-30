@@ -490,7 +490,7 @@ function drawerDetailedTray(key,name,slot,w,dep,h,wall,floor,pattern,d) {
     const z=rimBase+rim*k/8, ro=inset(d.outsideRadius,d.outsideCorner,z), ri=inset(d.insideRadius,d.insideCorner,z);
     const squareFront=d.frontOverlap&&d.alignFront;
     const nextOuter=drawerCornerRing(ro,squareFront?0:ro,w-ro,dep-ro,d.outsideRadius,d.outsideCorner,squareFront);
-    const nextInner=notched(drawerCornerRing(wall-ri,squareFront?wall:wall-ri,w-wall+ri,dep-wall+ri,d.insideRadius,d.insideCorner,squareFront),ri);
+    const nextInner=notched(drawerCornerRing(wall-ri,squareFront?wall:wall-ri,w-wall+ri,dep-d.drawerRearWall+ri,d.insideRadius,d.insideCorner,squareFront),ri);
     for(const [oldRing,newRing,inside] of [[prevOuter,nextOuter,false],[prevInner,nextInner,true]]) for(let i=0;i<oldRing.length;i++){
       const j=(i+1)%oldRing.length,a=oldRing[i],b=oldRing[j],dx=b[0]-a[0],dy=b[1]-a[1];
       W.face([p(...a,prevZ),p(...b,prevZ),p(...newRing[j],z),p(...newRing[i],z)],inside?[-dy,dx,0]:[dy,-dx,0]);
@@ -648,7 +648,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   }
   mesh.role=role;
   if (role==='housing') mesh.slot=model.housingSlot;
-  if (['tray','front'].includes(role) || (role==='holder' && !mesh.key.startsWith('label-'))) mesh.slot=model.drawerSlot;
+  if (['tray','front','holder'].includes(role)) mesh.slot=model.drawerSlot;
   const index=(mesh.key.match(/^(?:drawer|handle|holder)-(\d+)/)||[])[1];
   if(index&&['tray','handle'].includes(role)){mesh.assemblyKey=`drawer-${index}`;mesh.assemblyName=mesh.name.replace(/^Drawer /,'Drawer assembly ');}
   if(index&&role==='holder'){mesh.assemblyKey=`drawer-${index}`;}
@@ -811,7 +811,7 @@ async function buildDrawerSystem(doc, projectLabel = null, projectDivider = null
           m.key=`label-${i+1}-${m.key}`;m.name=`${m.name} ${suffix}`;
           m.assemblyKey=`label-${i+1}`;
           m.assemblyName=`Removable label ${suffix}`;
-          drawerAddPart(model,m,1,d.labelMode);
+          drawerAddPart(model,m,1,'label');
         }
         if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),d.holderLipWidth,insetHolder?{x0:frontX0,x1:frontX1,z0:oz,backY:oy-holderBack}:null);
       }else if(d.labelMode==='holder'){
@@ -841,7 +841,7 @@ function addDrawerLabelHolder(model,index,suffix,x0,z0,w,h,frontY,slotDepth,lipD
   add('Label holder lower lip',x0,faceY,z0-0.2,x1,faceY+lipDepth,z0+lip);
 }
 function drawerPrintMesh(mesh) {
-  if (mesh.role !== 'housing' && mesh.role !== 'divider') return mesh;
+  if (!['housing','divider','label'].includes(mesh.role)) return mesh;
   const pos=new Float32Array(mesh.pos);
   for(let i=0;i<pos.length;i+=3){const y=pos[i+1];pos[i+1]=pos[i+2];pos[i+2]=-y;}
   return Object.assign({},mesh,{pos});
