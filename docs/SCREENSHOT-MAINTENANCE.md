@@ -1,6 +1,6 @@
 # Screenshot checklist maintenance
 
-The [live checklist](SCREENSHOT-CHECKLIST.md) is the outstanding public-facing screenshot backlog. It is generated from [the manifest](screenshot-requirements.json), the root README, image assets and the versioned [release notes](../ui/about/18-release-notes.md).
+The [live checklist](SCREENSHOT-CHECKLIST.md) is the outstanding public-facing screenshot backlog. It is generated from [the manifest](screenshot-requirements.json), the root README, image assets and the versioned [release notes](../ui/about/19-release-notes.md).
 
 ## For every feature or release change
 

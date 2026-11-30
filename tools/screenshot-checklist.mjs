@@ -36,7 +36,7 @@ function makeChecklist(manifest,readme,notes,fileExists){
     lines.push("");
   }
   lines.push("## New release notes awaiting screenshot review","");
-  if(unreviewed.length)for(const r of unreviewed)lines.push("- [ ] **v"+r.version+" - "+r.title+"** ("+r.date+"): check the [release notes](../ui/about/18-release-notes.md) and register any new or refreshed screenshot requirements.");
+  if(unreviewed.length)for(const r of unreviewed)lines.push("- [ ] **v"+r.version+" - "+r.title+"** ("+r.date+"): check the [release notes](../ui/about/19-release-notes.md) and register any new or refreshed screenshot requirements.");
   else lines.push("No unreviewed releases.");
   lines.push("","## Updating the list","","- Capture actual application screens with populated sample data; desktop dark mode at 1920 x 1080 or higher is preferred. Include real printed examples where requested. Hide credentials, account details and private data.","- See [maintenance instructions](SCREENSHOT-MAINTENANCE.md) for adding a requirement, embedding an image and reviewing a new release.","- The source of truth is [screenshot-requirements.json](screenshot-requirements.json); this Markdown is generated automatically.","");
   return {markdown:lines.join("\n"),missing,completed,unreviewed};
@@ -49,7 +49,7 @@ export function regenerate(root, checkOnly = false) {
   const result = makeChecklist(
     JSON.parse(readFileSync(resolve(root, "docs/screenshot-requirements.json"), "utf8")),
     readFileSync(resolve(root, "README.md"), "utf8"),
-    readFileSync(resolve(root, "ui/about/18-release-notes.md"), "utf8"),
+    readFileSync(resolve(root, "ui/about/19-release-notes.md"), "utf8"),
     path => { const full = resolve(root, path); return existsSync(full) && statSync(full).isFile() && statSync(full).size > 0; }
   );
   if (checkOnly) {
