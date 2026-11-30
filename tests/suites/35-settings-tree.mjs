@@ -57,5 +57,8 @@ export const tests = {
     t.ok(await t.eval(()=>!BUILD_ERR&&MODEL.meshes.filter(m=>m.role==='housing').every(drawerMeshIsClosed)),'modular frameless housing stays closed');
     await t.act('undo');t.eq(await t.eval(()=>drawerFrontStyle(L.drawers)),'framed');
     await t.act('redo');t.eq(await t.eval(()=>drawerFrontStyle(L.drawers)),'frameless');
+    await t.eval(()=>{L.drawers.alignFront=false;renderProps();$('[data-group="drawers:Drawer front"] details').open=true;});
+    await t.prop('drawers.frontExtraWidth',12);
+    t.eq(await t.eval(()=>[L.drawers.frontOverlap,L.drawers.alignFront,L.drawers.frontExtraWidth]),[false,false,12],'editing an older custom front applies its independent width');
   }
 };

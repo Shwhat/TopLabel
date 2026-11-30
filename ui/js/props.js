@@ -312,6 +312,7 @@ propsEl.addEventListener('change', e => {
       }
       if (p === 'drawers.frontPosition') setDrawerFrontStyle(candidate,value);
       else setP(candidate,p.replace(/^drawers\./,''),value);
+      if(p==='drawers.frontExtraWidth') {candidate.frontOverlap=false;candidate.alignFront=false;}
       if (p === 'drawers.aboveCardClearance') { candidate.objectSizing=true; candidate.clearanceSizing=true; }
       if (p === 'drawers.dividerExposedHeight') candidate.dividerEdgeFit=true;
       if (['drawers.objectWidth','drawers.objectHeight','drawers.objectClearance','drawers.orientation','drawers.autoWallHeight'].includes(p)) candidate.objectSizing=true;
