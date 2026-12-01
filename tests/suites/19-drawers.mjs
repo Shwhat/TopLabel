@@ -187,12 +187,13 @@ export const tests = {
     await t.page.waitForFunction(()=>L.drawers.cardImage==='__builtin_wubrg' && CARD_TEXTURES.get('__builtin_wubrg'),null,{timeout:20000}); await t.eval(()=>draw3D()); await t.built();
     const r=await t.eval(()=>{
       const card=MESHES.find(m=>m.role==='card-preview'),b=meshBounds([card]);
-      const object=V3.group.children.find(m=>m.userData.key===card.key), tray=meshBounds([MESHES.find(m=>m.key==='drawer-1')]);
-      return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardY:b.y0,slotY:tray.y0+drawerSlotPositions(L.drawers)[0]+L.drawers.slotWidth/2};
+      const object=V3.group.children.find(m=>m.userData.key===card.key);
+      const divider=meshBounds(MESHES.filter(m=>m.assemblyKey==='divider-1'));
+      return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardBack:b.y1,dividerFront:divider.y0};
     });
     t.near(r.width,65,0.001,'sleeve width');t.near(r.height,90,0.001,'sleeve height');
     t.ok(r.texture&&r.uv&&!r.exported,'the bundled card back and UV coordinates are shown only in preview');
-    t.ok(r.cardY>r.slotY,'card does not intersect the divider at quarter depth');
+    t.near(r.dividerFront-r.cardBack,0.4,0.001,'card clears the front of the divider');
     await t.prop('drawers.cardImage','');
     t.ok(await t.eval(()=>{const card=MESHES.find(m=>m.role==='card-preview');return !V3.group.children.find(m=>m.userData.key===card.key).material.map;}),'the Generic card has no image');
   },
