@@ -22,6 +22,10 @@ export const tests = {
     try {
       await guest.goto(t.url + '/login');
       t.eq(await guest.locator('h1').innerText(), brand.name);
+      const userName = guest.locator('input[autocomplete="username"]');
+      t.ok(await userName.evaluate(input => document.activeElement === input), 'username receives focus');
+      await guest.keyboard.press('Tab');
+      t.ok(await guest.locator('#pw').evaluate(input => document.activeElement === input), 'keyboard reaches password');
     } finally {
       await guest.close();
     }
@@ -47,11 +51,32 @@ export const tests = {
           const meshes = partMeshes(model);
           const sheet = engineeringSheet(meshes, 'Brand geometry');
           const stl = stlBinary(meshes);
+          const png = await drawingPageBlob(sheet, 'png');
+          const mf = await standard3MF(meshes, {name: 'Brand geometry'});
+          const zip = new DataView(await mf.arrayBuffer());
+          const decoder = new TextDecoder();
+          let mfContents = '';
+          for (let offset = 0; zip.getUint32(offset, true) === 0x04034b50;) {
+            const size = zip.getUint32(offset + 18, true);
+            const nameSize = zip.getUint16(offset + 26, true);
+            const name = decoder.decode(new Uint8Array(zip.buffer, offset + 30, nameSize));
+            const start = offset + 30 + nameSize + zip.getUint16(offset + 28, true);
+            if (name === '3D/3dmodel.model') {
+              const body = new Blob([new Uint8Array(zip.buffer, start, size)]);
+              mfContents = zip.getUint16(offset + 8, true) === 8
+                ? await new Response(body.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
+                : await body.text();
+              break;
+            }
+            offset = start + size;
+          }
           validatePrintableMeshes(meshes);
           result.modes.push({
             mode, warnings: model.warnings, issues: meshes.map(mesh => meshTopology(mesh)),
             parts: meshes.length, height: model.height, engraved: model.engraved.length,
-            mf: (await standard3MF(meshes, {name: 'Brand geometry'})).size,
+            mf: mfContents.includes('<metadata name="Application">ManaWorks Forge') && mfContents.includes('<triangle '),
+            obj: objFiles(meshes, 'brand')[0].data.includes('# ManaWorks Forge'),
+            png: png.type === 'image/png' && png.size > 1000,
             amf: amfXML(meshes, 'Brand geometry').includes(BRAND.name),
             stl: new TextDecoder().decode(stl.subarray(0, 15)),
             svg: svgTopView(model, 'Brand geometry').includes('<path'),
@@ -60,9 +85,16 @@ export const tests = {
             drawing: drawingSVG(sheet).includes('ManaWorks Forge') && drawingDXF(sheet).includes('ManaWorks Forge'),
           });
         }
+        const divider = newDivider();
+        divider.arr.rows = [row({...newItem('symbol', divider), src: id})];
+        const dividerModel = await buildLabel(divider);
+        const dividerMeshes = partMeshes(dividerModel);
+        validatePrintableMeshes(dividerMeshes);
+        result.divider = dividerMeshes.map(mesh => mesh.key);
         return result;
       }, id);
       t.eq([results.outer, results.holes], [index + 1, index + 3]);
+      t.eq(results.divider.length, 3, 'divider with inlaid front and back symbols');
       for (const m of results.modes) {
         t.eq(m.warnings, []);
         t.ok(m.issues.every(issue => !issue.invalid && !issue.winding));
@@ -70,7 +102,9 @@ export const tests = {
         t.eq(m.height, m.mode === 'standard' ? 3 : 2);
         t.eq(m.engraved, m.mode === 'engraved' ? 1 : 0);
         t.eq(m.stl, 'ManaWorks Forge');
-        t.ok(m.svg && m.dxf && m.pdf && m.drawing && m.mf > 1000 && m.amf, 'exports contain geometry or Forge metadata');
+        for (const format of ['svg', 'dxf', 'pdf', 'drawing', 'mf', 'amf', 'obj', 'png']) {
+          t.ok(m[format], format + ' export contains geometry or Forge metadata');
+        }
       }
     }
   },
@@ -90,6 +124,9 @@ export const tests = {
     await t.key('Control+z');
     await t.built();
     t.eq(await picker.inputValue(), ids[0]);
+    await t.page.locator('[data-list-kind=label] [data-design-act=duplicate]').click();
+    await t.built();
+    t.eq(await t.eval(() => designList('label').map(tab => tab.doc.arr.rows[0].items[0].src)), [ids[0], ids[0]]);
     await t.eval(async () => {
       clearTimeout(autosaveTimer);
       PREFS.autosave = {label: L, id: labelId, dirty, project: projectAutosave()};
