@@ -14,6 +14,18 @@ function readZip(bytes) {
   return entries;
 }
 
+async function loadSavedFront(t, style, extra = {}) {
+  await t.eval(({style, extra}) => {
+    const snapshot = projectAutosave();
+    const d = snapshot.tabs.drawers.doc.drawers;
+    setDrawerFrontStyle(d, style);
+    Object.assign(d, {antiTipGuides: false}, extra);
+    syncDrawerDepth(d);
+    openProject(snapshot, '');
+  }, {style, extra});
+  await t.built();
+}
+
 export const tests = {
   'housing walls are independent of tray walls and overlap': async t => {
     await t.open();
@@ -35,7 +47,7 @@ export const tests = {
     await t.act('newProject');
     const wall=await t.eval(()=>drawerDimensions(projectDesign('drawers').drawers).housingWall);
     await t.page.click('[data-design-kind="drawers"] > summary');await t.built();
-    await t.prop('drawers.frontPosition','custom');
+    await loadSavedFront(t, 'custom');
     t.eq(await t.eval(()=>drawerDimensions(projectDesign('drawers').drawers).housingWall),wall);
   },
   'independent housing walls keep fronts centered and meshes closed': async t => {
@@ -63,7 +75,7 @@ export const tests = {
     await t.open();await t.act('newDrawers');
     await t.prop('drawers.housingWall',4.6);await t.act('undo');t.eq(await t.eval(()=>L.drawers.housingWall),3);
     await t.act('redo');t.eq(await t.eval(()=>L.drawers.housingWall),4.6);
-    await t.prop('drawers.frontPosition','framed');await t.prop('drawers.housingWall',2.4);
+    await loadSavedFront(t, 'framed');await t.prop('drawers.housingWall',2.4);
     t.eq(await t.eval(()=>L.drawers.housingWall),4.6,'frame and gap require material within half the wall');
     await t.prop('drawers.housingWall',.4);t.eq(await t.eval(()=>L.drawers.housingWall),4.6);
     await t.menu('file','saveProject');await t.page.selectOption('#dlg [name=location]','server');await t.confirm();
@@ -175,12 +187,13 @@ export const tests = {
     await t.page.waitForFunction(()=>L.drawers.cardImage==='__builtin_wubrg' && CARD_TEXTURES.get('__builtin_wubrg'),null,{timeout:20000}); await t.eval(()=>draw3D()); await t.built();
     const r=await t.eval(()=>{
       const card=MESHES.find(m=>m.role==='card-preview'),b=meshBounds([card]);
-      const object=V3.group.children.find(m=>m.userData.key===card.key), tray=meshBounds([MESHES.find(m=>m.key==='drawer-1')]);
-      return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardY:b.y0,slotY:tray.y0+drawerSlotPositions(L.drawers)[0]+L.drawers.slotWidth/2};
+      const object=V3.group.children.find(m=>m.userData.key===card.key);
+      const divider=meshBounds(MESHES.filter(m=>m.assemblyKey==='divider-1'));
+      return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardBack:b.y1,dividerFront:divider.y0};
     });
     t.near(r.width,65,0.001,'sleeve width');t.near(r.height,90,0.001,'sleeve height');
     t.ok(r.texture&&r.uv&&!r.exported,'the bundled card back and UV coordinates are shown only in preview');
-    t.ok(r.cardY>r.slotY,'card does not intersect the divider at quarter depth');
+    t.near(r.dividerFront-r.cardBack,0.4,0.001,'card clears the front of the divider');
     await t.prop('drawers.cardImage','');
     t.ok(await t.eval(()=>{const card=MESHES.find(m=>m.role==='card-preview');return !V3.group.children.find(m=>m.userData.key===card.key).material.map;}),'the Generic card has no image');
   },
@@ -351,7 +364,7 @@ export const tests = {
     await t.prop('drawers.orientation','vertical'); await t.eval(()=>{L.drawers.alignFront=false;renderProps();scheduleBuild();}); await t.built();
     d=await t.eval(()=>meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')]));
     t.ok(d.z1-d.z0>=105,'unaligned front clears object height');
-    await t.prop('drawers.frontPosition','custom');
+    await loadSavedFront(t, 'custom');
     d=await t.eval(()=>meshBounds([MODEL.meshes.find(m=>m.name==='Front plate 1-1')]));
     t.ok(d.z1-d.z0>=105,'independent front clears object height');
     await t.prop('drawers.objectHeight',120);
@@ -504,7 +517,7 @@ export const tests = {
     }
   },
   'recessed fronts sit flush inside closed one-piece housing frames': async t => {
-    await t.open(); await t.act('newDrawers'); await t.prop('drawers.frontPosition','framed'); await t.prop('drawers.rows',2);
+    await t.open(); await t.act('newDrawers'); await loadSavedFront(t, 'framed'); await t.prop('drawers.rows',2);
     await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
     for (const construction of ['single','modular']) {
       await t.prop('drawers.housing',construction);
@@ -1037,7 +1050,9 @@ export const tests = {
   'every drawer front is identical and centered on its tray in every layout and front position': async t => {
     await t.open(); await t.act('newDrawers'); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
     for(const [columns,rows] of [[2,1],[3,1],[2,2]]) for(const position of ['surface','framed','frameless']) {
-      await t.prop('drawers.columns',columns); await t.prop('drawers.rows',rows); await t.prop('drawers.frontPosition',position);
+      await t.prop('drawers.columns',columns); await t.prop('drawers.rows',rows);
+      if (position==='framed') await loadSavedFront(t, position);
+      else await t.prop('drawers.frontPosition',position);
       const r=await t.eval(()=>{
         const d=L.drawers, out=[];
         for(let i=0;i<d.columns*d.rows;i++){
@@ -1061,7 +1076,7 @@ export const tests = {
   },
   'frameless fronts fit inside full housing walls and keep the housing below': async t => {
     await t.open(); await t.act('newDrawers'); await t.prop('drawers.columns',1); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
-    const state=async position=>{ await t.prop('drawers.frontPosition',position); return t.eval(()=>{
+    const state=async position=>{ if (position==='framed') await loadSavedFront(t, position); else await t.prop('drawers.frontPosition',position); return t.eval(()=>{
       const housing=MODEL.meshes.find(m=>m.role==='housing'), front=meshBounds([MODEL.meshes.find(m=>m.key==='front-1')]);
       const p=housing.pos; let below=false;
       for(let i=0;i<p.length;i+=3) if(Math.abs(p[i+1])<1e-4&&p[i+2]<front.z0-0.01&&p[i+2]>0.01) below=true;
@@ -1070,8 +1085,9 @@ export const tests = {
         frameField:!!document.querySelector('#props [data-p="drawers.frameWidth"]')};
     }); };
     const framed=await state('framed'), frameless=await state('frameless');
-    t.eq(framed.options,['Surface','Recessed with frame','Recessed without frame','Custom (Advanced)']);
-    t.ok(framed.frameField&&!frameless.frameField,'frame width shows only with a frame');
+    t.eq(framed.options,['Saved front style','Surface','Recessed']);
+    t.eq(frameless.options,['Surface','Recessed']);
+    t.ok(!framed.frameField&&!frameless.frameField,'retired frame options are hidden');
     t.near(frameless.front.x1-frameless.front.x0,framed.front.x1-framed.front.x0-2*(framed.wall-framed.frame),0.001,'frameless front fits inside the full side walls');
     t.near(frameless.front.z1-frameless.front.z0,framed.front.z1-framed.front.z0-(framed.wall-framed.frame),0.001,'frameless front fits beneath the full top wall');
     t.near(frameless.front.z0,framed.front.z0,0.001,'front bottom is unchanged');
@@ -1148,7 +1164,7 @@ export const tests = {
     const limit=(await measure()).limit.edge;
     await t.prop('drawers.frontEdgeSize',limit+0.5);
     t.near(await t.eval(()=>L.drawers.frontEdgeSize),0.3,0.001,'sizes over the limit are refused');
-    await t.prop('drawers.housingWall',5); await t.prop('drawers.frontPosition','framed'); await t.prop('drawers.frameWidth',1.5);
+    await t.prop('drawers.housingWall',5); await loadSavedFront(t, 'framed', {frameWidth:1.5});
     t.ok((await measure()).housingClosed,'the framed housing with rounded recess corners is closed');
   },
   'handle fillets blend every handle style into the front without going below it': async t => {

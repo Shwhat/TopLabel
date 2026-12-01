@@ -1,0 +1,97 @@
+export const tests = {
+  'divider parent visibility and opacity preserve individual part settings': async t => {
+    await t.open();
+    await t.act('newProject');
+    await t.eval(() => { applyLand(projectDesign('divider'), LANDS[0]); scheduleBuild(); });
+    await t.built();
+    await t.page.click('.visibility-group > summary');
+    const group = t.page.locator('.part-group').filter({has: t.page.locator('[data-layer="divider-1"]')});
+    await group.locator('summary').click();
+    const keys = await group.locator('details input[data-layer]').evaluateAll(inputs => inputs.map(input => input.dataset.layer));
+    t.ok(keys.length >= 2, 'divider base and details are nested');
+    const child = group.locator(`[data-layer="${keys[1]}"]`);
+    await child.uncheck();
+    await group.locator('[data-layer="divider-1"]').uncheck();
+    t.ok(await t.eval(keys => keys.every(key => !layerVisible(key)), keys));
+    await group.locator('[data-layer="divider-1"]').check();
+    t.ok(await t.eval(keys => layerVisible(keys[0]) && !layerVisible(keys[1]), keys));
+    for (const [key, value] of [['divider-1', '50'], [keys[0], '60']]) {
+      const range = group.locator(`[data-opacity="${key}"]`);
+      await range.fill(value);
+      await range.dispatchEvent('change');
+    }
+    t.near(await t.eval(key => V3.group.children.find(child => child.userData.key === key).material.opacity, keys[0]), 0.3, 1e-6);
+  },
+  'example card defaults ahead of the divider and can snap across slots': async t => {
+    await t.open();
+    await t.act('newProject');
+    await t.page.click('.visibility-group > summary');
+    const limits = () => t.eval(() => {
+      const card = meshBounds(VIEW_MESHES.filter(mesh => mesh.role === 'card-preview'));
+      const divider = meshBounds(VIEW_MESHES.filter(mesh => mesh.role === 'divider'));
+      return {card: card.y1, divider: divider.y0};
+    });
+    const before = await limits();
+    t.near(before.divider - before.card, 0.4, 1e-3);
+    await t.page.check('[data-preview-snap]');
+    await t.page.selectOption('[data-preview-slot]', '13');
+    await t.eval(() => new Promise(requestAnimationFrame));
+    const after = await limits();
+    t.ok(after.card > before.card);
+    t.near(after.divider - after.card, 0.4, 1e-3);
+    await t.page.uncheck('[data-preview-snap]');
+    t.ok(await t.page.locator('#preview-cardDepth').isVisible());
+    await t.page.locator('#preview-positions summary').filter({hasText: /^Drawer$/}).click();
+    t.ok(!(await t.page.locator('#preview-opening').isVisible()));
+    t.ok(await t.page.locator('[data-preview-drawer]').isVisible());
+  },
+  'the current 3D view exports with a transparent background and preserves the camera': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const camera = V3.camera.position.toArray();
+      const transparent = await pngImage(MODEL, L.name, true);
+      const opaque = await pngImage(MODEL, L.name);
+      const pixel = async blob => {
+        const bitmap = await createImageBitmap(blob), canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return ctx.getImageData(0, 0, 1, 1).data[3];
+      };
+      return {transparent: await pixel(transparent), opaque: await pixel(opaque), sameCamera: JSON.stringify(camera) === JSON.stringify(V3.camera.position.toArray())};
+    });
+    t.eq(result,{transparent:0,opaque:255,sameCamera:true});
+    await t.act('exportDlg');
+    await t.page.selectOption('#f_fmt','png');
+    t.ok(await t.page.locator('#f_transparent').isVisible());
+    await t.page.selectOption('#f_fmt','stl');
+    t.ok(!(await t.page.locator('#f_transparent').isVisible()));
+  },
+  'new housings have closed guides above both side walls and angled grip blends export': async t => {
+    await t.open();
+    await t.act('newDrawers');
+    await t.prop('drawers.columns',1);
+    await t.prop('drawers.handle','angled');
+    await t.prop('drawers.handleEdgeBlend',0.4);
+    const result = await t.eval(() => {
+      const d = L.drawers, dims = drawerDimensions(d);
+      const housing = MODEL.meshes.find(mesh => mesh.role === 'housing');
+      const handle = MODEL.meshes.find(mesh => mesh.role === 'handle');
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(housing.pos,3));
+      geo.setIndex(new THREE.BufferAttribute(housing.idx,1));
+      const material = new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+      const surface = new THREE.Mesh(geo,material);
+      const y = d.frontThickness + 10, z = dims.housingWall + d.clearance + dims.trayH;
+      const up = x => new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(0,0,1)).intersectObject(surface)[0].point.z - z;
+      const gaps = [dims.housingWall+1,dims.housingWall+dims.openW-1].map(up);
+      geo.dispose(); material.dispose();
+      return {gaps, closed: drawerMeshIsClosed(housing) && drawerMeshIsClosed(handle), bias: V3.group.children.find(child => child.userData.key === handle.key).material.polygonOffset};
+    });
+    result.gaps.forEach(gap => t.near(gap,0.4,1e-3));
+    t.ok(result.closed && result.bias);
+    const file = await t.download(() => t.eval(() => exportDrawers('stl', 'drawer-1')));
+    t.ok(file.bytes.length > 84);
+  }
+};

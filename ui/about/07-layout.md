@@ -28,7 +28,7 @@ The Layout group of the Properties panel lists the rows:
 | Add to this row | Add a set symbol, text, set code, mana symbols or symbol grid item at the end of the row |
 | Add a row | Add a row at the bottom with one item |
 
-Insert, Symbol row, Text row, Set code row, Mana row and Symbol grid (and the same commands in the Edit menu: Add a set symbol row, Add a text row, Add a set code row, Add a mana symbols row, Add a symbol grid row) add a row at the bottom. Any change to the rows makes the layout Custom.
+Use **Add a row** in Layout to insert a Symbol, Text, Set code, Mana, or Symbol grid row at the bottom. Any change to the rows makes the layout Custom.
 
 ## Layout settings
 

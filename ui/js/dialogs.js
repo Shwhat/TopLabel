@@ -248,11 +248,19 @@ function fontsDlg() {
 function exportDlg() {
   const drawer=L.kind==='drawers';
   const scopes=drawer ? [['all','Entire system'],['separate','Separate files for all pieces'],...(MODEL&&MODEL.kind==='drawers'?drawerExportGroups(MODEL).map(g=>[g.key,g.name]):[])] : [];
-  dialog('Export', [['fmt', 'Format', PREFS.exportFmt, 'select', EXPORT_FORMATS], ...(drawer?[['scope','Parts','all','select',scopes]]:[]), ['bed', 'Printer bed (3MF placement)', PREFS.bed, 'select', BEDS.map(b => [b.id, b.name])], ['colors', 'Include filament colors in the Bambu 3MF', PREFS.colors3mf !== false, 'check'], ['pattern', 'File name', PREFS.namePattern, 'text']], v => {
+  dialog('Export', [['fmt', 'Format', PREFS.exportFmt, 'select', EXPORT_FORMATS], ...(drawer?[['scope','Parts','all','select',scopes]]:[]), ['bed', 'Printer bed (3MF placement)', PREFS.bed, 'select', BEDS.map(b => [b.id, b.name])], ['transparent', 'Transparent background', false, 'check'], ['colors', 'Include filament colors in the Bambu 3MF', PREFS.colors3mf !== false, 'check'], ['pattern', 'File name', PREFS.namePattern, 'text']], v => {
     PREFS.exportFmt = v.fmt; PREFS.bed = v.bed; PREFS.colors3mf = v.colors; PREFS.namePattern = v.pattern || '{code} - {name}'; savePrefs();
-    (drawer?exportDrawers(v.fmt,v.scope):exportLabel(v.fmt)).catch(e=>{console.error(e);flash('Export failed: '+e.message);});
+    (drawer?exportDrawers(v.fmt,v.scope,v.transparent):exportLabel(v.fmt,v.transparent)).catch(e=>{console.error(e);flash('Export failed: '+e.message);});
   }, 'Export', `<div class="note">${drawer?'Drawer image and vector exports represent the current view; vector exports are projected wireframes. Printable exports use print orientations.':'The file name can use {code}, {name} and {rarity}.'} The Bambu 3MF opens in Bambu Studio and OrcaSlicer with each part on its filament slot.</div>`);
   $('#dlg').style.width = '560px';
+  const syncPngOption = () => {
+    const input = $('#f_transparent');
+    input.disabled = $('#f_fmt').value !== 'png' || PREFS.view === '2d' || !V3.renderer;
+    input.closest('.prow').classList.toggle('hidden', input.disabled);
+    if (input.disabled) input.checked = false;
+  };
+  $('#f_fmt').addEventListener('change', syncPngOption);
+  syncPngOption();
 }
 
 // ---------- saved labels ----------

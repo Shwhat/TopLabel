@@ -6,6 +6,7 @@ function normalizePreviewSettings(value) {
   for (const [key, fields] of Object.entries(input.drawers || {})) {
     if (!/^[1-6]-[1-6]$/.test(key) || !fields || typeof fields !== "object") continue;
     drawers[key] = {};
+    if (typeof fields.cardSnap === "boolean") drawers[key].cardSnap = fields.cardSnap;
     for (const field of PREVIEW_FIELDS) {
       const setting = fields[field];
       if (!setting || !Number.isFinite(setting.value)) continue;
@@ -51,6 +52,7 @@ function previewMeasurements(model, d, index) {
     length: dims.trayD - dims.frontShift,
     depth: d.depth,
     dividerHeight: dividerBounds ? dividerBounds.z1 - dividerBounds.z0 : 0,
+    dividerThickness: dividerBounds ? dividerBounds.y1 - dividerBounds.y0 : 0,
     cardHeight: cardBounds ? cardBounds.z1 - cardBounds.z0 : 0,
     dividerDepth: dividerBounds ? (dividerBounds.y0 + dividerBounds.y1) / 2 - insideFront : 0,
     cardDepth: cardBounds ? (cardBounds.y0 + cardBounds.y1) / 2 - insideFront : 0
@@ -86,6 +88,11 @@ function previewPlacement(model, d, index, settings) {
         : nearestPreviewSlot(slots, distance);
       result[field] = slots[result.dividerSlot];
     } else result[field] = clamp(distance, 0, lengths[field]);
+  }
+  if (defaults.dividerHeight && (fields.cardSnap || !fields.cardDepth)) {
+    const divider = fields.cardSnap ? result.dividerDepth : defaults.dividerDepth;
+    result.cardDepth = clamp(divider - (defaults.dividerThickness + d.cardThickness)/2 - 0.4,
+      d.cardThickness/2, Math.max(d.cardThickness/2, d.depth - d.cardThickness/2));
   }
   return result;
 }
@@ -125,10 +132,12 @@ function previewPositionControls() {
   };
   const slots = `<label class="prow">Divider slot<select data-preview-slot>${placement.slots.map((_, i) =>
     `<option value="${i}" ${i === placement.dividerSlot ? "selected" : ""}>Slot ${i + 1}</option>`).join("")}</select></label>`;
+  const cardSnap = placement.defaults.dividerHeight
+    ? `<label class="prow">Snap to divider front<input type="checkbox" data-preview-snap ${fields.cardSnap ? "checked" : ""}></label>` : "";
   return `<details id="preview-positions" ${$("#preview-positions")?.open === false ? "" : "open"}><summary>Preview positions</summary>${workViewKind() === "drawers" ? '<div class="note">Select Assembly to view the divider and example card positions.</div>' : ""}<label class="prow">Drawer<select data-preview-drawer>${keys.map((value) => `<option value="${value}" ${value === key ? "selected" : ""}>Drawer ${value}</option>`).join("")}</select></label>
-    ${control("Drawer opening", "opening")}
-    <details open><summary>Divider</summary>${placement.defaults.dividerHeight ? slots + control("Divider lift", "dividerLift") : '<div class="note">Enable divider slots to position a divider.</div>'}</details>
-    <details open><summary>Example card</summary>${placement.defaults.cardHeight ? control("Card depth from front", "cardDepth") + control("Card lift", "cardLift") : ""}</details>
+    <details open data-tree-key="preview:drawer"><summary>Drawer</summary>${control("Drawer opening", "opening")}</details>
+    <details open data-tree-key="preview:divider"><summary>Divider</summary>${placement.defaults.dividerHeight ? slots + control("Divider lift", "dividerLift") : '<div class="note">Enable divider slots to position a divider.</div>'}</details>
+    <details open data-tree-key="preview:card"><summary>Example card</summary>${placement.defaults.cardHeight ? cardSnap + (fields.cardSnap && cardSnap ? "" : control("Card depth from front", "cardDepth")) + control("Card lift", "cardLift") : ""}</details>
     <button type="button" class="btn small" data-preview-reset>Reset this drawer</button>
     <div class="note">Opening uses the full tray length. Card depth uses the usable interior length. Slots are numbered from the front. Lift uses the displayed object's height.</div></details>`;
 }
@@ -175,6 +184,14 @@ function changePreviewPosition(input) {
       settings.selected = input.value;
       projectChanged();
       scheduleAutosave();
+      renderPartToggles();
+      return;
+    }
+    if (input.hasAttribute("data-preview-snap")) {
+      const fields = settings.drawers[key] || (settings.drawers[key] = {});
+      fields.cardSnap = input.checked;
+      if (!input.checked && !fields.cardDepth) fields.cardDepth = { unit: "mm", value: placement.cardDepth };
+      schedulePreviewPlacement();
       renderPartToggles();
       return;
     }

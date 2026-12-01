@@ -62,3 +62,5 @@ The export uses the label as currently built, including parts hidden in the view
 ## Engineering drawing exports
 
 Use the Drawings tree export controls for PDF, SVG, DXF or PNG engineering sheets, independently of this model export dialog. Choose the current page or all pages. See [Engineering drawings](/about/engineering-drawings). Printable mesh exports check topology and winding; a design that needs mesh repair is reported and its printable export is blocked. Vector outlines and preview pictures remain available.
+
+For a PNG of the current 3D preview, choose **Transparent background** in the export dialog to include alpha. It retains the current camera, part visibility, colors, and opacity.

@@ -1,6 +1,10 @@
 # TopLabel handoff
 
-Version 0.29.0, 2026-11-30. This document is updated with every build.
+Version 0.30.0, 2026-11-30. This document is updated with every build.
+
+## Assembly and preview changes in 0.30.0
+
+Assembly owns the starting preset, front style and front edge settings. Saved custom and framed fronts retain their geometry. Divider parent opacity multiplies child opacity, and parent visibility masks individual child choices. The example card can track the divider's front face as its slot changes. Anti-tip guides are joined to the housing as printable geometry. New designs enable the guides when there is room. Existing projects can enable them in Assembly. A loaded physical test at 75% extension remains open.
 
 ## Project workflow and mesh fixes in 0.29.0
 
