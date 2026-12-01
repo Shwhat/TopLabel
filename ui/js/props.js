@@ -243,9 +243,8 @@ function renderWarnings() {
   const w = $('#propwarn'); if (!w) return;
   const list = (MODEL ? MODEL.warnings : []).concat(BUILD_ERR ? [BUILD_ERR] : []);
   w.innerHTML = list.map(m => `<div class="warnbox">${esc(m)}</div>`).join('');
-  const assembly=$('#drawerassembly'), parts=$('#drawerparts');
+  const assembly=$('#drawerassembly');
   if(assembly)assembly.textContent=MODEL&&MODEL.info&&MODEL.info.assembly?MODEL.info.assembly:'';
-  if(parts)parts.textContent=MODEL&&MODEL.kind==='drawers'?`Printable parts: ${drawerPartList(MODEL)}`:'';
 }
 function matchDepth() {
   const m = DEPTH_PROFILES.concat(SAVED.presets.depths || []).find(q => (L.kind === 'divider' || q.t === L.size.t) && JSON.stringify(q.symbol) === JSON.stringify(L.depth.symbol) && JSON.stringify(q.text) === JSON.stringify(L.depth.text));
@@ -278,8 +277,7 @@ propsEl.addEventListener('change', e => {
   if (t.closest('#drawing-properties, #preview-positions')) return;
   if(t.dataset.layer) {
     const key=t.dataset.layer;
-    if(key==='preview-magnets') MAGNET_VISIBILITY=t.checked;
-    else t.checked?LAYERS_OFF.delete(key):LAYERS_OFF.add(key);
+    setLayerVisible(key, t.checked);
     draw2D();draw3D();return;
   }
   if (t.dataset.opacity) {
@@ -317,7 +315,10 @@ propsEl.addEventListener('change', e => {
       if ((type === 'num' || type === 'int') && (!t.value.trim() || !Number.isFinite(value) || (type === 'int' && !Number.isInteger(value)))) {
         flash(type === 'int' ? 'Enter a whole number.' : 'Enter a finite number.'); renderProps(); return;
       }
-      if (p === 'drawers.frontPosition') setDrawerFrontStyle(candidate,value);
+      if (p === 'drawers.frontPosition') {
+        if (!['surface','frameless'].includes(value)) return;
+        setDrawerFrontStyle(candidate,value);
+      }
       else setP(candidate,p.replace(/^drawers\./,''),value);
       if(p==='drawers.frontExtraWidth') {candidate.frontOverlap=false;candidate.alignFront=false;}
       if (p === 'drawers.aboveCardClearance') { candidate.objectSizing=true; candidate.clearanceSizing=true; }
@@ -344,9 +345,8 @@ propsEl.addEventListener('change', e => {
       }
       if(['drawers.objectWidth','drawers.objectHeight'].includes(p))candidate.preset='custom';
     }
-    let fits=[], offsetClamped=false, frameAdjusted=false;
+    let fits=[], offsetClamped=false;
     try {
-      if(p==='drawers.frontPosition' && drawerFrameActive(candidate)) frameAdjusted=fitDrawerFrame(candidate);
       applyDrawerObjectSizing(candidate);
       applyDrawerAutoEdges(candidate);
       if (p !== 'drawers.dividerBottomOffset') offsetClamped=clampDrawerDividerOffset(candidate);
@@ -359,17 +359,13 @@ propsEl.addEventListener('change', e => {
     }
     catch (err) { flash(err.message); renderProps(); return; }
     const adjusted=['labelWidth','labelHeight','handleX','handleZ'].filter(key=>p!==`drawers.${key}`&&candidate[key]!==L.drawers[key]);
-    if(p==='drawers.frontPosition' && drawerFrontStyle(candidate)==='custom') {
-      const advanced=$('[data-group="drawers:Drawer front"] details');if(advanced) advanced.open=true;
-    }
     commit(() => {
       L.drawers = candidate;
       L.drawers.labels.length = L.drawers.columns * L.drawers.rows;
       L.drawers.labels = Array.from({ length: L.drawers.columns * L.drawers.rows }, (_, i) => L.drawers.labels[i] || null);
       applyProjectFits(fits);
     });
-    if(frameAdjusted) flash(`Frame width adjusted to ${r2(candidate.frameWidth)} mm to fit the housing and front gap.`);
-    else if(adjusted.length) flash('Adjusted holder or handle settings to fit the resized drawer.');
+    if(adjusted.length) flash('Adjusted holder or handle settings to fit the resized drawer.');
     else if(offsetClamped && L.drawers.slotCount) flash(`Divider bottom offset changed to ${r2(L.drawers.dividerBottomOffset)} mm to stay within its limits.`);
     return;
   }

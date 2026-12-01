@@ -2,9 +2,31 @@ Feature Requests
 
 Open
 
-- See docs/BUG_LIST_2026-11-30.md for the 0.29.0 batch.
+- Load-test the anti-tip guides in a physical print at 75% extension.
+
+Done in 0.30.0
+
+- Move **Starting preset** from **Drawers > Interior** to **Assembly** so the starting configuration is easy to find.
+- Move all **Drawer front** controls into **Assembly** and remove the standalone **Drawer front** section under **Drawers**.
+- In the **Front style** selector, remove **Recessed with frame** and **Custom**, and rename **Recessed without frame** to **Recessed**.
+- In **Model visibility and opacity**, group each divider in an expandable tree. For example, **Divider 1-1** contains its base, front symbol and text, and back symbol and text. Give the parent a visibility toggle and opacity slider that apply to the whole divider. Keep visibility, opacity, and color controls on each child so its parts can still be adjusted individually. Toggling the parent off and back on restores the children's previous visibility choices.
+
+- Under **Model visibility and opacity > Preview positions**, put the **Drawer opening** controls in an expandable **Drawer** group alongside **Divider** and **Example card**. Keep the drawer selector visible above the groups.
+- Add an optional edge blend for the **Angled pull** so its sharp grip edges and corners can be rounded. Keep this control independent of the existing **Fillet to front** setting.
+- In the assembly preview, place the **Example card** between the drawer front and the divider by default. Preserve explicitly saved card positions and keep the card position adjustable.
+- Under **Preview positions > Example card**, add a **Snap to divider front** option. While enabled, place the card just in front of the divider and have it follow the divider when its slot changes. Keep manual card depth available when snapping is off.
+- Fix the jagged rendering around the pull handle where it meets the drawer front when zoomed out. Check whether overlapping surfaces near the handle joint cause the artifact.
+- Add a **Transparent background** option to the current 3D view PNG export. Capture the current camera angle, zoom, part visibility, colors, and opacity with a transparent background. Keep the existing background export option.
+- Review the top menus and remove entries that duplicate controls or actions in the **Properties** tree. Keep commands with no equivalent in the tree and preserve existing keyboard shortcuts. Remove any menu that becomes empty.
+- Add an anti-tip guide on each inside housing wall above the drawer's side-wall top edge. Each guide projects **2 mm inward** from the housing wall and is **10 mm tall**, with its underside about **0.4 mm above** the drawer's top edge. The drawer slides underneath the guides on its existing side walls.
+  - Start each guide **5 mm behind the closed drawer front's seating plane**. Run it all the way to the housing's rear wall, where it blends into the wall. Retain a rounded **3 mm** lead-in at the front end.
+  - Verify clearance through the drawer's travel and check for tipping with a loaded test drawer at **75% extension**.
+- Remove the **Card drawer system** heading and the note below it about interior measurements from the Properties panel.
+- Remove the **Printable parts** text inventory from the Properties panel. Keep part selection in the export dialog and actionable print warnings in Properties.
 
 Done
+
+- See docs/BUG_LIST_2026-11-30.md for the completed 0.29.0 batch.
 
 - DONE (0.29.0 audit, item 19): Repair the Mountain symbol and matching base pocket. The mesh validator still blocks invalid printable exports.
 

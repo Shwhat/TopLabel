@@ -218,13 +218,23 @@ function dxfText(model) {
   return o.join('\n') + '\n';
 }
 // a picture of the 3D preview, 1600 pixels wide; without WebGL, a picture of the top view
-async function pngImage(model, name) {
+async function pngImage(model, name, transparent = false) {
   if(VIEW_DOC && VIEW_DOC.kind!==L.kind && L.kind!=='drawers') throw new Error('Select the matching work-area view before exporting a PNG.');
   if (V3.renderer) {
     const r = V3.renderer, el = r.domElement, w0 = el.clientWidth || 800, h0 = el.clientHeight || 600, W = 1600, H = Math.round(W * h0 / w0);
-    r.setSize(W, H, false); V3.camera.aspect = W / H; V3.camera.updateProjectionMatrix(); paint3D();
-    const blob = await new Promise(res => el.toBlob(res, 'image/png'));
-    r.setSize(w0, h0, false); size3D(); paint3D();
+    const background = V3.scene.background;
+    let encoded;
+    try {
+      r.setSize(W, H, false);
+      if (transparent) V3.scene.background = null;
+      r.render(V3.scene, V3.camera);
+      encoded = new Promise(resolve => el.toBlob(resolve, 'image/png'));
+    } finally {
+      V3.scene.background = background;
+      size3D();
+      paint3D();
+    }
+    const blob = await encoded;
     if (blob) return blob;
   }
   const svg = svgTopView(model, name), img = new Image(), b = gBounds(model.outline), k = 1600 / (b.w + 2);
@@ -247,7 +257,7 @@ function exportBaseName(l = L) {
   return safeFile(n || 'label');
 }
 // one export file for a built label: { name, blob }
-async function exportFile(l, model, meshes, fmt, thumb) {
+async function exportFile(l, model, meshes, fmt, thumb, transparent = false) {
   const base = exportBaseName(l), name = l.set ? fixDashes(l.set.name) : labelTitle(l);
   if(!['svg','dxf','png'].includes(fmt)) validatePrintableMeshes(meshes);
   if (fmt === 'stl') return { name: base + '.stl', blob: new Blob([stlBinary(meshes, name)], { type: 'model/stl' }) };
@@ -260,11 +270,11 @@ async function exportFile(l, model, meshes, fmt, thumb) {
   if (fmt === 'amf') return { name: base + '.amf', blob: new Blob([amfXML(meshes, name)], { type: 'application/x-amf' }) };
   if (fmt === 'svg') return { name: base + '.svg', blob: new Blob([svgTopView(model, name)], { type: 'image/svg+xml' }) };
   if (fmt === 'dxf') return { name: base + '.dxf', blob: new Blob([dxfText(model)], { type: 'application/dxf' }) };
-  if (fmt === 'png') return { name: base + '.png', blob: await pngImage(model, name) };
+  if (fmt === 'png') return { name: base + '.png', blob: await pngImage(model, name, transparent) };
   return { name: base + '.3mf', blob: await bambu3MF(meshes, { bed: PREFS.bed, name, colors: PREFS.colors3mf !== false, thumb }) };
 }
 // build the export file for the current label and download it
-async function exportLabel(fmt = PREFS.exportFmt) {
+async function exportLabel(fmt = PREFS.exportFmt, transparent = false) {
   if (L.kind === 'drawers') {
     if (fmt !== 'bambu') { flash('Drawer systems export as Bambu Studio 3MF only.'); return null; }
     return exportDrawers();
@@ -274,7 +284,7 @@ async function exportLabel(fmt = PREFS.exportFmt) {
   if (fmt === 'png' && VIEW_DOC && VIEW_DOC.kind !== L.kind) {
     flash('Select the matching work-area view before exporting a PNG.'); return null;
   }
-  const file = await exportFile(L, MODEL, MESHES, fmt, fmt === 'bambu' ? await snapshotPNG() : null);
+  const file = await exportFile(L, MODEL, MESHES, fmt, fmt === 'bambu' ? await snapshotPNG() : null, transparent);
   download(file.name, file.blob);
   flash('Exported ' + file.name);
   return file;

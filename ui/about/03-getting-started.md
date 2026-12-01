@@ -29,7 +29,7 @@ On a new server the symbol library downloads by itself when the server starts. T
 | Pick a set | Sets panel, Sets view |
 | Make a basic land or watermark label | Sets panel, Lands and watermarks view |
 | Change size, layout, symbol, text, depth or colors | Properties panel |
-| Change the filament colors | Label menu, Filament colors |
+| Change the filament colors | Properties, Colors, Filament colors |
 | Export | Export menu |
 | Open a saved design or project | Saved labels panel, or File, Open saved design or project |
 | Save the three project tabs together | File, Save project |

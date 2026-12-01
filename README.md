@@ -34,10 +34,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.29.0 (November 30, 2026)**
+**Highlights through v0.30.0 (November 30, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.30.0** | Assembly settings, divider group controls, example card snapping, transparent 3D PNGs, angled pull blending and anti-tip guides. |
 | **0.29.0** | Project download fallback, Mountain mesh repair, settings import with label assignments, slot-snapped preview positioning, automatic divider height, and a 3D orientation cube. |
 | **0.28.2** | Protect saved data after read failures; preserve newer unsaved edits and the active project after rejected imports; invalidate stale drawings; improve handle clearance and fillet validation; repair inconsistent mesh winding and block invalid printable exports. |
 | **0.28.1** | Narrower frameless fronts preserve housing wall thickness; aligned front, holder and tray bottoms; fitted project labels and holders. |

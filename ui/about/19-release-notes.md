@@ -2,6 +2,14 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.30.0 (2026-11-30): Assembly controls and print previews
+
+- Move the starting preset and front controls into Assembly. Offer Surface and Recessed, and preserve saved front geometry until a new style is selected.
+- Group divider part visibility and opacity, collapse drawer opening controls, and snap the example card to a divider when selected.
+- Add angled pull grip blending and improve handle rendering at the drawer front.
+- Add transparent backgrounds for 3D PNG exports, remove duplicate menu entries and trim the Properties panel.
+- Add housing anti-tip guides above the drawer side walls.
+
 ## 0.29.0 (2026-11-30): Project saves, divider controls and 3D navigation
 
 - Download project files when the native file picker is unavailable. Keep server storage and supported native file saving available.

@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.30.0": {
+      "reason": "Assembly settings and the grouped visibility tree have changed, and the new anti-tip guides can be seen in the preview.",
+      "screenshots": ["drawer-assembly", "drawer-preview-positions", "drawer-front-styles", "workspace-visibility"]
+    },
     "0.29.0": {
       "reason": "The 3D orientation cube, divider slot selector, automatic divider height and simplified part names change the visible drawer workspace.",
       "screenshots": [

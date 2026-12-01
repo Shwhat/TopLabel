@@ -7,8 +7,8 @@ TopLabel has a menu bar, the Sets panel on the left, the work area in the middle
 | Menu | Items |
 |---|---|
 | File | New label, New divider, New drawer system, Open saved design or project, Open project or settings file, Save, Save as, Save project, Rename label, Delete saved label |
-| Edit | Undo, Redo, Add a set symbol row, Add a text row, Add a set code row, Add a mana symbols row, Add a symbol grid row, Reset label to defaults |
-| Label | Size, Layout, Save layout, Make layout the default, Manage layouts, Depth, Save depth profile, Save size preset, Save divider shape, Manage presets, Filament colors, Two-tone symbol on or off |
+| Edit | Undo, Redo, Reset label to defaults |
+| Label | Manage presets |
 | Library | Refresh library, Library information, Fonts, Upload SVG symbol, Upload font, Uploads, Show sets, Show lands and watermarks |
 | Export | Export (the dialog), Export drawer 3MF, Export many, and one item per format |
 | View | 2D layout, 3D preview, Both views, Fit the label in the view, Front of the divider (2D), Back of the divider (2D), Layout guides on or off, Dark theme on or off, Preview background colors, show or hide each panel |
@@ -59,7 +59,7 @@ The three panels (Sets, Properties, Saved labels) sit in three docks: left, righ
 
 Under **Model visibility and opacity**, **Preview positions** selects a drawer by its row-column name. **Drawer opening** ranges from closed at 0% to the full tray length at 100%, with a millimeter option. Switching units keeps the physical position. Drawer 1-1 starts 50% open and the others closed. Saved preview positions are restored when a project opens.
 
-Each drawer has its own **Divider slot**, **Divider lift**, **Card depth from front**, and **Card lift** controls. Divider slots are numbered from the front. Previously saved divider depths snap to the nearest slot when a project opens. Card depth and lift support percent or millimeters. Lift is measured upward from the seated position. The divider and example card follow the drawer as it opens. Enable divider slots to show its controls.
+Expand **Drawer**, **Divider**, or **Example card** in Preview positions to see its controls. The drawer selector stays visible above those groups. Each drawer has its own **Divider slot**, **Divider lift**, **Card depth from front**, and **Card lift** controls. Divider slots are numbered from the front. Previously saved divider depths snap to the nearest slot when a project opens. Card depth and lift support percent or millimeters. Lift is measured upward from the seated position. The example card starts in front of the divider. Enable **Snap to divider front** to follow the divider when you change slots. Turning it off makes manual card depth available again. The divider and example card follow the drawer as it opens. Enable divider slots to show its controls.
 
 The controls update the preview directly and keep the camera. **Reset this drawer** restores its initial opening and the original divider and card positions. Settings save with the project. Printable meshes retain their original placement; existing current-view image exports reflect the visible view.
 
@@ -67,7 +67,7 @@ The controls update the preview directly and keep the camera. **Reset this drawe
 
 **Model visibility and opacity** in Properties lists every part of the preview with a checkbox and an opacity slider, followed by preview-only items such as preview cards, magnets and magnet cavities. **Show all** and **Hide all** at the top of the list act on every entry; hiding does not change opacity.
 
-Right-click a row of the list, or a part in the 3D preview, to open its menu:
+Each divider has a group with its own visibility and opacity. Expand its parts to change the base, symbols, or text individually. Turning the parent back on restores the child visibility choices. Parent opacity multiplies each part's opacity. Right-click a part row or a part in the 3D preview to open its menu:
 
 | Item | What it does |
 |---|---|

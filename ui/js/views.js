@@ -48,7 +48,17 @@ const LAYERS_OFF = new Set();
 const LAYER_OPACITY = new Map(), CARD_TEXTURES = new Map();
 const BUILTIN_CARD_BACK_URL = '/card-back.png';
 let MAGNET_VISIBILITY = null;
-const layerVisible = key => key === 'preview-magnets' && VIEW_DOC && VIEW_DOC.kind === 'drawers' ? (MAGNET_VISIBILITY === null ? VIEW_DOC.drawers.showMagnets : MAGNET_VISIBILITY) : !LAYERS_OFF.has(key);
+function dividerLayerGroup(key) {
+  if (VIEW_DOC?.kind === 'divider') return key === 'divider-preview' ? null : 'divider-preview';
+  return key.match(/^divider-\d+(?=-)/)?.[0] || null;
+}
+function layerVisible(key) {
+  if (key === 'preview-magnets' && VIEW_DOC?.kind === 'drawers') return MAGNET_VISIBILITY ?? VIEW_DOC.drawers.showMagnets;
+  return !LAYERS_OFF.has(key) && !LAYERS_OFF.has(dividerLayerGroup(key));
+}
+function layerOpacity(key) {
+  return (LAYER_OPACITY.get(key) ?? 1) * (LAYER_OPACITY.get(dividerLayerGroup(key)) ?? 1);
+}
 const previewLayerKey = m => m.role==='magnet-preview'?'preview-magnets':m.role==='cavity-preview'?'preview-cavities':m.role==='card-preview'?'preview-cards':m.key;
 const surfaceDark = () => document.documentElement.dataset.surface === 'dark';
 
@@ -76,7 +86,7 @@ function draw2D() {
   const w = num(VIEW_DOC.size.w, 76), h = num(VIEW_DOC.size.h, 100), pad = Math.max(w, h) * 0.1, back = backView();
   svg.setAttribute('viewBox', `${-w / 2 - pad} ${-h / 2 - pad} ${w + pad * 2} ${h + pad * 2}`);
   const g = [];
-  const parts = VIEW_MODEL.parts.filter(p => !LAYERS_OFF.has(p.key));
+  const parts = VIEW_MODEL.parts.filter(p => layerVisible(p.key));
   const base = parts.find(p => p.key === 'base');
   g.push(`<g ${back ? 'transform="scale(-1 1)"' : ''}>`);
   if (base) g.push(`<path class="v2base" d="${gPathD(back ? base.slabs[0].paths : base.slabs[base.slabs.length - 1].paths)}" fill="${slotColor(base.slot)}"/>`);
@@ -182,7 +192,7 @@ function updateViewCube() {
 function init3D() {
   const host = $('#view3d'); if (V3.renderer || !host) return;
   let r;
-  try { r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); } catch (e) { host.innerHTML = '<div class="v3msg">The 3D preview needs WebGL, which this browser does not offer. The 2D layout and the exports still work.</div>'; return; }
+  try { r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); } catch (e) { host.innerHTML = '<div class="v3msg">The 3D preview needs WebGL, which this browser does not offer. The 2D layout and the exports still work.</div>'; return; }
   r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   host.appendChild(r.domElement);
   const scene = new THREE.Scene();
@@ -209,7 +219,7 @@ function draw3D() {
     if (!layerVisible(layer)) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
     const ng = geo.toNonIndexed(); ng.computeVertexNormals(); geo.dispose();
-    const opacity=LAYER_OPACITY.has(layer)?LAYER_OPACITY.get(layer):1;
+    const opacity = layerOpacity(layer);
     let texture=null;
     if(m.role==='card-preview' && VIEW_DOC && VIEW_DOC.kind==='drawers' && VIEW_DOC.drawers.cardImage) {
       const image=VIEW_DOC.drawers.cardImage==='__builtin_wubrg'?{id:'__builtin_wubrg',url:BUILTIN_CARD_BACK_URL}:null;
@@ -226,7 +236,7 @@ function draw3D() {
         }
       }
     }
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?(texture?'#ffffff':'#bd9b67'):slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1 });
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?(texture?'#ffffff':'#bd9b67'):slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
     const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; mesh.userData.previewSource = m.previewSource || m; mesh.userData.previewOffset = m.previewOffset || [0,0,0]; V3.group.add(mesh);
   }
   const key = workViewKind();
@@ -287,7 +297,25 @@ function renderPartToggles() {
   if(!VIEW_MODEL) { el.innerHTML=''; return; }
   rememberPropertyDetails(el);
   const items=partToggleItems();
-  el.innerHTML=previewPositionControls()+`<div class="btnrow"><button class="btn small" type="button" data-layers="show">Show all</button><button class="btn small" type="button" data-layers="hide">Hide all</button></div>`+[...items].map(([key,p])=>`<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key)?'checked':''}><i style="background:${p.color}"></i>${esc(p.name)}</label><label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.has(key)?LAYER_OPACITY.get(key):1)*100)}" aria-label="${esc(p.name)} opacity"></label></div>`).join('');
+  const opacityControl = (key, name) => `<label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.get(key) ?? 1)*100)}" aria-label="${esc(name)} opacity"></label>`;
+  const groups = new Map(), rows = [];
+  for (const [key, part] of items) {
+    const group = dividerLayerGroup(key);
+    const partRow = `<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${LAYERS_OFF.has(key) || (!group && !layerVisible(key)) ? '' : 'checked'}><i style="background:${part.color}"></i>${esc(group && (key === 'base' || /-base$/.test(key)) ? 'Base' : part.name)}</label>${opacityControl(key, part.name)}</div>`;
+    if (!group) { rows.push(partRow); continue; }
+    if (!groups.has(group)) {
+      const name = group === 'divider-preview' ? 'Divider' : `Divider ${part.name.split(' ').at(-1)}`;
+      groups.set(group, {key: group, name, children: []});
+      rows.push(groups.get(group));
+    }
+    groups.get(group).children.push(partRow);
+  }
+  const list = rows.map(row => {
+    if (typeof row === 'string') return row;
+    const {key} = row;
+    return `<div class="part-group"><div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key) ? 'checked' : ''}>${esc(row.name)}</label>${opacityControl(key, row.name)}</div><details data-pos="parts:${esc(key)}"><summary>${esc(row.name)} parts</summary>${row.children.join('')}</details></div>`;
+  }).join('');
+  el.innerHTML = previewPositionControls() + '<div class="btnrow"><button class="btn small" type="button" data-layers="show">Show all</button><button class="btn small" type="button" data-layers="hide">Hide all</button></div>' + list;
   syncPropertyTree($('#props'));
 }
 // show or hide entries of the Model visibility list; hiding never changes opacity
@@ -296,7 +324,14 @@ function setLayerVisible(key,on) {
 }
 function showLayers(mode,key) {
   const keys=[...partToggleItems().keys()];
-  for(const k of keys) setLayerVisible(k,mode==='show'?true:mode==='hide'?false:mode==='only'?k===key:mode==='hideone'&&k===key?false:layerVisible(k));
+  if (mode === 'hideone') setLayerVisible(key, false);
+  else {
+    const parent = mode === 'only' ? dividerLayerGroup(key) : null;
+    for (const group of new Set(keys.map(dividerLayerGroup).filter(Boolean))) {
+      setLayerVisible(group, mode === 'show' || (mode === 'only' && (group === key || group === parent)));
+    }
+    for (const k of keys) setLayerVisible(k, mode === 'show' || (mode === 'only' && (k === key || dividerLayerGroup(k) === key)));
+  }
   draw2D(); draw3D(); renderPartToggles();
 }
 const PREVIEW_LAYERS=['preview-magnets','preview-cavities','preview-cards'];

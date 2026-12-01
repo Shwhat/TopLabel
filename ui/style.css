@@ -342,3 +342,4 @@ details.ipos summary{cursor:pointer;color:var(--muted);font-size:11.5px}
 .tree-actions{position:sticky;top:0;background:var(--panel);z-index:1;padding:4px 0}
 .tree-section-actions{float:right;display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:8px;vertical-align:middle}
 .tree-section-actions .btn{font-size:10px;padding:1px 4px;font-weight:normal}
+.part-group{margin:4px 0}.part-group > details{margin-inline-start:12px}.part-group summary{cursor:pointer}
