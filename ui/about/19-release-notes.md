@@ -1,6 +1,6 @@
 # Release notes
 
-### Unreleased: ManaWorks Forge
+## 0.33.0 (unreleased) ManaWorks Forge
 
 - Adopts the ManaWorks identity for the workspace and newly generated exports. Existing installations, project format identifiers and designs carry forward.
 - Adds two built-in Arcane Core symbols to the Layout symbol source menu.

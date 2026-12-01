@@ -30,7 +30,7 @@
 
 ## What is ManaWorks Forge?
 
-ManaWorks Forge turns Magic: The Gathering set symbols into customizable, 3D-printable labels, patterned card dividers and complete modular drawer systems. Pick a set, customize the design, preview it in 2D or 3D, then export printable parts for your slicer. No manual drawing of set symbols or text is required.
+ManaWorks Forge designs parametric card storage for Magic: The Gathering, including interchangeable drawers, patterned dividers and customizable labels. Pick a set, customize the design, preview it in 2D or 3D, then export printable parts for your slicer. No manual drawing of set symbols or text is required.
 
 Design individual toploader replacements or build an entire card catalog with interchangeable drawers, coordinated labels, dividers and housings. Generate paper-sized engineering sheets, review model measurements and export multicolor printable parts. The browser-based workspace runs on your own server and keeps saved projects, profiles and preferences there.
 

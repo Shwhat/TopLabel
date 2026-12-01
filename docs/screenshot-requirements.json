@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.33.0": {
+      "reason": "The Forge identity changes workspace and sign-in chrome, and engineering sheets now carry a Forge footer.",
+      "screenshots": ["forge-workspace", "forge-sign-in", "forge-drawing"]
+    },
     "0.32.0": {
       "reason": "Toploader settings, drawer groups, and handle finishing change the visible assembly workspace and preview.",
       "screenshots": ["drawer-assembly", "drawer-handles", "project-labels", "drawer-preview-positions", "workspace-visibility"]

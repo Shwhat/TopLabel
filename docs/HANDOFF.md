@@ -1,6 +1,10 @@
-# TopLabel handoff
+# ManaWorks Forge handoff
 
-Version 0.32.0, 2026-11-30. This document is updated with every build.
+Version 0.33.0 is in review.
+
+## ManaWorks Forge identity and symbols in 0.33.0
+
+Run `python tools/brand.py` after synchronizing the pinned tokens and SVGs in `assets/brand`. The two built-in sources live in the app bundle, so replacing the downloaded library cannot remove them. The project format, cookie, browser storage prefix and deployment identifiers retain their existing values. See the [implementation tracker](IMPLEMENTATION_PROGRESS.md) for evidence and the rollout gate.
 
 ## Top loader locking and hardware in 0.32.0
 
@@ -56,7 +60,7 @@ Implemented item 1 of `UPGRADE_BUGS_AND_UPGRADES.md`. Housing side, top, bottom 
 
 ## Project
 
-TopLabel is a self-hosted web app that makes 3D-printable Magic: The Gathering storage labels (the main use is a 76 x 100 x 3 mm toploader replacement) and drawer dividers (default shape from Devon's Card catalog divider, 71.92 x 72 x 2.16 mm). Picking a set builds the label from the mtg-vectors set symbol and Scryfall set data; it exports to a Bambu Studio and OrcaSlicer 3MF with each part on its filament slot, a standard 3MF, STL and STL per color. Owner: Devon. Repository: github.com/Shwhat/TopLabel. The approved specification is `TopLabel-spec.md` in the project.
+ManaWorks Forge is the self-hosted [ManaWorks](https://github.com/Shwhat/ManaWorks) workspace for designing printable labels, dividers and parametric card drawers. It generates engineering drawings from current geometry and exports printable parts for slicers. The set library uses Scryfall and mtg-vectors. Source control remains in [Shwhat/TopLabel](https://github.com/Shwhat/TopLabel). The original specification remains `TopLabel-spec.md`.
 
 The design follows the program-design-guide skill (OpenSchem structure and theme), the About section follows program-about-guide, and deployment follows docker-server-setup.
 
