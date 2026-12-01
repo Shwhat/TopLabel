@@ -68,7 +68,7 @@ Missing Scryfall icons do not stop a refresh; those sets show "No symbol".
 | Choose a file. / Choose at least one set, land or watermark. | Uploading without a file; Export many with nothing ticked |
 | The file is not an SVG image. / The SVG is larger than 2 MB. | Upload SVG symbol with a wrong or too large file |
 | The file is not a font. Upload a TTF, OTF or WOFF file. / WOFF2 fonts cannot be used. Upload the TTF, OTF or WOFF file of the font. / The font is larger than 8 MB. | Upload font with a wrong or too large file |
-| Uploads need the TopLabel server | Uploading in a page opened without the server |
+| Uploads need the ManaWorks Forge server | Uploading in a page opened without the server |
 | The library has no sets yet | Export many before the library is downloaded |
 | Refresh the library first; the demo labels use its symbols | Opening the demos before the library is downloaded |
 | That set is not in the library | A demo label's set is missing |

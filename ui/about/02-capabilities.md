@@ -1,6 +1,6 @@
 # Capabilities
 
-This page lists what TopLabel does in the current version, followed by what is planned.
+This page lists what ManaWorks Forge does in the current version, followed by what is planned.
 
 ## Available now
 
@@ -12,6 +12,7 @@ This page lists what TopLabel does in the current version, followed by what is p
 - Matches Scryfall set codes to mtg-vectors symbols through the mtg-vectors code aliases and routes, so promo and token sets show the symbol of their main set.
 - Keeps the current library if a refresh fails.
 - Basic land symbols (Plains, Island, Swamp, Mountain, Forest, Wastes) and every mtg-vectors watermark.
+- Choose either built-in ManaWorks Arcane Core symbol without downloading a library.
 - Upload your own SVG symbols and fonts (TTF, OTF, WOFF), shared with everyone on the server.
 
 ### Sets panel

@@ -1,8 +1,8 @@
 {
   "name": "toplabel",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "private": true,
-  "description": "3D-printable Magic: The Gathering storage labels from set symbols",
+  "description": "Design printable card storage, labels, dividers and drawers, and generate engineering drawings",
   "type": "module",
   "scripts": {
     "build:manifold": "node tools/bundle-manifold.mjs",

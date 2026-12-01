@@ -8,7 +8,7 @@
 - A sign-in lasts 30 days and is extended while it is used.
 - After 5 wrong passwords for a user name, or 30 failed attempts from one address, sign-in is refused for a few minutes.
 - File, Change password (or the account menu) asks for the current password and a new one twice. Changing the password signs out every other browser.
-- Sign out ends the sign-in in this browser. If the open label has unsaved changes, TopLabel asks first.
+- Sign out ends the sign-in in this browser. If the open label has unsaved changes, ManaWorks Forge asks first.
 
 ## What is saved where
 
@@ -22,7 +22,7 @@
 | Uploaded SVG symbols and fonts | On the server | Yes |
 | Symbol library | On the server | Yes |
 
-When TopLabel opens, it reopens the label that was open last, with its unsaved changes. A label never saved shows "(not saved)" next to its name.
+When ManaWorks Forge opens, it reopens the label that was open last, with its unsaved changes. A label never saved shows "(not saved)" next to its name.
 
 ## Saving labels
 

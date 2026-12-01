@@ -6,6 +6,8 @@ vendor/SVGLoader.js
 vendor/opentype.min.js
 vendor/clipper.js
 vendor/manifold.js
+js/brand-data.js
+js/brand.js
 js/core.js
 js/presets.js
 js/host.js

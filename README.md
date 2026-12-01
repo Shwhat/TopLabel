@@ -1,10 +1,11 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="TopLabel - Design it. Print it. Organize it." width="100%">
+  <img src="docs/assets/banner.svg" alt="ManaWorks Forge - Collect. Create. Organize. Build." width="100%">
 </p>
 
-<h1 align="center">TopLabel</h1>
+<h1 align="center">ManaWorks Forge</h1>
 <p align="center"><strong>Self-hosted design software for 3D-printable Magic: The Gathering card storage.</strong></p>
 
+<p align="center">Part of <a href="https://github.com/Shwhat/ManaWorks">ManaWorks</a> &middot; Collect. Create. Organize. Build.</p>
 <p align="center"><a href="https://shwhat.github.io/TopLabel/"><strong>Official project website</strong></a></p>
 
 <p align="center">
@@ -27,9 +28,9 @@
   <a href="https://github.com/Shwhat/TopLabel/issues">Report an issue</a>
 </p>
 
-## What is TopLabel?
+## What is ManaWorks Forge?
 
-TopLabel turns Magic: The Gathering set symbols into customizable, 3D-printable labels, patterned card dividers and complete modular drawer systems. Pick a set, customize the design, preview it in 2D or 3D, then export printable parts for your slicer. No manual drawing of set symbols or text is required.
+ManaWorks Forge designs parametric card storage for Magic: The Gathering, including interchangeable drawers, patterned dividers and customizable labels. Pick a set, customize the design, preview it in 2D or 3D, then export printable parts for your slicer. No manual drawing of set symbols or text is required.
 
 Design individual toploader replacements or build an entire card catalog with interchangeable drawers, coordinated labels, dividers and housings. Generate paper-sized engineering sheets, review model measurements and export multicolor printable parts. The browser-based workspace runs on your own server and keeps saved projects, profiles and preferences there.
 
@@ -59,7 +60,7 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 
 | Feature | What you can do |
 | --- | --- |
-| **Set and symbol library** | Search and filter Magic sets from Scryfall; use mtg-vectors symbols, rarity variants, basic lands, watermarks and mana symbols. Refresh the cached library on demand. |
+| **Set and symbol library** | Choose built-in Arcane Core symbols or search and filter Magic sets from Scryfall; use mtg-vectors symbols, rarity variants, basic lands, watermarks and mana symbols. Refresh the cached library on demand. |
 | **Automatic label design** | Generate set-name and code labels, including toploader replacements (76 x 100 mm), card sizes, tiles and custom dimensions. Text wraps and scales automatically. |
 | **Custom layouts** | Arrange text, symbols, set codes, mana pips and symbol grids in rows; drag, rotate, scale and nudge individual items. Save named layouts. |
 | **Custom artwork and fonts** | Upload SVG symbols or TTF, OTF and WOFF fonts; choose from 33 bundled font families and detailed, silhouette or two-tone symbols. |
@@ -217,7 +218,7 @@ The example assumes a CLI installation with the default directory and an existin
 
 ## Documentation
 
-The complete user guide is available inside TopLabel under **Help → About TopLabel**. The source pages are available below.
+The complete user guide is available inside ManaWorks Forge under **Help → About ManaWorks Forge**. The source pages are available below.
 
 | Resource | Description |
 | --- | --- |
@@ -280,8 +281,8 @@ node tools/screenshot-checklist.mjs --check
 
 ## Support and feedback
 
-Star the repository if TopLabel is useful. Report bugs or suggest improvements through [GitHub Issues](https://github.com/Shwhat/TopLabel/issues). Include the application version, design type, steps to reproduce and relevant logs or screenshots; remove private details and credentials.
+Star the repository if ManaWorks Forge is useful. Report bugs or suggest improvements through [GitHub Issues](https://github.com/Shwhat/TopLabel/issues). Include the application version, design type, steps to reproduce and relevant logs or screenshots; remove private details and credentials.
 
 ## Licenses and acknowledgments
 
-TopLabel bundles three.js (MIT), opentype.js (MIT), Clipper (Boost Software License), Manifold (Apache 2.0) and 33 font families from Fontsource (SIL Open Font License); license files are in `ui/vendor` and `assets/fonts`. Set symbols are downloaded from mtg-vectors (Mozilla Public License 2.0) and set data from Scryfall. Magic: The Gathering symbols are property of Wizards of the Coast. TopLabel is not affiliated with Wizards of the Coast, Scryfall or mtg-vectors.
+ManaWorks Forge bundles three.js (MIT), opentype.js (MIT), Clipper (Boost Software License), Manifold (Apache 2.0) and 33 font families from Fontsource (SIL Open Font License); license files are in `ui/vendor` and `assets/fonts`. Set symbols are downloaded from mtg-vectors (Mozilla Public License 2.0) and set data from Scryfall. Magic: The Gathering symbols are property of Wizards of the Coast. ManaWorks Forge is not affiliated with Wizards of the Coast, Scryfall or mtg-vectors.

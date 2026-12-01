@@ -32,10 +32,10 @@ async function makeZip(files, mime = 'application/zip') {
 }
 
 // ---------- STL ----------
-function stlBinary(meshes, name = 'TopLabel') {
+function stlBinary(meshes, name = '') {
   const n = meshes.reduce((s, m) => s + m.idx.length / 3, 0);
   const buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
-  const head = enc(('TopLabel ' + name).slice(0, 79)); new Uint8Array(buf, 0, head.length).set(head);
+  const head = enc((name ? BRAND.name + ' ' + name : BRAND.name)); new Uint8Array(buf, 0, 80).set(head.subarray(0, 79));
   dv.setUint32(80, n, true); let o = 84;
   for (const m of meshes) {
     const p = m.pos, I = m.idx;
@@ -87,13 +87,13 @@ async function bambuProject(objects, opt) {
   const bed = opt.bedSize || BEDS.find(b => b.id === opt.bed) || BEDS[0];
   const nPlates = Math.max(1, ...objects.map(o => (o.plate || 0) + 1)), cols = Math.ceil(Math.sqrt(nPlates));
   const plateOrigin = i => [(i % cols) * bed.w * 1.2, -Math.floor(i / cols) * bed.h * 1.2];
-  const name = xmlEsc(opt.name || 'TopLabel');
+  const name = xmlEsc(opt.name || BRAND.name);
   let meshId = 0; const meshObjs = [], asms = [];
   objects.forEach((o, oi) => {
     const B = meshBounds(o.meshes), cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2, hz = (B.z1 - B.z0) / 2;
     const ids = o.meshes.map(m => { meshId++; meshObjs.push(`<object id="${meshId}" p:UUID="${uuid(meshId)}" type="model">${meshXML(m, -cx, -cy, -B.z0 - hz)}</object>`); return meshId; });
     const [px, py] = plateOrigin(o.plate || 0);
-    asms.push({ o, ids, hz, tx: `1 0 0 0 1 0 0 0 1 ${f6(px + (o.x === undefined ? bed.w / 2 : o.x))} ${f6(py + (o.y === undefined ? bed.h / 2 : o.y))} ${f6(hz)}`, name: xmlEsc(o.name || 'TopLabel') });
+    asms.push({ o, ids, hz, tx: `1 0 0 0 1 0 0 0 1 ${f6(px + (o.x === undefined ? bed.w / 2 : o.x))} ${f6(py + (o.y === undefined ? bed.h / 2 : o.y))} ${f6(hz)}`, name: xmlEsc(o.name || BRAND.name) });
   });
   asms.forEach((a, i) => { a.id = meshId + 1 + i; });
   const objModel = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p">\n<metadata name="BambuStudio:3mfVersion">1</metadata>\n<resources>\n${meshObjs.join('\n')}\n</resources>\n<build/>\n</model>`;
@@ -104,7 +104,7 @@ async function bambuProject(objects, opt) {
  <metadata name="CreationDate">${today}</metadata>
  <metadata name="ModificationDate">${today}</metadata>
  <metadata name="Title">${name}</metadata>
- <metadata name="Designer">TopLabel ${APP_VERSION}</metadata>
+ <metadata name="Designer">${BRAND.name} ${APP_VERSION}</metadata>
  <resources>
 ${asms.map(a => `  <object id="${a.id}" p:UUID="${uuid(a.id)}" type="model"><components>${a.ids.map((id, k) => `<component p:path="/3D/Objects/object_1.model" objectid="${id}" p:UUID="${uuid(a.id * 100 + k)}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>`).join('')}</components></object>`).join('\n')}
  </resources>
@@ -165,7 +165,7 @@ async function standard3MF(meshes, opt) {
   const mats = slots.map(s => `<base name="${xmlEsc(slotName(s))}" displaycolor="${slotColor(s).toUpperCase()}FF"/>`).join('');
   const objs = meshes.map((m, i) => `<object id="${i + 2}" type="model" name="${xmlEsc(m.name)}" pid="1" pindex="${slots.indexOf(m.slot)}">${meshXML(m, -cx, -cy, -B.z0)}</object>`).join('\n');
   const items = meshes.map((m, i) => `<item objectid="${i + 2}" transform="1 0 0 0 1 0 0 0 1 ${f6(bed.w / 2)} ${f6(bed.h / 2)} 0"/>`).join('');
-  const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Title">${xmlEsc(opt.name || 'TopLabel')}</metadata>\n<metadata name="Application">TopLabel ${APP_VERSION}</metadata>\n<resources>\n<basematerials id="1">${mats}</basematerials>\n${objs}\n</resources>\n<build>${items}</build>\n</model>`;
+  const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Title">${xmlEsc(opt.name || BRAND.name)}</metadata>\n<metadata name="Application">${BRAND.name} ${APP_VERSION}</metadata>\n<resources>\n<basematerials id="1">${mats}</basematerials>\n${objs}\n</resources>\n<build>${items}</build>\n</model>`;
   const rels = `<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`;
   return makeZip([{ name: '[Content_Types].xml', data: CT_XML }, { name: '_rels/.rels', data: rels }, { name: '3D/3dmodel.model', data: model }], 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml');
 }
@@ -174,7 +174,7 @@ async function standard3MF(meshes, opt) {
 const hex3 = c => { const v = parseInt(String(c).replace('#', ''), 16) || 0; return [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; };
 // OBJ with a material file: one object per part, one material per filament slot
 function objFiles(meshes, base) {
-  const out = [`# TopLabel ${APP_VERSION}`, `mtllib ${base}.mtl`]; let off = 1;
+  const out = [`# ${BRAND.name} ${APP_VERSION}`, `mtllib ${base}.mtl`]; let off = 1;
   for (const m of meshes) {
     out.push(`o ${m.name.replace(/\s+/g, '_')}`, `usemtl slot_${m.slot}`);
     for (let i = 0; i < m.pos.length; i += 3) out.push(`v ${f6(m.pos[i])} ${f6(m.pos[i + 1])} ${f6(m.pos[i + 2])}`);
@@ -193,7 +193,7 @@ function amfXML(meshes, name) {
     const t = []; for (let k = 0; k < m.idx.length; k += 3) t.push(`<triangle><v1>${m.idx[k]}</v1><v2>${m.idx[k + 1]}</v2><v3>${m.idx[k + 2]}</v3></triangle>`);
     return `<object id="${i}"><metadata type="name">${xmlEsc(m.name)}</metadata><mesh><vertices>${v.join('')}</vertices><volume materialid="${m.slot}">${t.join('')}</volume></mesh></object>`;
   }).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<amf unit="millimeter" version="1.1">\n<metadata type="name">${xmlEsc(name)}</metadata>\n<metadata type="cad">TopLabel ${APP_VERSION}</metadata>\n${mats}\n${objs}\n</amf>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<amf unit="millimeter" version="1.1">\n<metadata type="name">${xmlEsc(name)}</metadata>\n<metadata type="cad">${BRAND.name} ${APP_VERSION}</metadata>\n${mats}\n${objs}\n</amf>\n`;
 }
 // the top view of the parts, in millimetres: the base, then every part on the front in its color, engraved
 // parts as outlines. For cutting machines and drawings.
@@ -346,7 +346,7 @@ async function batchExport(keys, opt, progress = () => {}) {
   }
   progress(keys.length, keys.length, null);
   if (!labels.length) { flash('Nothing to export'); return null; }
-  const stamp = new Date().toISOString().slice(0, 10), title = `TopLabel ${labels.length} labels ${stamp}`;
+  const stamp = new Date().toISOString().slice(0, 10), title = `${BRAND.name} ${labels.length} labels ${stamp}`;
   let file;
   if (opt.mode === 'project') {
     const bed = BEDS.find(b => b.id === PREFS.bed) || BEDS[0];

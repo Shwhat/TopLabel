@@ -19,7 +19,7 @@ const DEPTH_PROFILES = [
 // items: { t: 'symbol' } | { t: 'text', lines: [{ src, text }], slot } | { t: 'mana', syms: [{ c, slot, style }], size }
 const ITEM_TYPES = [['symbol', 'Set symbol'], ['text', 'Text'], ['code', 'Set code'], ['mana', 'Mana symbols'], ['grid', 'Symbol grid']];
 // a symbol item's source: the label's own symbol (src 'label'), another set, a land or watermark, or an uploaded SVG
-const SYMBOL_SOURCES = [['label', "This label's symbol"], ['set', 'Another set'], ['wm', 'Land or watermark'], ['upload', 'Uploaded SVG']];
+const SYMBOL_SOURCES = [['label', "This label's symbol"], ['set', 'Another set'], ['wm', 'Land or watermark'], ['upload', 'Uploaded SVG'], ...Object.entries(BRAND.symbols).map(([id, symbol]) => [id, symbol.name])];
 const symItem = () => ({ t: 'symbol' });
 const textItem = (src = 'name', slot = 2) => ({ t: 'text', lines: [{ src, text: '' }], slot });
 const manaItem = () => ({ t: 'mana', syms: [], size: 8 });

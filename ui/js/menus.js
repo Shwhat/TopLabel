@@ -7,8 +7,8 @@ const MENUS = {
   export: () => [['Export...', 'exportDlg', 'Ctrl+E'], ['Export many...', 'batchDlg', 'Ctrl+Shift+E'], '-', ['Export current settings', 'exportSettings'], ['Export all settings', 'exportAllSettings']],
   view: () => [['2D layout', 'view2d', '2'], ['3D preview', 'view3d', '3'], ['Both views', 'viewBoth', 'B'], ['Fit the label in the view', 'fitView', 'F'], ['Front of the divider (2D)', 'side2dFront'], ['Back of the divider (2D)', 'side2dBack'], '-', ['Layout guides on or off', 'toggleGuides', 'G'], ['Dark theme on or off', 'toggleTheme'], ['Preview background colors...', 'surfaceColors'], '-', [(PREFS.panels.left ? 'Hide' : 'Show') + ' the Sets panel', 'panelLeft'], [(PREFS.panels.right ? 'Hide' : 'Show') + ' the Properties panel', 'panelRight'], [(PREFS.panels.bottom ? 'Hide' : 'Show') + ' the Saved labels panel', 'panelBottom']],
   workspace: () => [['Manage workspaces...', 'workspaceManage'], ['Save workspace...', 'workspaceSave'], ['Reset panel layout', 'resetDock']],
-  help: () => [['Keyboard shortcuts', 'shortcuts', 'F1'], ['Open demo labels', 'demo'], '-', ['About TopLabel', 'about']],
-  account: () => [['About TopLabel', 'about'], '-', ['Change password...', 'changePassword'], ['Sign out', 'signOut']],
+  help: () => [['Keyboard shortcuts', 'shortcuts', 'F1'], ['Open demo labels', 'demo'], '-', ['About ' + BRAND.name, 'about']],
+  account: () => [['About ' + BRAND.name, 'about'], '-', ['Change password...', 'changePassword'], ['Sign out', 'signOut']],
 };
 function openMenu(el) {
   const items = MENUS[el.dataset.menu](); const dd = $('#dropdown');

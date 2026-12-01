@@ -1,6 +1,6 @@
 :root{
   --bg:#e9ebee; --panel:#f7f8fa; --panel2:#ffffff; --line:#c9ced6; --line2:#dde1e7;
-  --text:#1d232c; --muted:#5d6775; --accent:#1f5fbf; --accent-soft:#dce8fb;
+  --text:#1d232c; --muted:#5d6775; --accent:#795013; --accent-soft:#dce8fb;
   --warn:#b25d00; --err:#b3261e; --canvas:#8f969f; --sel:#1f6fff;
   --font:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
 }
@@ -12,9 +12,14 @@ input,textarea{user-select:text}
 #app{display:flex;flex-direction:column;height:100vh}
 
 /* menu bar */
-#menubar{display:flex;align-items:stretch;height:26px;background:#2b3442;color:#e8ecf2;padding:0 6px;flex:none}
+#menubar{display:flex;align-items:stretch;min-height:26px;flex-wrap:wrap;background:var(--brand-obsidian);color:var(--brand-white);padding:0 6px;flex:none}
+#app-brand{display:flex;align-items:center;gap:5px;padding:0 8px 0 0;color:var(--brand-gold);font-weight:600;white-space:nowrap}
+#app-brand img{width:21px;height:21px}
+#menubar .menu{min-height:26px}
+@media(max-width:600px){#menubar .menu{padding:0 5px}}
 .menu{padding:0 10px;display:flex;align-items:center;cursor:default}
 .menu:hover,.menu.open{background:#3d4a5d}
+#menubar :focus-visible{outline:2px solid var(--brand-teal);outline-offset:-2px}
 #docname{margin-left:auto;display:flex;align-items:center;padding-right:10px;color:#b9c3d1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu.account{border-left:1px solid #46526a;gap:6px}
 
@@ -248,7 +253,7 @@ dialog::backdrop{background:rgba(20,28,40,.35)}
   --text:#e3e7ec; --muted:#9aa5b3; --accent:#5b9bff; --accent-soft:#25395a; --canvas:#14171c; --sel:#5b9bff;
   color-scheme:dark;
 }
-:root[data-theme=dark] #menubar{background:#15181d}
+:root[data-theme=dark]{--bg:var(--brand-obsidian);--text:var(--brand-white);--accent:var(--brand-gold)}
 :root[data-theme=dark] .stab tr.srow:hover,:root[data-theme=dark] .ltab tr.lrow:hover,:root[data-theme=dark] .abtoc a:hover{background:#2c333d}
 :root[data-theme=dark] .stab tr.srow.active,:root[data-theme=dark] .ltab tr.lrow.active,:root[data-theme=dark] .abtoc a.on,:root[data-theme=dark] .seg button.on{color:#cfe0ff}
 :root[data-theme=dark] .prow label{color:#b3bdc9}

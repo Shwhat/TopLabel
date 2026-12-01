@@ -1,6 +1,6 @@
 # Fonts
 
-TopLabel has 33 font families built in. They are free to use under the SIL Open Font License and are stored with the program, so they work without the internet. Library, Fonts lists them with their styles.
+ManaWorks Forge has 33 font families built in. They are free to use under the SIL Open Font License and are stored with the program, so they work without the internet. Library, Fonts lists them with their styles.
 
 | Group | Fonts |
 |---|---|
@@ -18,7 +18,7 @@ Library, Upload font adds a font of your own: a TTF, OTF or WOFF file of up to 8
 
 ## Styles
 
-Each family has a regular style and, where the family offers them, bold, italic and bold italic. TopLabel uses the style that matches Bold and Italic in the Properties panel. When a family has no bold, the regular letters are thickened slightly; when it has no italic, the letters are slanted.
+Each family has a regular style and, where the family offers them, bold, italic and bold italic. ManaWorks Forge uses the style that matches Bold and Italic in the Properties panel. When a family has no bold, the regular letters are thickened slightly; when it has no italic, the letters are slanted.
 
 ## Characters
 

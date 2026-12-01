@@ -1,6 +1,6 @@
 # Screen layout
 
-TopLabel has a menu bar, the Sets panel on the left, the work area in the middle with the Saved labels panel under it, the Properties panel on the right and the status bar at the bottom. Panels can be moved or floated.
+ManaWorks Forge has a menu bar, the Sets panel on the left, the work area in the middle with the Saved labels panel under it, the Properties panel on the right and the status bar at the bottom. Panels can be moved or floated.
 
 ## Menu bar
 
@@ -13,9 +13,9 @@ TopLabel has a menu bar, the Sets panel on the left, the work area in the middle
 | Export | Export (the dialog), Export many, Export current settings, and Export all settings |
 | View | 2D layout, 3D preview, Both views, Fit the label in the view, Front of the divider (2D), Back of the divider (2D), Layout guides on or off, Dark theme on or off, Preview background colors, show or hide each panel |
 | Workspace | Manage workspaces, Save workspace, Reset panel layout |
-| Help | Keyboard shortcuts, Open demo labels, About TopLabel |
+| Help | Keyboard shortcuts, Open demo labels, About ManaWorks Forge |
 
-The name of the open label is shown to the right of the menus, with "(not saved)" for a label that has never been saved and "(changed)" for a saved label with changes. On the server, your user name at the far right opens the account menu: About TopLabel, Change password and Sign out.
+The name of the open label is shown to the right of the menus, with "(not saved)" for a label that has never been saved and "(changed)" for a saved label with changes. On the server, your user name at the far right opens the account menu: About ManaWorks Forge, Change password and Sign out.
 
 Commands for the open design are also available where they are used, such as the Properties panel and the work-area view controls.
 
@@ -110,7 +110,7 @@ The Workspace menu lists Design, Focused, Library and saved workspaces for quick
 
 ## About screen
 
-Help, About TopLabel opens this guide in the work area. Close it with Escape or Close.
+Help, About ManaWorks Forge opens this guide in the work area. Close it with Escape or Close.
 
 ## Expanding the settings tree
 

@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-Help, Keyboard shortcuts (F1) shows this list in TopLabel.
+Help, Keyboard shortcuts (F1) shows this list in ManaWorks Forge.
 
 ## Labels and files
 

@@ -207,7 +207,7 @@ function engineeringPages(meshes, title, settings, notes = [], captures = [], fi
     const w = Math.min(width - 2 * margin, availableH * capture.aspect), h = w / capture.aspect;
     page.image = { png: capture.png, x: (width - w) / 2, y: margin + 16 + (availableH - h) / 2, w, h };
   });
-  pages.forEach((page, i) => page.texts.push({ x: margin, y: height - margin, value: "Page " + (i + 1) + " of " + pages.length }));
+  pages.forEach((page, i) => page.texts.push({ x: margin, y: height - margin, value: BRAND.name + " | Page " + (i + 1) + " of " + pages.length }));
   for (const { page, name } of deferredViews) {
     const footer = page.texts[page.texts.length - 1];
     let rendered;
@@ -268,6 +268,7 @@ endstream`);
   }
   objects[0] = "<< /Type /Catalog /Pages 2 0 R >>";
   objects[1] = `<< /Type /Pages /Kids [${ids.map((id) => id + " 0 R").join(" ")}] /Count ${pages.length} >>`;
+  const info = objects.push(`<< /Creator (${BRAND.name}) >>`);
   let pdf = "%PDF-1.4\n";
   const offsets = [];
   objects.forEach((object, i) => {
@@ -282,7 +283,7 @@ endobj
 0 ${objects.length + 1}
 ${"0000000000 65535 f "}
 ${offsets.map((offset) => String(offset).padStart(10, "0") + " 00000 n \n").join("")}trailer
-<< /Size ${objects.length + 1} /Root 1 0 R >>
+<< /Size ${objects.length + 1} /Root 1 0 R /Info ${info} 0 R >>
 startxref
 ${start}
 %%EOF`;
@@ -729,7 +730,7 @@ async function exportDrawingPages() {
     const numbered = [];
     for (const [index, page] of pages.entries()) {
       const sheet = { ...page, texts: page.texts.slice(0, -1) };
-      sheet.texts.push({ ...page.texts.at(-1), value: "Page " + (index + 1) + " of " + pages.length });
+      sheet.texts.push({ ...page.texts.at(-1), value: BRAND.name + " | Page " + (index + 1) + " of " + pages.length });
       numbered.push(sheet);
       await drawingYield();
     }

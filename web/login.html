@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TopLabel - Sign in</title>
+<title>ManaWorks Forge - Sign in</title>
 <link rel="icon" href="/logo.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101D2B">
 <style>
-:root { --bg: #eef1f5; --card: #fff; --fg: #1d2430; --muted: #5d6878; --line: #cfd6e0; --acc: #1f6fd1; --err: #b3261e; }
-@media (prefers-color-scheme: dark) { :root { --bg: #15191f; --card: #1f252e; --fg: #e3e8ef; --muted: #98a3b3; --line: #39424f; --acc: #5b9cf0; --err: #f28b82; } }
+:root { --bg: #eef1f5; --card: #fff; --fg: #1d2430; --muted: #5d6878; --line: #cfd6e0; --acc: #795013; --err: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #101D2B; --card: #1f252e; --fg: #F4FAF9; --muted: #98a3b3; --line: #39424f; --acc: #F1BE72; --err: #f28b82; } }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; padding: 16px; }
 .card { width: 100%; max-width: 360px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 28px 28px 22px; }
@@ -21,6 +23,7 @@ label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px
 input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; }
 input:focus { outline: 2px solid var(--acc); outline-offset: -1px; }
 .go { width: 100%; margin-top: 18px; padding: 9px; border: 0; border-radius: 4px; background: var(--acc); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+@media (prefers-color-scheme: dark) { .go { color: #101D2B; } }
 .go:disabled { opacity: .6; cursor: default; }
 #msg { min-height: 20px; margin-top: 10px; color: var(--err); font-size: 13px; }
 .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
@@ -29,7 +32,7 @@ input:focus { outline: 2px solid var(--acc); outline-offset: -1px; }
 </head>
 <body>
 <form class="card" id="f" autocomplete="on">
-  <div class="brand"><img src="/logo.svg" alt=""><h1>TopLabel</h1></div>
+  <div class="brand"><img src="/logo.svg" alt=""><h1>ManaWorks Forge</h1></div>
   <div class="tabs" id="tabs"><button type="button" data-t="in" class="on">Sign in</button><button type="button" data-t="up">Create account</button></div>
   <label for="name">User name</label>
   <input id="name" name="username" autocomplete="username" required autofocus>

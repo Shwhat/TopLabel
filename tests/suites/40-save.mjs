@@ -58,7 +58,9 @@ export const tests = {
     await t.prop('depth.id', await t.eval(() => SAVED.presets.depths[0].id));
     t.eq(await t.eval(() => [L.size.w, L.size.h, L.depth.symbol.raise]), [80, 30, 2]);
     await t.act('paletteDlg');
-    await t.page.fill('#dlg input[data-n="1"]', 'Silk white'); await t.page.dispatchEvent('#dlg input[data-n="1"]', 'input');
+    const slotName = t.page.locator('#dlg input[data-n="1"]');
+    await slotName.click();
+    await slotName.fill('Silk white');
     await t.page.click('#dlg [data-add]');
     await t.page.fill('#palname', 'My AMS'); await t.page.click('#dlg [data-savep]');
     await t.confirm();

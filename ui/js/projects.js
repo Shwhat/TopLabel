@@ -185,7 +185,7 @@ function saveProject() {
       let savedName = filename;
       if (location === 'download') download(filename, contents, 'application/json');
       else {
-        const handle = await window.showSaveFilePicker({suggestedName:filename,types:[{description:'TopLabel project',accept:{'application/json':['.json']}}]});
+        const handle = await window.showSaveFilePicker({suggestedName:filename,types:[{description:BRAND.name + ' project',accept:{'application/json':['.json']}}]});
         const writable = await handle.createWritable();
         await writable.write(contents);
         await writable.close();
@@ -217,7 +217,7 @@ function openProjectFile() {
     try {
       const data=JSON.parse(await file.text());
       if (data.format === 'TopLabel settings') { openProjectSettings(data); return; }
-      if(data.format!=='TopLabel project' || !data.project || data.project.kind!=='project') throw new Error('Choose a TopLabel project or settings JSON file.');
+      if(data.format!=='TopLabel project' || !data.project || data.project.kind!=='project') throw new Error('Choose a ' + BRAND.name + ' project or settings JSON file.');
       openProject(data.project,''); PROJECT.fileSaved=true; scheduleAutosave(); flash('Opened project ' + file.name);
     } catch(e) { console.error(e); flash('Could not open project: ' + e.message); }
   };
@@ -290,9 +290,9 @@ async function exportProjectSettings(kind) {
       labels: designList('label').map(({ pid, name, doc }) => ({ pid, name, doc })),
       dividers: designList('divider').map(({ pid, name, doc }) => ({ pid, name, doc }))
     };
-    return {name:`TopLabel-${k}-settings.json`,data:JSON.stringify(data,null,2)};
+    return {name:`${BRAND.name}-${k}-settings.json`,data:JSON.stringify(data,null,2)};
   });
-  if(kind==='all') download('TopLabel-settings.zip',await makeZip(files));
+  if(kind==='all') download(BRAND.name + '-settings.zip',await makeZip(files));
   else download(files[0].name,files[0].data,'application/json');
   flash(kind==='all'?'Exported settings for all three designs.':`Exported ${kind} settings.`);
 }

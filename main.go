@@ -170,8 +170,21 @@ func (s *server) routes() http.Handler {
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	m.HandleFunc("GET /login", s.loginHTML)
 	m.HandleFunc("GET /{$}", s.appHTML)
+	m.HandleFunc("GET /manifest.webmanifest", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := assets.ReadFile("web/manifest.webmanifest")
+		w.Header().Set("Content-Type", "application/manifest+json")
+		w.Write(b)
+	})
+	for _, size := range []string{"192", "512"} {
+		name := "icon-" + size + ".png"
+		m.HandleFunc("GET /brand/"+name, func(w http.ResponseWriter, r *http.Request) {
+			b, _ := assets.ReadFile("assets/brand/" + name)
+			w.Header().Set("Content-Type", "image/png")
+			w.Write(b)
+		})
+	}
 	m.HandleFunc("GET /logo.svg", func(w http.ResponseWriter, r *http.Request) {
-		b, _ := assets.ReadFile("web/logo.svg")
+		b, _ := assets.ReadFile("assets/brand/icon.svg")
 		w.Header().Set("Content-Type", "image/svg+xml")
 		w.Write(b)
 	})
@@ -571,14 +584,14 @@ func main() {
 	}
 	s, err := newServer(cfg)
 	if err != nil {
-		log.Fatalf("TopLabel: %v", err)
+		log.Fatalf("ManaWorks Forge: %v", err)
 	}
 	if cfg.AutoRefresh && s.lib.Empty() {
-		log.Print("TopLabel: the symbol library is empty, downloading it now")
+		log.Print("ManaWorks Forge: the symbol library is empty, downloading it now")
 		s.lib.StartRefresh()
 	}
 	srv := &http.Server{Addr: cfg.Addr, Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
-	log.Printf("TopLabel %s listening on %s, data in %s, new accounts %s", version(), cfg.Addr, cfg.Data, map[bool]string{true: "on", false: "off"}[cfg.Signup])
+	log.Printf("ManaWorks Forge %s listening on %s, data in %s, new accounts %s", version(), cfg.Addr, cfg.Data, map[bool]string{true: "on", false: "off"}[cfg.Signup])
 	log.Fatal(srv.ListenAndServe())
 }
 

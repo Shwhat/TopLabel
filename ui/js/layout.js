@@ -114,6 +114,7 @@ const ownSym = it => !it.src || it.src === 'label';
 function symStyle(l, it) { return it.t !== 'grid' && ownSym(it) ? l.symbol : { style: it.style || 'detail', slot: it.slot || 2, slot2: it.slot2 || 3 }; }
 function symName(l, it) {
   if (ownSym(it)) return 'Symbol';
+  if (Object.hasOwn(BRAND.symbols, it.src)) return BRAND.symbols[it.src].name;
   if (it.src === 'set') return 'Symbol ' + (it.set || '');
   if (it.src === 'wm') return 'Symbol ' + (it.wm || '');
   const u = uploadById(it.up); return 'Symbol ' + (u ? u.name : 'upload');

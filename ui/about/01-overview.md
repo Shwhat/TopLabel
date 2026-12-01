@@ -1,6 +1,6 @@
 # Overview
 
-TopLabel is a self-hosted program that makes 3D-printable labels, dividers and configurable card drawer systems. Choose a set and TopLabel builds the label: a flat base with the set symbol and the set name and code raised or inlaid in their own filament colors, ready to export to Bambu Studio, OrcaSlicer or any other slicer.
+ManaWorks Forge is the self-hosted design and manufacturing workspace of [ManaWorks](https://github.com/Shwhat/ManaWorks). Design parametric card storage, create printable labels, dividers and drawer systems, and generate engineering drawings. Choose a set and ManaWorks Forge builds the label: a flat base with the set symbol and the set name and code raised or inlaid in their own filament colors, ready to export to Bambu Studio, OrcaSlicer or any other slicer.
 
 | Area | What it holds |
 |---|---|
@@ -26,7 +26,7 @@ The library feeds the Sets panel. Picking a set fills the open label with that s
 | Page | Covers |
 |---|---|
 | [Engineering drawings](/about/engineering-drawings) | Paper pages, views, sections, dimensions and PDF/SVG/DXF/PNG drawing exports |
-| [Capabilities](/about/capabilities) | What TopLabel can do today, and what is planned |
+| [Capabilities](/about/capabilities) | What ManaWorks Forge can do today, and what is planned |
 | [Getting started](/about/getting-started) | First sign-in and the first label |
 | [Screen layout](/about/screen-layout) | Menus, the design tree, workspaces, panels, views and the status bar |
 | [Sets and the symbol library](/about/sets-and-library) | Where symbols and sets come from, refreshing, the Sets panel |
@@ -40,6 +40,6 @@ The library feeds the Sets panel. Picking a set fills the open label with that s
 | [Keyboard shortcuts](/about/keyboard-shortcuts) | Every shortcut |
 | [Accounts and storage](/about/accounts-and-storage) | Sign-in, what is saved where, backups |
 | [Messages](/about/messages) | Every warning and error and what to do about it |
-| [Glossary](/about/glossary) | Terms used in TopLabel |
+| [Glossary](/about/glossary) | Terms used in ManaWorks Forge |
 | [Technical](/about/technical) | Architecture, installation, updates, settings and components |
 | [Release notes](/about/release-notes) | What changed in each update |

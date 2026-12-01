@@ -1,6 +1,6 @@
 # Layout rows and auto-fit
 
-The content of a label or divider is a list of rows, from top to bottom. Each row holds one or more items side by side, from left to right. TopLabel sizes every item to fit, so the same layout works for every set and every label size.
+The content of a label or divider is a list of rows, from top to bottom. Each row holds one or more items side by side, from left to right. ManaWorks Forge sizes every item to fit, so the same layout works for every set and every label size.
 
 ## Items
 

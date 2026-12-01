@@ -305,7 +305,7 @@ export const tests = {
     t.eq([data.kind,data.document.kind,data.projectDependencies.label.kind,data.projectDependencies.divider.kind],['drawers','drawers','label','divider']);
     t.ok(data.filaments.length>0,'filament settings are included');
     const all=await t.download(()=>t.menu('export','exportAllSettings'));
-    t.eq([...readZip(all.bytes).keys()],['TopLabel-label-settings.json','TopLabel-divider-settings.json','TopLabel-drawers-settings.json']);
+    t.eq([...readZip(all.bytes).keys()],['ManaWorks Forge-label-settings.json','ManaWorks Forge-divider-settings.json','ManaWorks Forge-drawers-settings.json']);
   },
   'drawer updates preserve the 3D camera': async t => {
     await t.open(); await t.act('newDrawers');
@@ -522,6 +522,7 @@ export const tests = {
     t.ok((await t.eval(()=>$('#st-msg').textContent)).includes('too wide for this curve'),'unsafe grip explains how to fix it');
     await t.prop('drawers.handleGrip',30); t.eq(await t.eval(()=>L.drawers.handleGrip),4,'oversized grip is rejected');
     await t.act('saveProject'); await t.page.selectOption('#dlg select[name="location"]','server'); await t.page.fill('#dlg input[name="name"]','Custom handle'); await t.confirm();
+    await t.page.waitForFunction(() => SAVED.labels.some(x => x.name === 'Custom handle'));
     await t.prop('drawers.handleCurve',0);
     await t.act('openDlg');
     const id=await t.eval(()=>SAVED.labels.find(x=>x.name==='Custom handle').id);
@@ -556,6 +557,7 @@ export const tests = {
     await t.prop('drawers.holderLipWidth',20); t.eq(await t.eval(()=>L.drawers.holderLipWidth),3,'lip wider than the holder permits is rejected');
     await t.prop('drawers.holderLipThickness',6); t.eq(await t.eval(()=>L.drawers.holderLipThickness),1.4,'invalid lip thickness is rejected');
     await t.act('saveProject'); await t.page.selectOption('#dlg select[name="location"]','server'); await t.page.fill('#dlg input[name="name"]','Custom holder'); await t.confirm();
+    await t.page.waitForFunction(() => SAVED.labels.some(x => x.name === 'Custom holder'));
     await t.prop('drawers.holderLipWidth',1);
     await t.act('openDlg'); const id=await t.eval(()=>SAVED.labels.find(x=>x.name==='Custom holder').id);
     await t.page.selectOption('#dlg select[name="id"]',id); await t.confirm();

@@ -1,5 +1,9 @@
 # Sets and the symbol library
 
+## Built-in ManaWorks symbols
+
+Under Properties > Layout, add or expand a Symbol item and choose ManaWorks Arcane Core or Arcane Core Ring from Source. Set its position, scale, rotation, color and depth with the normal symbol controls. Both symbols are bundled with Forge and are available independently of library refreshes. The ring and center are separate regions that share the label or divider as a base.
+
 This page covers where the symbols and set information come from, how the library is refreshed and how to use the Sets panel.
 
 ## Sources
@@ -38,7 +42,7 @@ Library, Library information shows when the library was downloaded, how many set
 
 ## How a set finds its symbol
 
-For each Scryfall set TopLabel looks for an mtg-vectors symbol in this order, and uses the first one that exists:
+For each Scryfall set ManaWorks Forge looks for an mtg-vectors symbol in this order, and uses the first one that exists:
 
 1. The symbol the mtg-vectors routes list names for the set code.
 2. The mtg-vectors alias of the set's Scryfall icon code.

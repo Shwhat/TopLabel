@@ -1,6 +1,6 @@
 'use strict';
 // ---------- core: version, helpers, preferences, the open label, undo ----------
-const APP_VERSION = '0.32.0';
+const APP_VERSION = '0.33.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,7 +61,7 @@ function render() {
 }
 function updateTitle() {
   const n = labelTitle(L);
-  document.title = (dirty ? '* ' : '') + n + ' - TopLabel';
+  document.title = (dirty ? '* ' : '') + n + ' - ' + BRAND.name;
   const d = $('#docname'); if (d) d.textContent = n + (labelId ? '' : ' (not saved)') + (dirty && labelId ? ' (changed)' : '');
 }
 function labelTitle(l) { return (l && (l.name || (l.set && l.set.name))) || 'Untitled label'; }
