@@ -182,6 +182,7 @@ export const tests = {
   },
   'preview controls independently change opacity and cavity visibility': async t => {
     await t.open(); await t.act('newDrawers'); await t.prop('drawers.magnetCount',1);
+    await t.prop('drawers.rows',2);
     await t.page.locator('details.property-group', {hasText:'Model visibility and opacity'}).locator(':scope > summary').click();
     await t.page.uncheck('#parttoggles input[data-layer="preview-cavities"]');
     t.ok(await t.eval(()=>!V3.group.children.some(m=>m.userData.key.startsWith('cavity-preview-'))),'cavities can be hidden');
@@ -189,6 +190,19 @@ export const tests = {
     await t.page.locator('#parttoggles [data-opacity="housing"]').fill('40');
     await t.page.locator('#parttoggles [data-opacity="housing"]').dispatchEvent('change');
     t.near(await t.eval(()=>V3.group.children.find(m=>m.userData.key==='housing').material.opacity),0.4,0.001,'housing opacity');
+    const drawer = t.page.locator('#parttoggles [data-pos="drawer-parts-1"]');
+    await drawer.locator('> summary').click();
+    const meshOpacities = () => t.eval(()=>V3.group.children.map(m=>({
+      key:m.userData.key, index:drawerPartIndex(m.userData.key), opacity:m.material.opacity
+    })));
+    const before = await meshOpacities();
+    const opacity = drawer.getByRole('slider',{name:'Drawer 1-1 opacity'});
+    await opacity.fill('50');
+    t.eq(await drawer.getAttribute('open'),null);
+    t.ok(before.some(m=>m.index==='1' && m.key.startsWith('card-preview-')) && before.some(m=>m.index==='2'));
+    t.eq(await meshOpacities(),before.map(m=>({...m,opacity:m.index==='1'?m.opacity/2:m.opacity})));
+    await opacity.fill('100');
+    t.eq(await meshOpacities(),before);
   },
   'preview presets show nested card layers and the Alpha back is preview only': async t => {
     await t.open(); await t.act('newDrawers');
@@ -217,6 +231,24 @@ export const tests = {
     let preview = await measure();
     t.eq([preview.loader,preview.sleeve,preview.card],[[100,76,1.6],[91,66,0.9],[88,63,0.6]]);
     t.ok(preview.alpha && preview.color==='a23b72' && !preview.printed);
+    await t.eval(()=>{$('#props details.visibility-group').open=true;});
+    await t.page.locator('#parttoggles [data-pos="parts:preview-cards"] summary').click();
+    const renderedLayers = () => t.eval(() => [...new Set(V3.group.children
+      .map(mesh=>mesh.userData.previewSource?.cardSurface).filter(Boolean)
+      .map(surface=>surface.replace('-film','')))].sort());
+    const allLayers = ['card','sleeve','toploader'];
+    for (const layer of allLayers) {
+      const toggle = t.page.locator(`#parttoggles [data-layer="preview-${layer}"]`);
+      await toggle.uncheck();
+      t.eq(await renderedLayers(),allLayers.filter(name=>name!==layer));
+      await toggle.check();
+      t.eq(await renderedLayers(),allLayers);
+    }
+    const previewCards = t.page.locator('#parttoggles [data-layer="preview-cards"]');
+    await previewCards.uncheck();
+    t.eq(await renderedLayers(),[]);
+    await previewCards.check();
+    t.eq(await renderedLayers(),allLayers);
     for (const [layer, opacity] of [['card',80], ['sleeve',55], ['toploader',25]]) {
       await t.prop(`drawers.${layer}Opacity`,opacity);
     }

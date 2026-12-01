@@ -296,6 +296,7 @@ propsEl.addEventListener('change', e => {
     LAYER_OPACITY.set(t.dataset.opacity, Number(t.value) / 100);
     PREFS.partOpacity = Object.fromEntries(LAYER_OPACITY);
     savePrefs();
+    if (t.dataset.opacity.startsWith('drawer-parts-')) draw2D();
     draw3D();
     return;
   }

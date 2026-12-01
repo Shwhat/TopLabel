@@ -7,7 +7,10 @@ function setWorkView(kind) {
   if (!$('#aboutview').classList.contains('hidden')) closeAbout();
   PREFS.workView=kind; savePrefs(); V3.fitted=''; scheduleBuild(); applyWorkView();
 }
-function applyWorkView() { $$('#workviews [data-workview]').forEach(b=>b.classList.toggle('on',b.dataset.workview===workViewKind())); }
+function applyWorkView() {
+  $$('#workviews [data-workview]').forEach(b=>b.classList.toggle('on',b.dataset.workview===workViewKind()));
+  $('[data-drawing-capture]').classList.toggle('hidden',workViewKind()!=='assembly');
+}
 $('#workviews').addEventListener('click',e=>{ const button=e.target.closest('[data-workview]'); if(button) setWorkView(button.dataset.workview); });
 let buildTimer = 0, building = 0, pendingBuild = false;
 function scheduleBuild() { pendingBuild = true; clearTimeout(buildTimer); buildTimer = setTimeout(runBuild, 40); }
@@ -47,18 +50,28 @@ async function runBuild() {
 const LAYERS_OFF = new Set();
 const LAYER_OPACITY = new Map(), CARD_TEXTURES = new Map();
 let MAGNET_VISIBILITY = null;
-function dividerLayerGroup(key) {
+const CARD_PREVIEW_LAYERS = {
+  'preview-card': 'Card',
+  'preview-sleeve': 'Sleeve',
+  'preview-toploader': 'Top loader',
+};
+function partLayerGroup(key) {
+  if (Object.hasOwn(CARD_PREVIEW_LAYERS,key)) return 'preview-cards';
   if (VIEW_DOC?.kind === 'divider') return key === 'divider-preview' ? null : 'divider-preview';
   return key.match(/^divider-\d+(?=-)/)?.[0] || null;
 }
 function layerVisible(key) {
   if (key === 'preview-magnets' && VIEW_DOC?.kind === 'drawers') return MAGNET_VISIBILITY ?? VIEW_DOC.drawers.showMagnets;
-  return !LAYERS_OFF.has(key) && !LAYERS_OFF.has(dividerLayerGroup(key));
+  return !LAYERS_OFF.has(key) && !LAYERS_OFF.has(partLayerGroup(key));
 }
 function layerOpacity(key) {
-  return (LAYER_OPACITY.get(key) ?? 1) * (LAYER_OPACITY.get(dividerLayerGroup(key)) ?? 1);
+  return (LAYER_OPACITY.get(key) ?? 1) * (LAYER_OPACITY.get(partLayerGroup(key)) ?? 1);
 }
-const previewLayerKey = m => m.role==='magnet-preview'?'preview-magnets':m.role==='cavity-preview'?'preview-cavities':m.role==='card-preview'?'preview-cards':m.key;
+function drawerGroupOpacity(mesh) {
+  const index = drawerPartIndex(mesh.key);
+  return index ? (LAYER_OPACITY.get(`drawer-parts-${index}`) ?? 1) : 1;
+}
+const previewLayerKey = m => m.role==='magnet-preview'?'preview-magnets':m.role==='cavity-preview'?'preview-cavities':m.role==='card-preview'?`preview-${m.cardSurface.replace('-film','')}`:m.key;
 const surfaceDark = () => document.documentElement.dataset.surface === 'dark';
 
 // ---------- 2D ----------
@@ -78,7 +91,7 @@ function draw2D() {
     svg.setAttribute('viewBox',`${b.x0-pad} ${-b.z1-pad} ${b.x1-b.x0+pad*2} ${b.z1-b.z0+pad*2}`);
     svg.innerHTML = VIEW_MESHES.filter(m => layerVisible(previewLayerKey(m))).map(m => {
       const b = meshBounds([m]);
-      return `<rect x="${b.x0}" y="${-b.z1}" width="${b.x1-b.x0}" height="${Math.max(.5,b.z1-b.z0)}" fill="${slotColor(m.slot)}" fill-opacity=".3" stroke="${slotColor(m.slot)}" stroke-width=".5"><title>${esc(m.name)}</title></rect>`;
+      return `<rect x="${b.x0}" y="${-b.z1}" width="${b.x1-b.x0}" height="${Math.max(.5,b.z1-b.z0)}" fill="${slotColor(m.slot)}" fill-opacity=".3" stroke="${slotColor(m.slot)}" stroke-width=".5" opacity="${drawerGroupOpacity(m)}"><title>${esc(m.name)}</title></rect>`;
     }).join('');
     $('#sidetabs').classList.add('hidden'); return;
   }
@@ -218,7 +231,8 @@ function draw3D() {
     if (!layerVisible(layer)) continue;
     const surface = m.cardSurface?.replace('-film','');
     const transparency = m.cardSurface === 'sleeve-film' ? 0.16 : m.cardSurface === 'toploader-film' ? 0.08/0.45 : 1;
-    const opacity = layerOpacity(layer) * (surface ? VIEW_DOC.drawers[surface+'Opacity']/100 * transparency : 1);
+    const groupOpacity = VIEW_DOC?.kind === 'drawers' ? drawerGroupOpacity(m) : 1;
+    const opacity = groupOpacity * layerOpacity(layer) * (surface ? VIEW_DOC.drawers[surface+'Opacity']/100 * transparency : 1);
     if (surface && opacity <= 0) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
     const ng = geo.toNonIndexed(); ng.computeVertexNormals(); geo.dispose();
@@ -297,7 +311,10 @@ function partToggleItems() {
   });
   if(VIEW_MODEL.kind==='drawers' && VIEW_DOC.kind==='drawers') {
     if(VIEW_DOC.drawers.magnetCount) { items.set('preview-magnets',{name:'Preview magnets',color:'#b9c9d4'});items.set('preview-cavities',{name:'Magnet cavities',color:'#ff3030'}); }
-    if(workViewKind()==='assembly') items.set('preview-cards',{name:'Preview cards',color:'#bd9b67'});
+    if(workViewKind()==='assembly') {
+      items.set('preview-cards',{name:'Preview cards',color:'#bd9b67'});
+      for (const [key,name] of Object.entries(CARD_PREVIEW_LAYERS)) items.set(key,{name});
+    }
   }
   return items;
 }
@@ -309,14 +326,21 @@ function renderPartToggles() {
   const opacityControl = (key, name) => `<label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.get(key) ?? 1)*100)}" aria-label="${esc(name)} opacity"></label>`;
   const groups = new Map(), drawers = new Map(), rows = [];
   for (const [key, part] of items) {
-    const index = VIEW_DOC?.kind === 'drawers' ? key.match(/^(?:drawer|front|holder|handle|label|divider)-(\d+)(?:-|$)/)?.[1] : null;
+    if (key === 'preview-cards') {
+      const children = Object.entries(CARD_PREVIEW_LAYERS).map(([layer,name]) =>
+        `<div class="part-control"><label><input type="checkbox" data-layer="${layer}" ${LAYERS_OFF.has(layer) ? '' : 'checked'}>${esc(name)}</label></div>`);
+      rows.push({key,name:part.name,children});
+      continue;
+    }
+    if (Object.hasOwn(CARD_PREVIEW_LAYERS,key)) continue;
+    const index = VIEW_DOC?.kind === 'drawers' ? drawerPartIndex(key) : null;
     if (index && !drawers.has(index)) {
       const drawer = { key: `drawer-parts-${index}`, name: `Drawer ${previewDrawerKey(VIEW_DOC.drawers, Number(index)-1)}`, children: [], drawer: true };
       drawers.set(index, drawer);
       rows.push(drawer);
     }
     const bucket = index ? drawers.get(index).children : rows;
-    const group = dividerLayerGroup(key);
+    const group = partLayerGroup(key);
     const name = key === `drawer-${index}` ? 'Tray' : group && (key === 'base' || /-base$/.test(key)) ? 'Base' : part.name;
     const partRow = `<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${LAYERS_OFF.has(key) || (!group && !layerVisible(key)) ? '' : 'checked'}><i style="background:${part.color}"></i>${esc(name)}</label>${opacityControl(key, part.name)}</div>`;
     if (!group) { bucket.push(partRow); continue; }
@@ -329,7 +353,7 @@ function renderPartToggles() {
   }
   const renderRow = row => {
     if (typeof row === 'string') return row;
-    if (row.drawer) return `<details class="part-group drawer-part-group" data-pos="${esc(row.key)}" open><summary>${esc(row.name)}</summary>${row.children.map(renderRow).join('')}</details>`;
+    if (row.drawer) return `<details class="part-group drawer-part-group" data-pos="${esc(row.key)}" open><summary>${esc(row.name)}${opacityControl(row.key, row.name)}</summary>${row.children.map(renderRow).join('')}</details>`;
     const {key} = row;
     return `<div class="part-group"><div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key) ? 'checked' : ''}>${esc(row.name)}</label>${opacityControl(key, row.name)}</div><details data-pos="parts:${esc(key)}"><summary>${esc(row.name)} parts</summary>${row.children.join('')}</details></div>`;
   };
@@ -345,15 +369,15 @@ function showLayers(mode,key) {
   const keys=[...partToggleItems().keys()];
   if (mode === 'hideone') setLayerVisible(key, false);
   else {
-    const parent = mode === 'only' ? dividerLayerGroup(key) : null;
-    for (const group of new Set(keys.map(dividerLayerGroup).filter(Boolean))) {
+    const parent = mode === 'only' ? partLayerGroup(key) : null;
+    for (const group of new Set(keys.map(partLayerGroup).filter(Boolean))) {
       setLayerVisible(group, mode === 'show' || (mode === 'only' && (group === key || group === parent)));
     }
-    for (const k of keys) setLayerVisible(k, mode === 'show' || (mode === 'only' && (k === key || dividerLayerGroup(k) === key)));
+    for (const k of keys) setLayerVisible(k, mode === 'show' || (mode === 'only' && (k === key || k === parent || partLayerGroup(k) === key)));
   }
   draw2D(); draw3D(); renderPartToggles();
 }
-const PREVIEW_LAYERS=['preview-magnets','preview-cavities','preview-cards'];
+const PREVIEW_LAYERS=['preview-magnets','preview-cavities','preview-cards',...Object.keys(CARD_PREVIEW_LAYERS)];
 // the setting behind a part's color: where it lives and what the menu calls it, or null for preview-only parts
 function partColorTarget(key) {
   if(!VIEW_MODEL || !VIEW_DOC || PREVIEW_LAYERS.includes(key)) return null;
@@ -417,7 +441,7 @@ function pickPart3D(x,y) {
   ray.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1),V3.camera);
   const hit=ray.intersectObjects(V3.group.children,false).find(h=>h.object.visible&&h.object.material.opacity>0.001);
   if(!hit) return null;
-  const mesh=VIEW_MESHES.find(m=>m.key===hit.object.userData.key);
+  const mesh=hit.object.userData.previewSource || VIEW_MESHES.find(m=>m.key===hit.object.userData.key);
   return mesh?previewLayerKey(mesh):hit.object.userData.key;
 }
 // right-click a part (a click, not a right-drag that pans the camera) or a row of the visibility list
