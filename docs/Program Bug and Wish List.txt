@@ -18,7 +18,7 @@ Done in 0.30.0
 - Fix the jagged rendering around the pull handle where it meets the drawer front when zoomed out. Check whether overlapping surfaces near the handle joint cause the artifact.
 - Add a **Transparent background** option to the current 3D view PNG export. Capture the current camera angle, zoom, part visibility, colors, and opacity with a transparent background. Keep the existing background export option.
 - Review the top menus and remove entries that duplicate controls or actions in the **Properties** tree. Keep commands with no equivalent in the tree and preserve existing keyboard shortcuts. Remove any menu that becomes empty.
-- Add an anti-tip guide on each inside housing wall above the drawer's side-wall top edge. Each guide projects **2 mm inward** from the housing wall and is **10 mm tall**, with its underside about **0.4 mm above** the drawer's top edge. The drawer slides underneath the guides on its existing side walls.
+- Add an anti-tip guide on each inside housing wall above the drawer's side-wall top edge. Each guide projects **2 mm inward** from the housing wall and extends from **0.4 mm above** the drawer's top edge to the ceiling of the housing opening. The drawer slides underneath the guides on its existing side walls.
   - Start each guide **5 mm behind the closed drawer front's seating plane**. Run it all the way to the housing's rear wall, where it blends into the wall. Retain a rounded **3 mm** lead-in at the front end.
   - Verify clearance through the drawer's travel and check for tipping with a loaded test drawer at **75% extension**.
 - Remove the **Card drawer system** heading and the note below it about interior measurements from the Properties panel.

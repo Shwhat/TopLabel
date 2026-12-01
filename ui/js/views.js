@@ -46,7 +46,6 @@ async function runBuild() {
 }
 const LAYERS_OFF = new Set();
 const LAYER_OPACITY = new Map(), CARD_TEXTURES = new Map();
-const BUILTIN_CARD_BACK_URL = '/card-back.png';
 let MAGNET_VISIBILITY = null;
 function dividerLayerGroup(key) {
   if (VIEW_DOC?.kind === 'divider') return key === 'divider-preview' ? null : 'divider-preview';
@@ -217,12 +216,15 @@ function draw3D() {
   for (const m of VIEW_MESHES) {
     const layer=previewLayerKey(m);
     if (!layerVisible(layer)) continue;
+    const surface = m.cardSurface?.replace('-film','');
+    const transparency = m.cardSurface === 'sleeve-film' ? 0.16 : m.cardSurface === 'toploader-film' ? 0.08/0.45 : 1;
+    const opacity = layerOpacity(layer) * (surface ? VIEW_DOC.drawers[surface+'Opacity']/100 * transparency : 1);
+    if (surface && opacity <= 0) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
     const ng = geo.toNonIndexed(); ng.computeVertexNormals(); geo.dispose();
-    const opacity = layerOpacity(layer);
     let texture=null;
-    if(m.role==='card-preview' && VIEW_DOC && VIEW_DOC.kind==='drawers' && VIEW_DOC.drawers.cardImage) {
-      const image=VIEW_DOC.drawers.cardImage==='__builtin_wubrg'?{id:'__builtin_wubrg',url:BUILTIN_CARD_BACK_URL}:null;
+    if(m.cardSurface==='card' && VIEW_DOC?.kind==='drawers' && VIEW_DOC.drawers.cardImage) {
+      const image = DRAWER_CARD_IMAGES.find(item => item.id === VIEW_DOC.drawers.cardImage);
       if(image) {
         if(!CARD_TEXTURES.has(image.id)) {
           CARD_TEXTURES.set(image.id,null);
@@ -236,7 +238,9 @@ function draw3D() {
         }
       }
     }
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?(texture?'#ffffff':'#bd9b67'):slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
+    const cardColor = m.cardSurface === 'card' ? (texture?'#ffffff':'#bd9b67')
+      : m.cardSurface?.startsWith('sleeve') ? VIEW_DOC.drawers.sleeveColor : '#cbddeb';
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
     const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; mesh.userData.previewSource = m.previewSource || m; mesh.userData.previewOffset = m.previewOffset || [0,0,0]; V3.group.add(mesh);
   }
   const key = workViewKind();

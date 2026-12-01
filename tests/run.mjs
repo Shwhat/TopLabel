@@ -107,11 +107,21 @@ class Tester {
   async menu(menu, act) { await this.page.click(`.menu[data-menu="${menu}"]`); await this.page.click(`#dropdown [data-act="${act}"]`); }
   // set a field in the Properties panel the way a person does: type and leave the field
   async prop(p, value) {
-    const sel = `#props [data-p="${p}"]`, type = await this.page.getAttribute(sel, 'type');
+    const sel = `#props [data-p="${p}"]`;
+    const previous = await this.eval(sel => $(sel)?.closest('[data-group="divider:Divider slots"]') && L.kind !== 'divider' ? L.kind : null, sel);
+    if (previous) {
+      await this.page.click('[data-design-kind="divider"] > summary');
+      await this.built();
+    }
+    const type = await this.page.getAttribute(sel, 'type');
     if (type === 'checkbox') { const on = await this.page.isChecked(sel); if (on !== value) await this.page.click(sel); }
     else if ((await this.page.evaluate(s => document.querySelector(s).tagName, sel)) === 'SELECT') await this.page.selectOption(sel, String(value));
     else { await this.page.fill(sel, String(value)); await this.page.press(sel, 'Enter'); }
     await this.built();
+    if (previous) {
+      await this.eval(kind => switchDesign(kind), previous);
+      await this.built();
+    }
   }
   async pickSet(code) { await this.page.click(`#setspanel tr[data-set="${code}"]`); await this.built(); }
   async download(fn) { const [d] = await Promise.all([this.page.waitForEvent('download'), fn()]); const p = await d.path(); return { name: d.suggestedFilename(), bytes: fs.readFileSync(p) }; }
