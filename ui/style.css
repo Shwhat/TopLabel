@@ -325,6 +325,10 @@ details.ipos summary{cursor:pointer;color:var(--muted);font-size:11.5px}
 .drawing-choice{display:flex;gap:5px;align-items:center;margin:4px 0}
 #drawing-page-tree{display:flex;flex-direction:column;gap:4px}
 #drawing-page-tree .on{background:var(--accent-soft)}
+.drawing-package-row{padding:5px;margin:4px 0;border:1px solid var(--line)}
+.drawing-package-title,.drawing-package-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.drawing-package-title label{flex:1}
+.drawing-package-row:has([data-package-select]:checked){background:var(--accent-soft)}
 
 #drawing-status{padding:6px 10px;color:var(--muted);background:var(--panel)}
 #drawing-status:empty{display:none}
