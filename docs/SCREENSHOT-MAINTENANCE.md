@@ -19,7 +19,7 @@ New release headings not yet reviewed automatically appear in the generated list
 
 ## Adding a screenshot
 
-1. Capture the requested screen using sample data; remove private details and credentials.
+1. Capture the requested screen using sample data; remove private details and credentials. Use only screenshots explicitly intended for public documentation; do not copy internal bug-report or development reference images into the README or GitHub Pages gallery.
 2. Save the actual image using its registered filename. If using a different extension or name, update the manifest entry.
 3. Embed it in the root README as Markdown `![Description](docs/assets/screenshots/example.png)` or HTML `<img src="docs/assets/screenshots/example.png" alt="Description">`. A hyperlink or an uploaded file alone is insufficient.
 4. Run the generator and commit the manifest (if changed), README, image and generated checklist together. Do not hand-check or delete the generated checkbox.

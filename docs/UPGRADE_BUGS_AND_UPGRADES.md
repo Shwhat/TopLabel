@@ -38,13 +38,6 @@ The app is in development and has no existing user projects. Changes do not need
 
 Turning on **Overlap housing on three sides** (Housing construction) makes the housing's side, top and bottom walls much thicker. Nothing in the Properties panel explains or controls this.
 
-Reference screenshots:
-
-| Screenshot | Overlap | Housing wall |
-|---|---|---|
-| `assets/Screenshots/2026-11-30 07_51_00-.png` | Off | Thin (equals the drawer Wall thickness) |
-| `assets/Screenshots/2026-11-30 07_51_07-.png` | On, aligned, recessed | About 2.8 times thicker |
-
 There is also no separate setting for the housing wall thickness. The only related fields are:
 
 | Field | Group | Affects |
