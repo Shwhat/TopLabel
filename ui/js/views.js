@@ -342,7 +342,8 @@ function renderPartToggles() {
     const bucket = index ? drawers.get(index).children : rows;
     const group = partLayerGroup(key);
     const name = key === `drawer-${index}` ? 'Tray' : group && (key === 'base' || /-base$/.test(key)) ? 'Base' : part.name;
-    const partRow = `<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${LAYERS_OFF.has(key) || (!group && !layerVisible(key)) ? '' : 'checked'}><i style="background:${part.color}"></i>${esc(name)}</label>${opacityControl(key, part.name)}</div>`;
+    const opacityName = name === 'Tray' ? `${part.name} tray` : part.name;
+    const partRow = `<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${LAYERS_OFF.has(key) || (!group && !layerVisible(key)) ? '' : 'checked'}><i style="background:${part.color}"></i>${esc(name)}</label>${opacityControl(key, opacityName)}</div>`;
     if (!group) { bucket.push(partRow); continue; }
     if (!groups.has(group)) {
       const name = group === 'divider-preview' ? 'Divider' : `Divider ${part.name.split(' ').at(-1)}`;
@@ -353,7 +354,7 @@ function renderPartToggles() {
   }
   const renderRow = row => {
     if (typeof row === 'string') return row;
-    if (row.drawer) return `<details class="part-group drawer-part-group" data-pos="${esc(row.key)}" open><summary>${esc(row.name)}${opacityControl(row.key, row.name)}</summary>${row.children.map(renderRow).join('')}</details>`;
+    if (row.drawer) return `<div class="drawer-part-row"><details class="part-group drawer-part-group" data-pos="${esc(row.key)}" open><summary>${esc(row.name)}</summary>${row.children.map(renderRow).join('')}</details>${opacityControl(row.key, row.name)}</div>`;
     const {key} = row;
     return `<div class="part-group"><div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key) ? 'checked' : ''}>${esc(row.name)}</label>${opacityControl(key, row.name)}</div><details data-pos="parts:${esc(key)}"><summary>${esc(row.name)} parts</summary>${row.children.join('')}</details></div>`;
   };

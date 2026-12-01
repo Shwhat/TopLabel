@@ -196,13 +196,15 @@ export const tests = {
       key:m.userData.key, index:drawerPartIndex(m.userData.key), opacity:m.material.opacity
     })));
     const before = await meshOpacities();
-    const opacity = drawer.getByRole('slider',{name:'Drawer 1-1 opacity'});
+    const opacity = t.page.getByRole('slider',{name:'Drawer 1-1 opacity',exact:true});
     await opacity.fill('50');
     t.eq(await drawer.getAttribute('open'),null);
     t.ok(before.some(m=>m.index==='1' && m.key.startsWith('card-preview-')) && before.some(m=>m.index==='2'));
     t.eq(await meshOpacities(),before.map(m=>({...m,opacity:m.index==='1'?m.opacity/2:m.opacity})));
     await opacity.fill('100');
     t.eq(await meshOpacities(),before);
+    await drawer.locator('> summary').click();
+    t.ok(await drawer.getByRole('slider',{name:'Drawer 1-1 tray opacity',exact:true}).isVisible());
   },
   'preview presets show nested card layers and the Alpha back is preview only': async t => {
     await t.open(); await t.act('newDrawers');

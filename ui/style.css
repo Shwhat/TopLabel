@@ -344,5 +344,7 @@ details.ipos summary{cursor:pointer;color:var(--muted);font-size:11.5px}
 .tree-section-actions{float:right;display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:8px;vertical-align:middle}
 .tree-section-actions .btn{font-size:10px;padding:1px 4px;font-weight:normal}
 .part-group{margin:4px 0}.part-group > details{margin-inline-start:12px}.part-group summary{cursor:pointer}
-.drawer-part-group > summary > label{float:inline-end;display:inline-flex;align-items:center;gap:4px}
-.drawer-part-group > summary input[type=range]{width:75px}
+.drawer-part-row{position:relative}
+.drawer-part-group > summary{width:max-content;max-width:calc(100% - 130px);min-height:20px}
+.drawer-part-row > label{position:absolute;inset-block-start:0;inset-inline-end:0;display:inline-flex;align-items:center;gap:4px}
+.drawer-part-row > label input[type=range]{width:75px}
