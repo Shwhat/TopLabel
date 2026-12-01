@@ -1050,7 +1050,9 @@ export const tests = {
   'every drawer front is identical and centered on its tray in every layout and front position': async t => {
     await t.open(); await t.act('newDrawers'); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
     for(const [columns,rows] of [[2,1],[3,1],[2,2]]) for(const position of ['surface','framed','frameless']) {
-      await t.prop('drawers.columns',columns); await t.prop('drawers.rows',rows); await t.prop('drawers.frontPosition',position);
+      await t.prop('drawers.columns',columns); await t.prop('drawers.rows',rows);
+      if (position==='framed') await loadSavedFront(t, position);
+      else await t.prop('drawers.frontPosition',position);
       const r=await t.eval(()=>{
         const d=L.drawers, out=[];
         for(let i=0;i<d.columns*d.rows;i++){
