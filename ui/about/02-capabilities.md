@@ -1,6 +1,6 @@
 # Capabilities
 
-This page lists what TopLabel does in the current version, followed by what is planned.
+This page lists what ManaWorks Forge does in the current version, followed by what is planned.
 
 ## Available now
 

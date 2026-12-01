@@ -210,7 +210,7 @@ function paletteDlg() {
 function libDate() { return LIB.meta && LIB.meta.updated && !String(LIB.meta.updated).startsWith('0001') ? new Date(LIB.meta.updated).toLocaleString() : ''; }
 let refreshPoll = 0;
 async function refreshDlg() {
-  dialog('Refresh library', [], null, 'Close', `<div id="rfstep">Starting...</div><div class="progress"><i id="rfbar"></i></div><div class="note" id="rfnote">TopLabel downloads the newest symbols from mtg-vectors on GitHub and the set list from Scryfall. The current library stays in use until the download is complete. You can close this window; the refresh continues.</div>`);
+  dialog('Refresh library', [], null, 'Close', `<div id="rfstep">Starting...</div><div class="progress"><i id="rfbar"></i></div><div class="note" id="rfnote">${BRAND.name} downloads the newest symbols from mtg-vectors on GitHub and the set list from Scryfall. The current library stays in use until the download is complete. You can close this window; the refresh continues.</div>`);
   try { await host.refresh(); } catch (e) { if (e.status !== 409) { $('#rfstep').textContent = e.message; return; } }
   clearInterval(refreshPoll);
   const poll = async () => {
@@ -240,7 +240,7 @@ function libraryInfo() {
 }
 function fontsDlg() {
   const groups = [...new Set(LIB.fonts.map(f => f.cat))];
-  dialog('Fonts', [], null, 'OK', `<div class="note" style="margin-bottom:6px">These fonts are built into TopLabel and are free to use (SIL Open Font License). Pick a font for the label text in the Properties panel.</div>${groups.map(g => `<div class="pgrp"><h4>${esc(g)}</h4>${LIB.fonts.filter(f => f.cat === g).map(f => `<div class="fontrow"><span class="fn">${esc(f.name)}</span><span class="fc">${Object.keys(f.files).map(k => ({ 400: 'Regular', 700: 'Bold', '400i': 'Italic', '700i': 'Bold italic' }[k])).join(', ')}</span><span class="note">${esc(f.license)}</span></div>`).join('')}</div>`).join('')}`);
+  dialog('Fonts', [], null, 'OK', `<div class="note" style="margin-bottom:6px">These fonts are built into ${BRAND.name} and are free to use (SIL Open Font License). Pick a font for the label text in the Properties panel.</div>${groups.map(g => `<div class="pgrp"><h4>${esc(g)}</h4>${LIB.fonts.filter(f => f.cat === g).map(f => `<div class="fontrow"><span class="fn">${esc(f.name)}</span><span class="fc">${Object.keys(f.files).map(k => ({ 400: 'Regular', 700: 'Bold', '400i': 'Italic', '700i': 'Bold italic' }[k])).join(', ')}</span><span class="note">${esc(f.license)}</span></div>`).join('')}</div>`).join('')}`);
   $('#dlg').style.width = '600px';
 }
 
@@ -356,7 +356,7 @@ function changePasswordDlg() {
 
 // ---------- uploads: own SVG symbols and fonts, shared with everyone on the server ----------
 function uploadDlg(kind) {
-  if (!host.has) { flash('Uploads need the TopLabel server'); return; }
+  if (!host.has) { flash('Uploads need the ' + BRAND.name + ' server'); return; }
   const svg = kind === 'svg';
   dialog(svg ? 'Upload an SVG symbol' : 'Upload a font', [['name', 'Name', '', 'text']], v => {
     const f = $('#upfile').files[0];
@@ -371,7 +371,7 @@ function uploadDlg(kind) {
     <div class="note">${svg ? 'An SVG of up to 2 MB. Its filled shapes become the symbol; the Detailed, Silhouette and Two-tone styles work as for set symbols. Use it in a symbol item with the source Uploaded SVG.' : 'A TTF, OTF or WOFF font of up to 8 MB (WOFF2 cannot be used). It appears in the Font list under Uploaded. Bold and italic are made from the regular style.'} Uploads are shared with everyone on this server. Make sure the license of the file allows this use.</div>`);
 }
 function manageUploads() {
-  if (!host.has) { flash('Uploads need the TopLabel server'); return; }
+  if (!host.has) { flash('Uploads need the ' + BRAND.name + ' server'); return; }
   const list = () => UPLOADS.length ? `<table class="dtab"><tr><th>Name</th><th>Kind</th><th>Size</th><th>Uploaded by</th><th></th></tr>${UPLOADS.map(u => `<tr><td>${esc(u.name)}</td><td>${u.kind === 'svg' ? 'SVG symbol' : u.kind === 'image' ? 'Card image' : 'Font'}</td><td>${Math.max(1, Math.round(u.size / 1024))} KB</td><td>${esc(u.by)}</td><td><button type="button" class="lnk" data-delup="${u.id}">Delete</button></td></tr>`).join('')}</table>` : '<div class="note">Nothing uploaded yet. Use Library, Upload SVG symbol or Upload font, or upload a card image in Drawers.</div>';
   dialog('Uploads', [], null, 'OK', `<div id="uplist">${list()}</div><div class="btnrow" style="margin-top:8px"><button type="button" class="btn small" data-act="uploadSvg">Upload SVG symbol...</button><button type="button" class="btn small" data-act="uploadFont">Upload font...</button></div>`);
   $('#dlg').style.width = '620px';

@@ -132,7 +132,7 @@ func openLibrary(cfg config) (*Library, error) {
 		}
 	}
 	if err := l.load(); err != nil {
-		log.Printf("TopLabel: the symbol library could not be read: %v", err)
+		log.Printf("ManaWorks Forge: the symbol library could not be read: %v", err)
 	}
 	return l, nil
 }
@@ -356,9 +356,9 @@ func (l *Library) StartRefresh() bool {
 			}
 		})
 		if err != nil {
-			log.Printf("TopLabel: library refresh failed: %v", err)
+			log.Printf("ManaWorks Forge: library refresh failed: %v", err)
 		} else {
-			log.Print("TopLabel: library refresh finished")
+			log.Print("ManaWorks Forge: library refresh finished")
 		}
 	}()
 	return true

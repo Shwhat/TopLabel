@@ -1,6 +1,6 @@
 # Glossary
 
-| Term | Meaning in TopLabel |
+| Term | Meaning in ManaWorks Forge |
 |---|---|
 | Item | One thing in a layout row: a set symbol, a text, a set code, mana symbols or a symbol grid |
 | Layout | The rows of a label or divider with their items, margin, gap and symbol size |
@@ -17,7 +17,7 @@
 | Filament slot | The number of the filament a part prints with in the slicer |
 | Flush inlay | An element sunk into the base and level with its top, printed in its own color |
 | Library | The set symbols, watermarks, set list and icons kept on the server |
-| mtg-vectors | The open repository of Magic set symbols on GitHub that TopLabel downloads |
+| mtg-vectors | The open repository of Magic set symbols on GitHub that ManaWorks Forge downloads |
 | Mana symbol | A Magic mana symbol from Scryfall, printed as a pip or an icon |
 | Packed plates | Labels of Export many placed side by side on as few printer plates as fit |
 | Palette | The list of filament slots with their names and colors |
@@ -28,7 +28,7 @@
 | Part | One solid in the export: the base, the symbol (or its outline and fill) or the text |
 | Row | One band of a layout, top to bottom, holding items side by side |
 | Rarity | The version of a set symbol: common, uncommon, rare, mythic, special, timeshifted, watermark or a variant |
-| Scryfall | The Magic card database TopLabel takes the set list and fallback icons from |
+| Scryfall | The Magic card database ManaWorks Forge takes the set list and fallback icons from |
 | Scryfall icon | The single-color set icon Scryfall shows, used when mtg-vectors has no symbol |
 | Set code | The short code of a set, for example NEO |
 | Silhouette | Symbol style that prints the whole outline, border included |

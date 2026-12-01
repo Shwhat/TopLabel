@@ -31,7 +31,7 @@ function renderSets(force) {
   const head = `<div class="sbar"><div class="seg"><button data-act="showSets" class="${view === 'sets' ? 'on' : ''}">Sets</button><button data-act="showWatermarks" class="${view === 'wm' ? 'on' : ''}">Lands and watermarks</button></div></div>`;
   if (isDrawer) { el.innerHTML = head + '<div class="empty">Select saved labels from the Front labels controls in Properties.</div>'; return; }
   if (!LIB.ready) {
-    el.innerHTML = head + `<div class="empty">The symbol library is not downloaded yet.<div class="btnrow"><button class="btn primary" data-act="refreshLibrary">Refresh library</button></div><div class="note">TopLabel downloads the set symbols from mtg-vectors on GitHub and the set list from Scryfall. On a new server this starts by itself.</div></div>`;
+    el.innerHTML = head + `<div class="empty">The symbol library is not downloaded yet.<div class="btnrow"><button class="btn primary" data-act="refreshLibrary">Refresh library</button></div><div class="note">${BRAND.name} downloads the set symbols from mtg-vectors on GitHub and the set list from Scryfall. On a new server this starts by itself.</div></div>`;
     return;
   }
   if (view === 'wm') { renderWatermarks(el, head); return; }

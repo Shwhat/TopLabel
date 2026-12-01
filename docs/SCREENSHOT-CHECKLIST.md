@@ -4,13 +4,19 @@
 
 Live backlog for the [GitHub front page](../README.md).
 
-**31 screenshots outstanding / 0 covered.**
+**34 screenshots outstanding / 0 covered.**
 
 Latest release in the notes: **v0.32.0**.
 
 A screenshot disappears from this list when its registered image exists in the repository and is embedded in the README. A file upload or a text link alone does not count. If an image or its embed is removed, the item returns.
 
 ## Outstanding screenshots
+
+### ManaWorks Forge
+
+- [ ] **Forge workspace** (High) - Branded desktop workspace in dark mode with the Arcane Core Ring in 2D and 3D. Expected: `docs/assets/screenshots/forge-workspace.png`.
+- [ ] **Forge sign-in** (High) - Light theme at a narrow viewport with the Forge icon and sign-in form. Use an empty username and password. Expected: `docs/assets/screenshots/forge-sign-in.png`.
+- [ ] **Forge engineering drawing** (High) - Engineering sheet with the Forge footer and projection of a raised Arcane Core label. Expected: `docs/assets/screenshots/forge-drawing.png`.
 
 ### Labels and library
 

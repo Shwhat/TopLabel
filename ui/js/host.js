@@ -95,6 +95,7 @@ function loadFont(id, key) {
 // the SVG of a symbol source: the label's own (l.symbol with l.set), or a symbol item with its own source
 function symbolURL(l, it) {
   const s = it && it.src && it.src !== 'label' ? it : l.symbol;
+  if (Object.hasOwn(BRAND.symbols, s.src)) return 'data:image/svg+xml,' + encodeURIComponent(BRAND.symbols[s.src].svg);
   if (s.src === 'upload') return s.up && uploadById(s.up) ? `/api/uploads/${encodeURIComponent(uploadById(s.up).file)}` : '';
   if (s.src === 'wm') return s.wm ? `/api/library/watermark/${encodeURIComponent(s.wm)}.svg` : '';
   const st = s === l.symbol ? l.set : (s.set ? (SETS_BY_CODE.get(s.set) || null) : null); if (!st) return '';

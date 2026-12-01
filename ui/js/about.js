@@ -1,4 +1,4 @@
-// ---------- About TopLabel: the built-in guide ----------
+// ---------- Built-in documentation: the built-in guide ----------
 // The pages come from ui/about/*.md, bundled into ABOUT_PAGES by tools/about.py, so the guide works offline.
 // It replaces the work area while open. The address #about or #about/slug opens it; Escape closes it.
 const mdInline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
@@ -31,7 +31,7 @@ function openAbout(slug) {
   let i = Math.max(0, ABOUT_PAGES.findIndex(p => p.slug === slug));
   const show = n => {
     i = n; const p = ABOUT_PAGES[i], prev = ABOUT_PAGES[i - 1], next = ABOUT_PAGES[i + 1];
-    v.innerHTML = `<div class="abhead"><b>About TopLabel</b><span class="note">Version ${esc(APP_VERSION)}</span><button class="lnk" data-act="closeAbout">Close (Esc)</button></div>
+    v.innerHTML = `<div class="abhead"><b>About ${BRAND.name}</b><span class="note">Version ${esc(APP_VERSION)}</span><button class="lnk" data-act="closeAbout">Close (Esc)</button></div>
       <div class="about"><nav class="abtoc">${ABOUT_PAGES.map((q, k) => `<a href="#about/${q.slug}" data-about="${q.slug}" class="${k === i ? 'on' : ''}">${esc(q.title)}</a>`).join('')}</nav>
       <select class="abselect" aria-label="About page">${ABOUT_PAGES.map((q, k) => `<option value="${q.slug}" ${k === i ? 'selected' : ''}>${esc(q.title)}</option>`).join('')}</select>
       <article class="abpage">${mdRender(p.body)}<div class="abpager">${prev ? `<a href="#about/${prev.slug}" data-about="${prev.slug}">Previous: ${esc(prev.title)}</a>` : ''}<span style="flex:1"></span>${next ? `<a href="#about/${next.slug}" data-about="${next.slug}">Next: ${esc(next.title)}</a>` : ''}</div></article></div>`;

@@ -305,7 +305,7 @@ export const tests = {
     t.eq([data.kind,data.document.kind,data.projectDependencies.label.kind,data.projectDependencies.divider.kind],['drawers','drawers','label','divider']);
     t.ok(data.filaments.length>0,'filament settings are included');
     const all=await t.download(()=>t.menu('export','exportAllSettings'));
-    t.eq([...readZip(all.bytes).keys()],['TopLabel-label-settings.json','TopLabel-divider-settings.json','TopLabel-drawers-settings.json']);
+    t.eq([...readZip(all.bytes).keys()],['ManaWorks Forge-label-settings.json','ManaWorks Forge-divider-settings.json','ManaWorks Forge-drawers-settings.json']);
   },
   'drawer updates preserve the 3D camera': async t => {
     await t.open(); await t.act('newDrawers');

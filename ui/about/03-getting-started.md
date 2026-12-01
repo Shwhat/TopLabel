@@ -4,9 +4,9 @@ This page covers the first sign-in and making a first label.
 
 ## First sign-in
 
-1. Open TopLabel in a browser. A new server shows the sign-in page with Create account selected and the note "This server has no accounts yet."
+1. Open ManaWorks Forge in a browser. A new server shows the sign-in page with Create account selected and the note "This server has no accounts yet."
 2. Enter a user name (3 to 32 letters, digits, dots, dashes or underscores, starting with a letter or digit) and a password of at least 8 characters, twice.
-3. Select Create account. TopLabel opens.
+3. Select Create account. ManaWorks Forge opens.
 
 The first account can always be created. After that, new accounts can only sign up when the server setting `TOPLABEL_SIGNUP` is `true` (see [Technical](/about/technical)).
 

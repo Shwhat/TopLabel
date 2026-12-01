@@ -37,7 +37,7 @@ The label's own symbol. Symbol items with another source (another set, a land or
 
 ### Symbol styles
 
-mtg-vectors symbols are drawn as a border shape (black, or white for commons) with the symbol on top. TopLabel works out what is visible when the file is drawn:
+mtg-vectors symbols are drawn as a border shape (black, or white for commons) with the symbol on top. ManaWorks Forge works out what is visible when the file is drawn:
 
 | Style | Prints |
 |---|---|

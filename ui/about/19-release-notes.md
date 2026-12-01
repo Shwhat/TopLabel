@@ -1,5 +1,10 @@
 # Release notes
 
+### Unreleased: ManaWorks Forge
+
+- Adopts the ManaWorks identity for the workspace and newly generated exports. Existing installations, project format identifiers and designs carry forward.
+- Adds two built-in Arcane Core symbols to the Layout symbol source menu.
+
 The installed version is shown at the top of this guide.
 
 ## 0.32.0 (2026-11-30): Top loader label lock and angled grip finishing

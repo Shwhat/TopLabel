@@ -14,12 +14,12 @@
 
 ## Installation
 
-TopLabel runs as a Docker Compose stack, normally deployed with Dockhand as a Git stack from github.com/Shwhat/TopLabel (compose file `docker-compose.yml`). The README has the full steps for Dockhand and for the command line. In short:
+ManaWorks Forge runs as a Docker Compose stack, normally deployed with Dockhand as a Git stack from github.com/Shwhat/TopLabel (compose file `docker-compose.yml`). The README has the full steps for Dockhand and for the command line. In short:
 
 1. On the Docker host: `sudo mkdir -p /opt/toplabel/data` and `sudo chown -R 65532:65532 /opt/toplabel/data`.
 2. Check that the port is free: `sudo ss -ltnp | grep ':8431 '`.
 3. Deploy the stack, then check `curl -I http://127.0.0.1:8431`.
-4. Open TopLabel and create the first account. The library downloads by itself.
+4. Open ManaWorks Forge and create the first account. The library downloads by itself.
 
 ## Updates
 
@@ -44,7 +44,7 @@ TopLabel runs as a Docker Compose stack, normally deployed with Dockhand as a Gi
 
 ## Network
 
-The server contacts api.github.com and codeload.github.com (symbols), api.scryfall.com (set list and mana symbols) and svgs.scryfall.io (icons and mana symbols), only during a library refresh. The browser talks only to the TopLabel server.
+The server contacts api.github.com and codeload.github.com (symbols), api.scryfall.com (set list and mana symbols) and svgs.scryfall.io (icons and mana symbols), only during a library refresh. The browser talks only to the ManaWorks Forge server.
 
 ## Limits
 

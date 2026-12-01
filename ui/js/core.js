@@ -61,7 +61,7 @@ function render() {
 }
 function updateTitle() {
   const n = labelTitle(L);
-  document.title = (dirty ? '* ' : '') + n + ' - TopLabel';
+  document.title = (dirty ? '* ' : '') + n + ' - ' + BRAND.name;
   const d = $('#docname'); if (d) d.textContent = n + (labelId ? '' : ' (not saved)') + (dirty && labelId ? ' (changed)' : '');
 }
 function labelTitle(l) { return (l && (l.name || (l.set && l.set.name))) || 'Untitled label'; }
