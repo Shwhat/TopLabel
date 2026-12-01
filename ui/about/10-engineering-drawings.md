@@ -1,6 +1,6 @@
 # Engineering drawings
 
-Open **Drawings** in the Properties tree to switch the workspace to a paper drawing view. The current project and model settings remain open. Use the page selector in the workspace or the Pages group in the tree to choose a sheet. Fit page fits the selected sheet; Zoom (%) changes its display size.
+Use the **Drawings** workspace tab to open the sheet view. Expand **Drawings** in the Properties tree to adjust drawing settings from any workspace. Use the page selector or the **Pages** group to choose a generated sheet. **Fit page** fits the selected sheet and **Zoom (%)** changes its display size.
 
 ## Paper and layout
 
@@ -18,9 +18,22 @@ Show dimensions adds overall projected width and height to the front, side and t
 
 These sheets provide overall measurements and a parameter schedule. They do not yet provide a fully verified feature-by-feature manufacturing drawing with individual hole leaders, tolerances, hidden-line removal or section hatching. Inspect dimensions and printable geometry before manufacturing.
 
+## Custom drawing package
+
+Configure a drawing, choose a sheet, and click **Add this page to drawing list**. The custom package in **Pages** keeps the sheet's drawing settings and uses the current project geometry when generating it. **Add to drawing page** in the 3D assembly view saves the captured view directly to the same list.
+
+Use the arrows to reorder pages, **Duplicate** to copy a page, and **Delete** to remove it. **View** opens a saved page, and the checkboxes select pages for export. The package and its selections save with the project.
+
 ## Export
 
-Choose PDF, SVG, DXF or PNG and Current page or All pages in the drawing Export group. PDF combines all selected pages in one file. All pages in SVG, DXF or PNG exports a ZIP with a separate file for each page. SVG and PDF retain vector linework; DXF uses millimeters; PNG is a raster picture of the sheet.
+Choose PDF, SVG, DXF or PNG in the drawing **Export** group.
+
+- **Current page** exports the active sheet.
+- **Custom package** exports the whole drawing list in its current order.
+- **Selected pages** exports checked pages from the drawing list in list order.
+- **All pages** exports the full automatically generated project set, followed by the custom package including duplicates.
+
+PDF combines pages in one file. Multi-page SVG, DXF and PNG exports use a ZIP with one file per page. SVG and PDF retain vector linework, DXF uses millimeters, and PNG renders the sheet as an image. Choose PDF, SVG or PNG for packages that contain assembly captures.
 
 A failed model rebuild invalidates the previous drawings. Changing paper cannot restore obsolete geometry, and exporting is blocked until drawings match the current design. Correct the reported model settings and reopen Drawings to regenerate.
 

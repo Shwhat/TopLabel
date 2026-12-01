@@ -15,11 +15,15 @@ export const tests = {
   "assembly captures preserve separate transparent pictures and export together": async t => {
     await t.open(); await t.act("newDrawers"); await t.built();
     const button = t.page.getByRole("button",{ name:"Add to drawing page" });
+    const tree = t.page.locator("#drawing-properties");
+    if (!(await tree.evaluate(details => details.open))) await tree.locator(":scope > summary").click();
     await button.click();
-    await t.page.waitForFunction(() => PROJECT.drawings.captures.length === 1);
+    await t.page.waitForFunction(() => PROJECT.drawings.packagePages.length === 1);
+    t.eq(await t.page.locator("#drawing-package-pages [data-package-index]").count(), 1);
+    t.ok(await t.page.locator("#drawing-package-pages [data-package-index]").first().isVisible());
     await t.eval(() => { V3.camera.position.x += 80; V3.camera.lookAt(V3.controls.target); paint3D(); });
     await button.click();
-    await t.page.waitForFunction(() => PROJECT.drawings.captures.length === 2);
+    await t.page.waitForFunction(() => PROJECT.drawings.packagePages.length === 2);
     t.eq(await t.page.getAttribute("#work","data-view"),"3d");
     await t.page.click("#open-drawings");
     await t.page.waitForFunction(() => !drawingBusy && drawingPages.length === 2);
@@ -32,11 +36,13 @@ export const tests = {
       const ctx = canvas.getContext("2d");
       ctx.drawImage(image,0,0);
       return { distinct:first !== second, alpha:ctx.getImageData(0,0,1,1).data[3],
-        saved:normalizeDrawingSettings(projectAutosave().drawings).captures.length };
+        saved:normalizeDrawingSettings(projectAutosave().drawings).packagePages.length,
+        migrated:normalizeDrawingSettings({ scope: "assembly", captures: [{ title: "Legacy", png: first, aspect: 1 }] })
+          .packagePages[0].capture.title };
     });
-    t.eq(images,{ distinct:true, alpha:0, saved:2 });
+    t.eq(images,{ distinct:true, alpha:0, saved:2, migrated:"Legacy" });
     t.ok(await t.page.locator("#drawing-sheet svg image").isVisible());
-    await t.page.selectOption('[data-drawing-setting="exportScope"]',"all");
+    await t.page.selectOption('[data-drawing-setting="exportScope"]',"custom");
     const pdf = await t.download(() => t.page.click("[data-drawing-export]"));
     t.ok(pdf.bytes.toString().includes("/Count 2") && pdf.bytes.toString().includes("/Subtype /Image"));
     await t.page.selectOption('[data-drawing-setting="exportScope"]',"current");
@@ -46,7 +52,7 @@ export const tests = {
     await t.page.selectOption('[data-drawing-setting="exportFormat"]',"png");
     const png = await t.download(() => t.page.click("[data-drawing-export]"));
     t.eq(Array.from(png.bytes.subarray(0,4)),[137,80,78,71]);
-    await t.page.click("[data-drawing-remove]");
+    await t.page.locator('[data-package-action="delete"]').last().click();
     t.eq(await t.eval(() => drawingPages.length),1);
   },
   "drawing controls preserve the active drawer design": async (t) => {
@@ -62,7 +68,12 @@ export const tests = {
   },
   "paper-sized pages, tree navigation, zoom and all export formats": async (t) => {
     await t.open();
+    const view = await t.page.getAttribute("#work", "data-view");
     await t.page.click("#drawing-properties > summary");
+    t.eq(await t.page.getAttribute("#work", "data-view"), view);
+    await t.page.selectOption("#drawing-scope", "label");
+    t.eq(await t.page.getAttribute("#work", "data-view"), view);
+    await t.page.click("#open-drawings");
     await t.page.waitForSelector("#drawing-sheet svg");
     t.eq(await t.page.getAttribute("#work", "data-view"), "drawings");
     t.eq(await t.page.locator("#dlg").evaluate((dialog) => dialog.open), false);
@@ -88,13 +99,14 @@ export const tests = {
     await t.page.selectOption('[data-drawing-setting="exportScope"]', "all");
     await t.page.selectOption('[data-drawing-setting="exportFormat"]', "pdf");
     const pdf = await t.download(() => t.page.click("[data-drawing-export]"));
-    t.ok(pdf.bytes.toString().includes("/Count " + count));
+    const automaticCount = Number(pdf.bytes.toString().match(/\/Count (\d+)/)[1]);
+    t.ok(automaticCount > count, "All pages includes the full automatic schedule");
     for (const format of ["svg", "dxf", "png"]) {
       await t.page.selectOption('[data-drawing-setting="exportFormat"]', format);
       const zip = await t.download(() => t.page.click("[data-drawing-export]"));
       t.ok(zip.name.endsWith(".zip"));
       t.eq(Array.from(zip.bytes.subarray(0, 2)), [80, 75]);
-      t.ok(zip.bytes.includes(Buffer.from("page " + count + "." + format)));
+      t.ok(zip.bytes.includes(Buffer.from("page " + automaticCount + "." + format)));
     }
     await t.page.selectOption("#drawing-scope", "selected");
     await t.page.waitForFunction(() => !drawingBusy);
@@ -110,6 +122,45 @@ export const tests = {
     });
     t.eq(await t.eval(() => drawingPages.length), 0);
     t.ok((await t.page.locator("#drawing-sheet").innerText()).includes("Select at least one component"));
+  },
+  "custom package preserves layouts, list order, duplicates and selected export": async t => {
+    await t.open();
+    await t.page.click("#open-drawings");
+    await t.page.waitForSelector("#drawing-sheet svg");
+    await t.page.selectOption("#drawing-scope", "label");
+    await t.page.waitForFunction(() => !drawingBusy);
+    await t.page.selectOption('[data-drawing-setting="paper"]', "a4");
+    await t.page.click('[data-drawing-page-button="1"]');
+    await t.page.click("[data-drawing-add-page]");
+    await t.page.selectOption('[data-drawing-setting="paper"]', "letter");
+    await t.page.click('[data-drawing-page-button="2"]');
+    await t.page.click("[data-drawing-add-page]");
+    const rows = t.page.locator("[data-package-index]");
+    await rows.nth(1).locator('[data-package-action="up"]').click();
+    await rows.nth(0).locator('[data-package-action="duplicate"]').click();
+    await rows.nth(0).locator('[data-package-select]').check();
+    await rows.nth(2).locator('[data-package-select]').check();
+    await rows.nth(2).locator('[data-package-action="preview"]').click();
+    await t.page.waitForFunction(() => drawingPackagePreview?.sheet.name === "Side");
+    t.eq(await t.eval(() => drawingPackagePreview.sheet.width), 297);
+    const saved = await t.eval(() => normalizeDrawingSettings(projectAutosave().drawings).packagePages);
+    t.eq(saved.map(entry => [entry.name, entry.layout.paper, entry.selected]), [
+      ["Top", "letter", true], ["Top", "letter", false], ["Side", "a4", true]
+    ]);
+    await t.act("view3d");
+    await t.page.selectOption('[data-drawing-setting="exportScope"]', "selected");
+    const selected = await t.download(() => t.page.click("[data-drawing-export]"));
+    t.eq(await t.page.getAttribute("#work", "data-view"), "3d");
+    const pdf = selected.bytes.toString();
+    t.ok(pdf.includes("/Count 2"));
+    t.ok(pdf.indexOf("(Top - dimensions in mm)") < pdf.indexOf("(Side - dimensions in mm)"));
+    await t.page.selectOption('[data-drawing-setting="exportScope"]', "all");
+    const all = await t.download(() => t.page.click("[data-drawing-export]"));
+    const full = all.bytes.toString();
+    t.ok(Number(full.match(/\/Count (\d+)/)[1]) > 3);
+    t.eq(full.match(/\(Top - dimensions in mm\)/g)?.length, 3);
+    await rows.nth(1).locator('[data-package-action="delete"]').click();
+    t.eq(await rows.count(), 2);
   },
   "drawing settings persist in project files and older projects use defaults": async (t) => {
     await t.open();
