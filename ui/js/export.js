@@ -218,8 +218,7 @@ function dxfText(model) {
   return o.join('\n') + '\n';
 }
 // a picture of the 3D preview, 1600 pixels wide; without WebGL, a picture of the top view
-async function pngImage(model, name, transparent = false) {
-  if(VIEW_DOC && VIEW_DOC.kind!==L.kind && L.kind!=='drawers') throw new Error('Select the matching work-area view before exporting a PNG.');
+async function previewPNG(transparent = false) {
   if (V3.renderer) {
     const r = V3.renderer, el = r.domElement, w0 = el.clientWidth || 800, h0 = el.clientHeight || 600, W = 1600, H = Math.round(W * h0 / w0);
     const background = V3.scene.background;
@@ -234,9 +233,14 @@ async function pngImage(model, name, transparent = false) {
       size3D();
       paint3D();
     }
-    const blob = await encoded;
-    if (blob) return blob;
+    return encoded;
   }
+  return null;
+}
+async function pngImage(model, name, transparent = false) {
+  if(VIEW_DOC && VIEW_DOC.kind!==L.kind && L.kind!=='drawers') throw new Error('Select the matching work-area view before exporting a PNG.');
+  const preview = await previewPNG(transparent);
+  if (preview) return preview;
   const svg = svgTopView(model, name), img = new Image(), b = gBounds(model.outline), k = 1600 / (b.w + 2);
   await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
   const c = document.createElement('canvas'); c.width = 1600; c.height = Math.round((b.h + 2) * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);

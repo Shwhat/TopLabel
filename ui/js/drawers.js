@@ -1519,12 +1519,16 @@ function drawerMeshIsClosed(mesh) {
   }
   return edges.size>0&&[...edges.values()].every(n=>n===2);
 }
+function drawerPartIndex(key) {
+  return key.match(/^(?:drawer|front|holder|handle|label|divider|card-preview)-(\d+)(?:-|$)/)?.[1]
+    ?? key.match(/^(?:magnet|cavity)-preview-(\d+)-drawer-/)?.[1];
+}
 function drawerPreviewMeshes(model,d,settings = null) {
   const all=model.meshes.concat(model.previewMeshes || []);
   return all.map(mesh=>{
-    const match=mesh.key.match(/^(?:drawer|front|holder|handle|label|divider|card-preview)-(\d+)/) || mesh.key.match(/^(?:magnet|cavity)-preview-(\d+)-drawer-/);
-    if(!match) return mesh;
-    const index=Number(match[1])-1;
+    const partIndex=drawerPartIndex(mesh.key);
+    if(!partIndex) return mesh;
+    const index=Number(partIndex)-1;
     const placement=previewPlacement(model,d,index,settings);
     let y=d.pullOut-placement.opening, z=0;
     if(mesh.role==='divider') { y+=placement.dividerDepth-placement.defaults.dividerDepth;z=placement.dividerLift; }

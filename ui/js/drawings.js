@@ -66,6 +66,10 @@ const DRAWING_PAPERS = {
   a3: ["A3", 297, 420]
 };
 const DRAWING_VIEWS = ["Front", "Side", "Top", "Isometric", "Section"];
+const DRAWING_SCOPES = [
+  ["drawer", "Drawer"], ["label", "Label"], ["housing", "Housing"], ["divider", "Divider"],
+  ["assembly", "Assembly views"], ["all", "Complete project"], ["drawers", "Drawer system"], ["selected", "Selected components"]
+];
 function normalizeDrawingSettings(value = {}) {
   const input = value && typeof value === "object" ? value : {};
   const finite = (key, fallback, min, max) => Number.isFinite(Number(input[key])) ? clamp(Number(input[key]), min, max) : fallback;
@@ -74,7 +78,11 @@ function normalizeDrawingSettings(value = {}) {
     orientation: input.orientation === "portrait" ? "portrait" : "landscape",
     margin: finite("margin", 10, 5, 40),
     scale: ["auto", "1", "0.5", "0.25", "0.1"].includes(input.scale) ? input.scale : "auto",
-    scope: ["all", "drawers", "label", "divider", "selected"].includes(input.scope) ? input.scope : "all",
+    scope: DRAWING_SCOPES.some(([key]) => key === input.scope) ? input.scope : "all",
+    captures: Array.isArray(input.captures) ? input.captures.filter(capture =>
+      typeof capture?.title === "string" && typeof capture.png === "string" &&
+      /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(capture.png) &&
+      Number.isFinite(capture.aspect) && capture.aspect > 0) : [],
     excluded: Array.isArray(input.excluded) ? input.excluded.filter((key) => typeof key === "string") : [],
     views: Array.isArray(input.views) ? DRAWING_VIEWS.filter((name) => input.views.includes(name)) : [...DRAWING_VIEWS],
     axis: Math.round(finite("axis", 0, 0, 2)),
@@ -87,14 +95,14 @@ function normalizeDrawingSettings(value = {}) {
     exportScope: input.exportScope === "all" ? "all" : "current"
   };
 }
-function engineeringPages(meshes, title, settings, notes = []) {
+function engineeringPages(meshes, title, settings, notes = [], captures = []) {
   const paper = DRAWING_PAPERS[settings.paper];
   const [width, height] = settings.orientation === "landscape" ? [paper[2], paper[1]] : [paper[1], paper[2]];
   const margin = settings.margin, pages = [];
   const deferredViews = [];
   const measure = (value) => Number(value.toFixed(settings.precision)).toString();
   const newPage = (name) => {
-    const page = { name, width, height, lines: [], texts: [{ x: margin, y: margin + 4, value: title }, { x: margin, y: margin + 11, value: name + " - dimensions in mm" }] };
+    const page = { name, width, height, lines: [], texts: [{ x: margin, y: margin + 4, value: title }, { x: margin, y: margin + 11, value: name }] };
     pages.push(page);
     return page;
   };
@@ -102,6 +110,9 @@ function engineeringPages(meshes, title, settings, notes = []) {
     if (!settings.views.includes(name)) return;
     const page = newPage(name);
     if (settings.lazyViews) { deferredViews.push({ page, name }); return; }
+    page.texts[1].value += " - dimensions in mm";
+    const critical = settings.dimensions ? (settings.critical || []) : [];
+    critical.forEach((note, row) => page.texts.push({ x: margin, y: margin + 18 + row * 4, value: note.replace(/-?\d+\.\d+/g, value => measure(Number(value))) }));
     const projections = meshes.map(mesh => drawingProjection(mesh, index, settings.axis, settings.offset));
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const bounds of projections) {
@@ -112,11 +123,11 @@ function engineeringPages(meshes, title, settings, notes = []) {
       page.texts.push({ x: margin, y: margin + 25, value: "No intersections at this section position." });
       return;
     }
-    const w = x1 - x0, h = y1 - y0, availableW = width - 2 * margin - 22, availableH = height - 2 * margin - 50;
+    const w = x1 - x0, h = y1 - y0, availableW = width - 2 * margin - 22, availableH = height - 2 * margin - 50 - critical.length * 4;
     const fit = Math.min(availableW / (w || 1), availableH / (h || 1));
     const scale = settings.scale === "auto" ? fit : Number(settings.scale);
     if (scale > fit + 1e-6) throw new Error(name + " exceeds the printable area at the selected scale. Choose a smaller scale, larger paper, or automatic fit.");
-    const ox = margin + (availableW - w * scale) / 2, oy = margin + 25 + (availableH - h * scale) / 2;
+    const ox = margin + (availableW - w * scale) / 2, oy = margin + 25 + critical.length * 4 + (availableH - h * scale) / 2;
     for (const { points } of projections) {
       for (let i = 0; i < points.length; i += 4) {
         page.lines.push([ox + (points[i] - x0) * scale, oy + (points[i + 1] - y0) * scale,
@@ -132,7 +143,7 @@ function engineeringPages(meshes, title, settings, notes = []) {
       page.texts.push({ x: ox + w * scale / 2, y: bottom - 2, value: measure(w) }, { x: right + 2, y: oy + h * scale / 2, value: measure(h) });
     }
   });
-  if (settings.schedule) {
+  if (settings.schedule && meshes.length) {
     const rows = meshes.map((mesh) => {
       const b = meshBounds([mesh]);
       return (mesh.name || mesh.key) + ": size " + [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0].map(measure).join(" x ") + " mm; origin " + [b.x0, b.y0, b.z0].map(measure).join(", ") + " mm";
@@ -170,6 +181,13 @@ function engineeringPages(meshes, title, settings, notes = []) {
       }
     }
   }
+  captures.forEach((capture, index) => {
+    const page = newPage("Assembly view " + (index + 1));
+    page.texts[0].value = capture.title;
+    const availableH = height - 2 * margin - 26;
+    const w = Math.min(width - 2 * margin, availableH * capture.aspect), h = w / capture.aspect;
+    page.image = { png: capture.png, x: (width - w) / 2, y: margin + 16 + (availableH - h) / 2, w, h };
+  });
   pages.forEach((page, i) => page.texts.push({ x: margin, y: height - margin, value: "Page " + (i + 1) + " of " + pages.length }));
   for (const { page, name } of deferredViews) {
     const footer = page.texts[page.texts.length - 1];
@@ -195,7 +213,9 @@ const DRAWING_SVG = new WeakMap();
 function drawingSVG(sheet) {
   if (DRAWING_SVG.has(sheet)) return DRAWING_SVG.get(sheet);
   const path = sheet.lines.map(([x, y, x2, y2]) => `M${f6(x)} ${f6(y)}L${f6(x2)} ${f6(y2)}`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.width}mm" height="${sheet.height}mm" viewBox="0 0 ${sheet.width} ${sheet.height}"><rect width="100%" height="100%" fill="white"/><path fill="none" stroke="black" stroke-width=".2" d="${path}"/><g fill="black" font-family="sans-serif" font-size="3">${sheet.texts.map(t => `<text x="${t.x}" y="${t.y}">${xmlEsc(t.value)}</text>`).join('')}</g></svg>`;
+  const image = sheet.image;
+  const picture = image ? `<image x="${image.x}" y="${image.y}" width="${image.w}" height="${image.h}" href="${image.png}"/>` : "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.width}mm" height="${sheet.height}mm" viewBox="0 0 ${sheet.width} ${sheet.height}"><rect width="100%" height="100%" fill="white"/>${picture}<path fill="none" stroke="black" stroke-width=".2" d="${path}"/><g fill="black" font-family="sans-serif" font-size="3">${sheet.texts.map(t => `<text x="${t.x}" y="${t.y}">${xmlEsc(t.value)}</text>`).join('')}</g></svg>`;
   DRAWING_SVG.set(sheet, svg);
   return svg;
 }
@@ -205,16 +225,24 @@ function drawingDXF(sheet) {
   for (const t of sheet.texts) out.push('0','TEXT','8','DIMENSIONS','10',t.x,'20',-t.y,'40','3','1',t.value.replace(/[\r\n]/g,' '));
   return out.concat('0','ENDSEC','0','EOF').join('\n');
 }
-function drawingPDF(sheets) {
+function drawingPDF(sheets, pictures = new Map()) {
   const pages = Array.isArray(sheets) ? sheets : [sheets];
   const objects = ["", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
   const ids = [], scale = 72 / 25.4;
   for (const page of pages) {
+    const picture = pictures.get(page);
+    let imageResource = "", imageCommand = "";
+    if (picture) {
+      const { x, y, w, h } = page.image;
+      imageResource = ` /XObject << /Photo ${objects.length + 1} 0 R >>`;
+      imageCommand = `q ${w * scale} 0 0 ${h * scale} ${x * scale} ${(page.height - y - h) * scale} cm /Photo Do Q`;
+      objects.push(`<< /Type /XObject /Subtype /Image /Width ${picture.width} /Height ${picture.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${picture.hex.length} >>\nstream\n${picture.hex}\nendstream`);
+    }
     const id = objects.length + 1, contentId = id + 1;
     ids.push(id);
     const height = page.height * scale;
-    const content = ["0.5 w", ...page.lines.map(([x, y, x2, y2]) => `${x * scale} ${height - y * scale} m ${x2 * scale} ${height - y2 * scale} l S`), ...page.texts.map((t) => `BT /F1 8 Tf ${t.x * scale} ${height - t.y * scale} Td (${t.value.replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&")}) Tj ET`)].join("\n");
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width * scale} ${height}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>`, `<< /Length ${content.length} >>
+    const content = ["0.5 w", imageCommand, ...page.lines.map(([x, y, x2, y2]) => `${x * scale} ${height - y * scale} m ${x2 * scale} ${height - y2 * scale} l S`), ...page.texts.map((t) => `BT /F1 8 Tf ${t.x * scale} ${height - t.y * scale} Td (${t.value.replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&")}) Tj ET`)].join("\n");
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width * scale} ${height}] /Resources << /Font << /F1 3 0 R >>${imageResource} >> /Contents ${contentId} 0 R >>`, `<< /Length ${content.length} >>
 stream
 ${content}
 endstream`);
@@ -269,6 +297,48 @@ function drawingSettings() {
 function drawingPartKey(mesh) {
   return mesh.drawingGroup + "/" + mesh.key;
 }
+function scopedDrawingMeshes(components, settings) {
+  return components.filter(mesh => {
+    switch (settings.scope) {
+      case "all": return true;
+      case "selected": return !settings.excluded.includes(drawingPartKey(mesh));
+      case "drawer": return mesh.drawingGroup === "drawers" && ["tray", "front", "handle", "holder"].includes(mesh.role) && drawerPartIndex(mesh.key) === "1";
+      case "housing": return mesh.drawingGroup === "drawers" && mesh.role === "housing";
+      default: return mesh.drawingGroup === settings.scope;
+    }
+  });
+}
+function drawingCriticalDimensions(scope, designs) {
+  const [drawer, label, divider] = designs;
+  const d = drawer.drawers;
+  const triple = (w, h, depth) => [w, h, depth].map(f6).join(" x ") + " mm (W x H x D)";
+  switch (scope) {
+    case "drawer": return [
+      "Clear interior " + triple(d.width, d.height, d.depth),
+      `Tray wall ${f6(d.wall)} mm, rear wall ${f6(d.drawerRearWall)} mm, floor ${f6(d.floor)} mm`,
+      ...(d.slotCount ? [`Divider slots ${d.slotCount}, width ${f6(d.slotWidth)} mm, depth ${f6(d.slotDepth)} mm, height ${f6(d.slotHeight)} mm`] : []),
+      ...(d.handle === "purchased" ? [`Knob through-hole diameter ${f6(d.knobHoleDiameter)} mm`,
+        ...(d.knobSinkDepth ? [`Screw seat diameter ${f6(d.knobSinkDiameter)} mm, depth ${f6(d.knobSinkDepth)} mm`] : [])] : [])
+    ];
+    case "housing": {
+      const dims = drawerDimensions(d);
+      return [
+        `Opening width ${f6(dims.openW)} mm, height ${f6(dims.openH)} mm`,
+        `Wall ${f6(d.housingWall)} mm, rear wall ${f6(d.housingRearWall)} mm`,
+        `Drawer clearance ${f6(d.clearance)} mm per side`
+      ];
+    }
+    case "label": return [
+      "Label base " + triple(label.size.w, label.size.h, label.size.t),
+      `Corner radius ${f6(label.size.r)} mm`
+    ];
+    case "divider": return [
+      "Divider blank " + triple(divider.size.w, divider.size.h, divider.size.t),
+      `Tab width ${f6(divider.size.w - 2 * divider.div.tabInset)} mm, height ${f6(divider.div.tabH)} mm`
+    ];
+    default: return [];
+  }
+}
 function drawingPageOptions() {
   return drawingPages.map((page, i) => `<option value="${i}" ${drawingSettings().page === i ? "selected" : ""}>${i + 1}. ${esc(page.name)}</option>`).join("");
 }
@@ -285,6 +355,7 @@ function showDrawingPage() {
     select.innerHTML = drawingPageOptions();
   });
   $$("[data-drawing-page-button]").forEach((button) => button.classList.toggle("on", Number(button.dataset.drawingPageButton) === settings.page));
+  $("[data-drawing-remove]")?.classList.toggle("hidden", !page?.image);
   resizeDrawingSheet();
 }
 function drawingSnapshotMatches() {
@@ -297,16 +368,30 @@ function invalidateDrawingData(message) {
 function refreshDrawingPages(updateProperties = true) {
   if(!drawingSnapshotMatches()) {invalidateDrawingData(drawingPageError||'The design changed. Reopen drawings to regenerate.');return;}
   const settings = drawingSettings(), { components, notes, designs, title } = drawingData;
-  const meshes = components.filter((mesh) => settings.scope === "all" || settings.scope === mesh.drawingGroup || settings.scope === "selected" && !settings.excluded.includes(drawingPartKey(mesh)));
+  const meshes = scopedDrawingMeshes(components, settings);
   const groups = new Set(meshes.map((mesh) => mesh.drawingGroup));
+  const captures = ["all", "assembly"].includes(settings.scope) ? settings.captures : [];
   drawingPages = [];
   drawingPageError = "";
   try {
-    if (meshes.length) drawingPages = engineeringPages(meshes, title, { ...settings, lazyViews: true }, notes.flatMap((list, i) => groups.has(designs[i].kind) ? list : []));
+    const critical = drawingCriticalDimensions(settings.scope, designs);
+    const schedule = settings.scope === "housing" ? critical : [
+      ...critical, ...notes.flatMap((list, i) => groups.has(designs[i].kind) ? list : [])
+    ];
+    const sheetTitle = {
+      drawer: labelTitle(designs[0]) + " / Drawer 1-1",
+      housing: labelTitle(designs[0]) + " / Housing",
+      label: labelTitle(designs[1]) + " / Label",
+      divider: labelTitle(designs[2]) + " / Divider",
+    }[settings.scope] || title;
+    if (meshes.length || captures.length) drawingPages = engineeringPages(meshes, sheetTitle, {
+      ...settings, views: meshes.length ? settings.views : [], lazyViews: true, critical
+    }, schedule, captures);
+    else if (settings.scope === "assembly") drawingPageError = "Use Add to drawing page in the 3D assembly view to capture a page.";
   } catch (e) {
     drawingPageError = e.message;
   }
-  $("#drawing-controls").innerHTML = `<label>Page <select data-drawing-page aria-label="Drawing page"></select></label><label>Zoom (%) <input id="drawing-zoom" type="number" min="10" max="800" step="10" value="100"></label><button type="button" class="btn" id="drawing-fit">Fit page</button>`;
+  $("#drawing-controls").innerHTML = `<label>Page <select data-drawing-page aria-label="Drawing page"></select></label><label>Zoom (%) <input id="drawing-zoom" type="number" min="10" max="800" step="10" value="100"></label><button type="button" class="btn" id="drawing-fit">Fit page</button><button type="button" class="btn hidden" data-drawing-remove>Remove capture</button>`;
   $("#drawing-fit").onclick = fitDrawingSheet;
   $("#drawing-zoom").onchange = (e) => {
     drawingZoom = clamp(num(e.target.value, 100), 10, 800);
@@ -350,7 +435,7 @@ function renderDrawingProperties(container) {
   root.innerHTML = `<summary data-drawing-open>Drawings</summary>
     <details open><summary>Page setup</summary>${select("Paper size", "paper", Object.entries(DRAWING_PAPERS).map(([key, paper]) => [key, paper[0]]))}${select("Orientation", "orientation", [["landscape", "Landscape"], ["portrait", "Portrait"]])}${number("Margins (mm)", "margin", 5, 40, 1)}</details>
     <details open><summary>Drawing scale</summary>${select("Scale", "scale", [["auto", "Automatic fit"], ["1", "1:1"], ["0.5", "1:2"], ["0.25", "1:4"], ["0.1", "1:10"]])}</details>
-    <details open><summary>Contents</summary>${select("Scope", "scope", [["all", "Complete project"], ["drawers", "Drawer system"], ["label", "Label"], ["divider", "Divider"], ["selected", "Selected components"]], "drawing-scope")}
+    <details open><summary>Contents</summary>${select("Scope", "scope", DRAWING_SCOPES, "drawing-scope")}
     <details><summary>Components</summary>${components.map((mesh, i) => `<label class="drawing-choice"><input type="checkbox" data-drawing-part="${i}" data-part-key="${esc(drawingPartKey(mesh))}" ${settings.excluded.includes(drawingPartKey(mesh)) ? "" : "checked"}>${esc(mesh.drawingGroup + " / " + mesh.name)}</label>`).join("")}</details>
     ${DRAWING_VIEWS.map((name) => `<label class="drawing-choice"><input type="checkbox" data-drawing-view="${name}" ${settings.views.includes(name) ? "checked" : ""}>${name}</label>`).join("")}
     ${select("Section axis", "axis", [[0, "X"], [1, "Y"], [2, "Z"]], "drawing-axis")}${number("Section position (mm)", "offset", -1e4, 1e4, 0.1)}${checkbox("Dimension schedule", "schedule")}</details>
@@ -364,6 +449,37 @@ function renderDrawingProperties(container) {
 function saveDrawingSettings() {
   projectChanged();
   scheduleAutosave();
+}
+async function addAssemblyDrawingPage(button) {
+  if (pendingBuild || building || VIEW_ERR || VIEW_DOC?.kind !== "drawers" || workViewKind() !== "assembly" || !V3.renderer) {
+    flash("Wait for the 3D assembly preview to finish preparing.");
+    return;
+  }
+  const project = PROJECT, title = labelTitle(VIEW_DOC);
+  button.disabled = true;
+  try {
+    const blob = await previewPNG(true);
+    if (!blob || blob.type !== "image/png") throw new Error("PNG encoding failed.");
+    const bitmap = await createImageBitmap(blob);
+    const aspect = bitmap.width / bitmap.height;
+    bitmap.close();
+    const png = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    if (PROJECT !== project) return;
+    const settings = drawingSettings();
+    settings.captures.push({ title, png, aspect });
+    settings.scope = "assembly";
+    settings.page = settings.captures.length - 1;
+    saveDrawingSettings();
+    renderDrawingProperties($("#props"));
+    flash("Added assembly view " + settings.captures.length + " to Drawings.");
+  } finally {
+    button.disabled = false;
+  }
 }
 document.addEventListener("change", (e) => {
   const input = e.target;
@@ -394,6 +510,18 @@ document.addEventListener("change", (e) => {
   else refreshDrawingPages(false);
 });
 document.addEventListener("click", (e) => {
+  const capture = e.target.closest("[data-drawing-capture]");
+  if (capture) addAssemblyDrawingPage(capture).catch(error => flash("Drawing capture failed: " + error.message));
+  if (e.target.closest("[data-drawing-remove]")) {
+    const settings = drawingSettings();
+    const captures = drawingPages.filter(page => page.image);
+    const index = captures.indexOf(drawingPages[settings.page]);
+    if (index >= 0) {
+      settings.captures.splice(index, 1);
+      saveDrawingSettings();
+      refreshDrawingPages();
+    }
+  }
   const summary = e.target.closest("[data-drawing-open]");
   if (summary && PREFS.view !== "drawings") {
     e.preventDefault();
@@ -431,6 +559,20 @@ async function drawingPageBlob(page, format) {
     URL.revokeObjectURL(url);
   }
 }
+async function drawingPDFPicture(page) {
+  const image = new Image();
+  image.src = page.image.png;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "white";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0);
+  const jpg = canvas.toDataURL("image/jpeg", .94);
+  const hex = Array.from(atob(jpg.split(",")[1]), char => char.charCodeAt(0).toString(16).padStart(2, "0")).join("") + ">";
+  return { width: canvas.width, height: canvas.height, hex };
+}
 async function exportDrawingPages() {
   while (drawingBusy) await drawingBuildTask;
   if(!drawingSnapshotMatches()) {invalidateDrawingData(drawingPageError||'The design changed. Reopen drawings to regenerate.');flash(drawingPageError);return;}
@@ -441,10 +583,15 @@ async function exportDrawingPages() {
   const settings = drawingSettings(), format = settings.exportFormat;
   const pages = settings.exportScope === "all" ? drawingPages : [drawingPages[settings.page]];
   const name = safeFile(drawingData.title) + " drawings";
+  if (format === "dxf" && pages.some(page => page.image)) throw new Error("Use PDF, SVG or PNG for assembly capture pages.");
   if (format === "pdf") {
     // Materialize deferred views between tasks before assembling the PDF.
-    for (const page of pages) { void page.lines; await drawingYield(); }
-    download(name + ".pdf", drawingPDF(pages));
+    const pictures = new Map();
+    for (const page of pages) {
+      if (page.image) pictures.set(page, await drawingPDFPicture(page));
+      else { void page.lines; await drawingYield(); }
+    }
+    download(name + ".pdf", drawingPDF(pages, pictures));
     return;
   }
   if (settings.exportScope === "current") {
@@ -475,7 +622,17 @@ function drawingModel(project, doc, labels, divider) {
     if (!model && !pendingBuild && !building && VIEW_MODEL && JSON.stringify(VIEW_DOC) === JSON.stringify(doc)) model = VIEW_MODEL;
     if (!model) model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, labels, divider) : await buildLabel(doc);
     const meshes = doc.kind === 'drawers' ? model.meshes : partMeshes(model);
-    return { model, components: meshes.map(mesh => ({ ...mesh, drawingGroup: doc.kind })) };
+    const components = meshes.map(mesh => {
+      if (doc.kind === 'drawers') return { ...mesh, drawingGroup: doc.kind };
+      // Present the designed face upright in the front view, with thickness along depth.
+      const pos = mesh.pos.slice();
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i + 1] = -mesh.pos[i + 2];
+        pos[i + 2] = mesh.pos[i + 1];
+      }
+      return { ...mesh, pos, drawingGroup: doc.kind };
+    });
+    return { model, components };
   })().catch(error => {
     if (cache.get(doc.kind) === entry) cache.delete(doc.kind);
     throw error;
@@ -517,13 +674,14 @@ async function loadEngineeringDrawings() {
     for (let i = 0; i < designs.length; i++) {
       if (!current()) return;
       const doc = designs[i];
-      if (!['all', 'selected', doc.kind].includes(settings.scope)) { models.push(null); continue; }
+      if (!['all', 'selected', doc.kind].includes(settings.scope) &&
+          !(doc.kind === 'drawers' && ['drawer','housing'].includes(settings.scope))) { models.push(null); continue; }
       const result = await drawingModel(project, doc, doc.kind === 'drawers' ? labels : null, doc.kind === 'drawers' ? designs[2] : null);
       models.push(result.model);
       components.push(...result.components);
     }
     if (!current()) return;
-    const selected = components.filter(mesh => settings.scope !== 'selected' || !settings.excluded.includes(drawingPartKey(mesh)));
+    const selected = scopedDrawingMeshes(components, settings);
     await prepareDrawingGeometry(selected, settings, current);
     if (!current()) return;
     const notes = designs.map(doc => {

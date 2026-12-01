@@ -80,6 +80,7 @@ input,textarea{user-select:text}
 #view2d{position:absolute;inset:0;width:100%;height:100%;display:block}
 #view3d{position:absolute;inset:0}
 #view3d canvas{display:block}
+[data-drawing-capture]{position:absolute;top:8px;left:8px}
 .view-cube-nav{position:absolute;top:8px;right:8px;display:grid;justify-items:center}
 .view-cube-stage{width:90px;height:83px;display:grid;place-items:center;perspective:320px;pointer-events:none}
 .view-cube{position:relative;width:42px;height:42px;transform-style:preserve-3d}
@@ -343,3 +344,7 @@ details.ipos summary{cursor:pointer;color:var(--muted);font-size:11.5px}
 .tree-section-actions{float:right;display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:8px;vertical-align:middle}
 .tree-section-actions .btn{font-size:10px;padding:1px 4px;font-weight:normal}
 .part-group{margin:4px 0}.part-group > details{margin-inline-start:12px}.part-group summary{cursor:pointer}
+.drawer-part-row{position:relative}
+.drawer-part-group > summary{width:max-content;max-width:calc(100% - 130px);min-height:20px}
+.drawer-part-row > label{position:absolute;inset-block-start:0;inset-inline-end:0;display:inline-flex;align-items:center;gap:4px}
+.drawer-part-row > label input[type=range]{width:75px}

@@ -1,4 +1,54 @@
 export const tests = {
+  "drawer and housing scopes isolate their geometry and show critical dimensions": async t => {
+    await t.open(); await t.act("newDrawers"); await t.built();
+    await t.page.click("#open-drawings");
+    await t.page.waitForFunction(() => !drawingBusy && drawingPages.length > 0);
+    for (const [scope, note] of [["drawer","Clear interior"],["housing","Opening width"],["label","Label base"],["divider","Tab width"]]) {
+      await t.page.selectOption("#drawing-scope",scope);
+      await t.page.waitForFunction(() => !drawingBusy);
+      t.ok((await t.page.locator("#drawing-sheet").innerText()).includes(note));
+      const roles = await t.eval(() => [...new Set(scopedDrawingMeshes(drawingData.components,drawingSettings()).map(mesh=>mesh.role))]);
+      if (scope === "drawer") t.ok(roles.includes("tray") && !roles.includes("housing"));
+      if (scope === "housing") t.eq(roles,["housing"]);
+    }
+  },
+  "assembly captures preserve separate transparent pictures and export together": async t => {
+    await t.open(); await t.act("newDrawers"); await t.built();
+    const button = t.page.getByRole("button",{ name:"Add to drawing page" });
+    await button.click();
+    await t.page.waitForFunction(() => PROJECT.drawings.captures.length === 1);
+    await t.eval(() => { V3.camera.position.x += 80; V3.camera.lookAt(V3.controls.target); paint3D(); });
+    await button.click();
+    await t.page.waitForFunction(() => PROJECT.drawings.captures.length === 2);
+    t.eq(await t.page.getAttribute("#work","data-view"),"3d");
+    await t.page.click("#open-drawings");
+    await t.page.waitForFunction(() => !drawingBusy && drawingPages.length === 2);
+    const images = await t.eval(async () => {
+      const [first, second] = drawingPages.map(page => page.image.png);
+      const image = new Image();
+      image.src = first;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image,0,0);
+      return { distinct:first !== second, alpha:ctx.getImageData(0,0,1,1).data[3],
+        saved:normalizeDrawingSettings(projectAutosave().drawings).captures.length };
+    });
+    t.eq(images,{ distinct:true, alpha:0, saved:2 });
+    t.ok(await t.page.locator("#drawing-sheet svg image").isVisible());
+    await t.page.selectOption('[data-drawing-setting="exportScope"]',"all");
+    const pdf = await t.download(() => t.page.click("[data-drawing-export]"));
+    t.ok(pdf.bytes.toString().includes("/Count 2") && pdf.bytes.toString().includes("/Subtype /Image"));
+    await t.page.selectOption('[data-drawing-setting="exportScope"]',"current");
+    await t.page.selectOption('[data-drawing-setting="exportFormat"]',"svg");
+    const svg = await t.download(() => t.page.click("[data-drawing-export]"));
+    t.ok(svg.bytes.toString().includes('<image ') && svg.bytes.toString().includes('data:image/png;base64,'));
+    await t.page.selectOption('[data-drawing-setting="exportFormat"]',"png");
+    const png = await t.download(() => t.page.click("[data-drawing-export]"));
+    t.eq(Array.from(png.bytes.subarray(0,4)),[137,80,78,71]);
+    await t.page.click("[data-drawing-remove]");
+    t.eq(await t.eval(() => drawingPages.length),1);
+  },
   "drawing controls preserve the active drawer design": async (t) => {
     await t.open();
     await t.eval(() => switchDesign('drawers'));
