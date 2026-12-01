@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.32.0": {
+      "reason": "Toploader settings, drawer groups, and handle finishing change the visible assembly workspace and preview.",
+      "screenshots": ["drawer-assembly", "drawer-handles", "project-labels", "drawer-preview-positions", "workspace-visibility"]
+    },
     "0.31.0": {
       "reason": "Drawer finishing, card preview presets and divider-slot controls change the assembly and settings views.",
       "screenshots": ["drawer-assembly", "drawer-front-styles", "drawer-handles", "drawer-grooves", "drawer-preview-positions"]

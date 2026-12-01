@@ -233,13 +233,18 @@ function draw3D() {
         texture=CARD_TEXTURES.get(image.id);
         if(texture) {
           const b=meshBounds([m]), p=ng.getAttribute('position'), uv=[];
-          for(let i=0;i<p.count;i++) uv.push((p.getX(i)-b.x0)/(b.x1-b.x0),(p.getZ(i)-b.z0)/(b.z1-b.z0));
+          const horizontal = VIEW_DOC.drawers.orientation === 'horizontal';
+          for (let i=0; i<p.count; i++) {
+            const u=(p.getX(i)-b.x0)/(b.x1-b.x0), v=(p.getZ(i)-b.z0)/(b.z1-b.z0);
+            if (horizontal) uv.push(v,1-u);
+            else uv.push(u,v);
+          }
           ng.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
         }
       }
     }
     const cardColor = m.cardSurface === 'card' ? (texture?'#ffffff':'#bd9b67')
-      : m.cardSurface?.startsWith('sleeve') ? VIEW_DOC.drawers.sleeveColor : '#cbddeb';
+      : m.cardSurface === 'sleeve' ? VIEW_DOC.drawers.sleeveColor : m.cardSurface === 'sleeve-film' ? '#ffffff' : '#cbddeb';
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
     const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; mesh.userData.previewSource = m.previewSource || m; mesh.userData.previewOffset = m.previewOffset || [0,0,0]; V3.group.add(mesh);
   }
@@ -302,23 +307,33 @@ function renderPartToggles() {
   rememberPropertyDetails(el);
   const items=partToggleItems();
   const opacityControl = (key, name) => `<label>Opacity <input type="range" min="0" max="100" step="1" data-opacity="${esc(key)}" value="${Math.round((LAYER_OPACITY.get(key) ?? 1)*100)}" aria-label="${esc(name)} opacity"></label>`;
-  const groups = new Map(), rows = [];
+  const groups = new Map(), drawers = new Map(), rows = [];
   for (const [key, part] of items) {
+    const index = VIEW_DOC?.kind === 'drawers' ? key.match(/^(?:drawer|front|holder|handle|label|divider)-(\d+)(?:-|$)/)?.[1] : null;
+    if (index && !drawers.has(index)) {
+      const drawer = { key: `drawer-parts-${index}`, name: `Drawer ${previewDrawerKey(VIEW_DOC.drawers, Number(index)-1)}`, children: [], drawer: true };
+      drawers.set(index, drawer);
+      rows.push(drawer);
+    }
+    const bucket = index ? drawers.get(index).children : rows;
     const group = dividerLayerGroup(key);
-    const partRow = `<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${LAYERS_OFF.has(key) || (!group && !layerVisible(key)) ? '' : 'checked'}><i style="background:${part.color}"></i>${esc(group && (key === 'base' || /-base$/.test(key)) ? 'Base' : part.name)}</label>${opacityControl(key, part.name)}</div>`;
-    if (!group) { rows.push(partRow); continue; }
+    const name = key === `drawer-${index}` ? 'Tray' : group && (key === 'base' || /-base$/.test(key)) ? 'Base' : part.name;
+    const partRow = `<div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${LAYERS_OFF.has(key) || (!group && !layerVisible(key)) ? '' : 'checked'}><i style="background:${part.color}"></i>${esc(name)}</label>${opacityControl(key, part.name)}</div>`;
+    if (!group) { bucket.push(partRow); continue; }
     if (!groups.has(group)) {
       const name = group === 'divider-preview' ? 'Divider' : `Divider ${part.name.split(' ').at(-1)}`;
       groups.set(group, {key: group, name, children: []});
-      rows.push(groups.get(group));
+      bucket.push(groups.get(group));
     }
     groups.get(group).children.push(partRow);
   }
-  const list = rows.map(row => {
+  const renderRow = row => {
     if (typeof row === 'string') return row;
+    if (row.drawer) return `<details class="part-group drawer-part-group" data-pos="${esc(row.key)}" open><summary>${esc(row.name)}</summary>${row.children.map(renderRow).join('')}</details>`;
     const {key} = row;
     return `<div class="part-group"><div class="part-control"><label><input type="checkbox" data-layer="${esc(key)}" ${layerVisible(key) ? 'checked' : ''}>${esc(row.name)}</label>${opacityControl(key, row.name)}</div><details data-pos="parts:${esc(key)}"><summary>${esc(row.name)} parts</summary>${row.children.join('')}</details></div>`;
-  }).join('');
+  };
+  const list = rows.map(renderRow).join('');
   el.innerHTML = previewPositionControls() + '<div class="btnrow"><button class="btn small" type="button" data-layers="show">Show all</button><button class="btn small" type="button" data-layers="hide">Hide all</button></div>' + list;
   syncPropertyTree($('#props'));
 }

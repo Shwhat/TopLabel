@@ -5,6 +5,8 @@ export const tests = {
     await t.built();
     const group = t.page.locator('[data-design-kind="divider"] [data-group="divider:Divider slots"]');
     t.ok(await group.isVisible());
+    t.eq(await group.evaluate(el => [el.previousElementSibling.dataset.group, el.nextElementSibling.dataset.group]),
+      ['divider:Divider','divider:Pattern']);
     t.eq(await t.page.locator('[data-design-kind="drawers"] [data-p="drawers.slotCount"]').count(),0);
     const initialWidth = await t.eval(() => L.size.w);
     await t.prop('drawers.slotCount',5);
@@ -15,22 +17,26 @@ export const tests = {
     t.eq(await t.eval(() => projectDesign('drawers').drawers.slotDepth),1.6);
   },
   'purchased knob cuts an adjustable through hole and countersink in the exported drawer': async t => {
-    await t.open(); await t.act('newDrawers');
-    await t.prop('drawers.labelMode','none');
+    await t.open(); await t.act('newProject');
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.prop('drawers.handle','purchased');
     await t.prop('drawers.knobHoleDiameter',5);
     await t.prop('drawers.knobSinkDiameter',9);
     await t.prop('drawers.knobSinkDepth',2);
-    const measure = () => t.eval(() => {
+    const measure = () => t.eval(async () => {
       const d=L.drawers, plate=MODEL.meshes.find(mesh => mesh.key==='front-1');
+      const group=drawerExportGroups(MODEL).find(group=>group.key==='drawer-1');
+      const body=(await drawerFuseGroup(group)).meshes[0];
       const bounds=meshBounds([plate]), geo=new THREE.BufferGeometry();
-      geo.setAttribute('position',new THREE.BufferAttribute(plate.pos,3));
-      geo.setIndex(new THREE.BufferAttribute(plate.idx,1));
+      geo.setAttribute('position',new THREE.BufferAttribute(body.pos,3));
+      geo.setIndex(new THREE.BufferAttribute(body.idx,1));
       const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), surface=new THREE.Mesh(geo,mat);
-      const x=(bounds.x0+bounds.x1)/2, z=bounds.z0+d.floor+d.height/2;
+      const x=(bounds.x0+bounds.x1)/2, z=bounds.z0+d.floor+(d.knobSinkDepth?d.knobSinkDiameter:d.knobHoleDiameter)/2;
       const radius = y => new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance;
-      const result={bore:radius(bounds.y0+0.1), seat:radius(bounds.y1-0.1),
-        start:radius(bounds.y1-2), closed:drawerMeshIsClosed(plate),
+      const start=bounds.y1-d.frontThickness;
+      const label=meshBounds(MODEL.meshes.filter(mesh=>mesh.assemblyKey==='label-1'));
+      const result={bore:radius(start+0.1), seat:radius(bounds.y1-0.1),
+        start:radius(bounds.y1-2.01), closed:drawerMeshIsClosed(body), belowLabel:label.z0>z+d.knobHoleDiameter/2,
         printedHandle:MODEL.meshes.some(mesh => mesh.role==='handle')};
       geo.dispose(); mat.dispose();
       return result;
@@ -39,7 +45,12 @@ export const tests = {
     t.near(countersunk.bore,2.5,0.002);
     t.near(countersunk.seat,4.4,0.002);
     t.near(countersunk.start,2.5,0.002);
-    t.ok(countersunk.closed && !countersunk.printedHandle);
+    t.ok(countersunk.closed && countersunk.belowLabel && !countersunk.printedHandle);
+    await t.prop('drawers.knobSeat','counterbore');
+    const bored = await measure();
+    t.near(bored.seat,4.5,0.002);
+    t.near(bored.start,2.5,0.002);
+    t.ok(bored.closed && bored.belowLabel);
     const file=await t.download(()=>t.eval(()=>exportDrawers('stl','drawer-1')));
     t.ok(file.bytes.length>84);
     await t.prop('drawers.knobSinkDepth',0);
@@ -51,7 +62,13 @@ export const tests = {
     await t.eval(() => { applyLand(projectDesign('divider'), LANDS[0]); scheduleBuild(); });
     await t.built();
     await t.page.click('.visibility-group > summary');
-    const group = t.page.locator('.part-group').filter({has: t.page.locator('[data-layer="divider-1"]')});
+    const drawer = t.page.locator('.drawer-part-group[data-pos="drawer-parts-1"]');
+    const group = drawer.locator('div.part-group').filter({has: t.page.locator('[data-layer="divider-1"]')});
+    await drawer.locator(':scope > summary').click();
+    t.ok(!(await group.isVisible()),'collapsing a drawer hides its part controls');
+    await t.eval(() => renderPartToggles());
+    t.ok(!(await group.isVisible()),'the drawer stays collapsed after rerender');
+    await drawer.locator(':scope > summary').click();
     await group.locator('summary').click();
     const keys = await group.locator('details input[data-layer]').evaluateAll(inputs => inputs.map(input => input.dataset.layer));
     t.ok(keys.length >= 2, 'divider base and details are nested');
@@ -135,10 +152,23 @@ export const tests = {
       const up = x => new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(0,0,1)).intersectObject(surface)[0].point.z - z;
       const gaps = [dims.housingWall+1,dims.housingWall+dims.openW-1].map(up);
       geo.dispose(); material.dispose();
-      return {gaps, headroom: dims.openH - d.clearance - dims.trayH, closed: drawerMeshIsClosed(housing) && drawerMeshIsClosed(handle), bias: V3.group.children.find(child => child.userData.key === handle.key).material.polygonOffset};
+      const hb = meshBounds([handle]), grip = new THREE.BufferGeometry();
+      grip.setAttribute('position',new THREE.BufferAttribute(handle.pos,3));
+      grip.setIndex(new THREE.BufferAttribute(handle.idx,1));
+      const gripMaterial = new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+      const gripSurface = new THREE.Mesh(grip,gripMaterial);
+      const x = (hb.x0+hb.x1)/2;
+      const zAt = (z, direction) => new THREE.Raycaster(new THREE.Vector3(x,hb.y0+1,z),new THREE.Vector3(0,0,direction)).intersectObject(gripSurface)[0].point.z;
+      const bottom = zAt(hb.z0-1,1), top = zAt(hb.z1+1,-1);
+      const gripFace = z => new THREE.Raycaster(new THREE.Vector3(x,hb.y0-1,z),new THREE.Vector3(0,1,0)).intersectObject(gripSurface)[0].point.y;
+      const middle = gripFace((bottom+top)/2);
+      const edgeInsets = [gripFace(bottom+0.02)-middle,gripFace(top-0.02)-middle];
+      grip.dispose(); gripMaterial.dispose();
+      return {gaps, edgeInsets, headroom: dims.openH - d.clearance - dims.trayH, closed: drawerMeshIsClosed(housing) && drawerMeshIsClosed(handle), bias: V3.group.children.find(child => child.userData.key === handle.key).material.polygonOffset};
     });
     t.ok(result.headroom < 10.4);
     result.gaps.forEach(gap => t.near(gap,0.4,1e-3));
+    t.ok(result.edgeInsets.every(inset => inset > 0.15), 'the top and bottom grip edges are rounded in the mesh');
     t.ok(result.closed && result.bias);
     const file = await t.download(() => t.eval(() => exportDrawers('stl', 'drawer-1')));
     t.ok(file.bytes.length > 84);

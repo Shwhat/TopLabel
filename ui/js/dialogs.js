@@ -297,8 +297,14 @@ function openLabel(lab, id) {
     try { openProject(lab, id); return true; } catch (e) { console.error(e); flash('Could not open project: ' + e.message); return false; }
   }
   if (PROJECT) rememberDesign();
-  L = normalizeLabel(clone(lab)); labelId = id; dirty = false; undoStack = []; redoStack = [];
-  if (PROJECT) { PROJECT.active = L.kind; rememberDesign(); projectChanged(); }
+  const next = normalizeLabel(clone(lab)), drawer = PROJECT?.tabs.drawers?.doc.drawers;
+  let fits = [];
+  try {
+    if (next.kind === 'label' && drawerToploaderLocked(drawer)) fitDocumentToDrawer(next,drawer,true);
+    if (next.kind === 'drawers' && drawerToploaderLocked(next.drawers)) fits = fitProjectDocuments(next.drawers);
+  } catch (error) { flash(error.message); return false; }
+  L = next; labelId = id; dirty = false; undoStack = []; redoStack = [];
+  if (PROJECT) { PROJECT.active = L.kind; rememberDesign(); applyProjectFits(fits); projectChanged(); }
   PREFS.workView=L.kind==='drawers'?'assembly':L.kind; savePrefs();
   V3.fitted = ''; render(); scheduleAutosave(); return true;
 }

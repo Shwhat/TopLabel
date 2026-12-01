@@ -10,7 +10,7 @@ TopLabel has a menu bar, the Sets panel on the left, the work area in the middle
 | Edit | Undo, Redo, Reset label to defaults |
 | Label | Manage presets |
 | Library | Refresh library, Library information, Fonts, Upload SVG symbol, Upload font, Uploads, Show sets, Show lands and watermarks |
-| Export | Export (the dialog), Export drawer 3MF, Export many, and one item per format |
+| Export | Export (the dialog), Export many, Export current settings, and Export all settings |
 | View | 2D layout, 3D preview, Both views, Fit the label in the view, Front of the divider (2D), Back of the divider (2D), Layout guides on or off, Dark theme on or off, Preview background colors, show or hide each panel |
 | Workspace | Manage workspaces, Save workspace, Reset panel layout |
 | Help | Keyboard shortcuts, Open demo labels, About TopLabel |

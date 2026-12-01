@@ -26,6 +26,19 @@ async function loadSavedFront(t, style, extra = {}) {
   await t.built();
 }
 
+async function selectDrawerHandle(t, style) {
+  if (!['bar','knob','recessed'].includes(style)) return t.prop('drawers.handle',style);
+  await t.eval(style => {
+    const saved = projectAutosave();
+    const d = saved.tabs.drawers.doc.drawers;
+    d.handle = style;
+    applyDrawerAutoEdges(d);
+    syncDrawerDepth(d);
+    openProject(saved,'');
+  }, style);
+  await t.built();
+}
+
 export const tests = {
   'housing walls are independent of tray walls and overlap': async t => {
     await t.open();
@@ -89,7 +102,7 @@ export const tests = {
     await t.prop('drawers.slotCount',1); await t.prop('drawers.autoFit',true);
     await t.prop('drawers.labelClearX',0.4); await t.prop('drawers.objectWidth',90);
     const r=await t.eval(()=>({label:projectDesign('label').size,divider:projectDesign('divider').size,holderWidth:L.drawers.labelWidth}));
-    t.near(r.label.w,72.59,0.011,'horizontal clearance is applied to actual project label');
+    t.near(r.label.w,r.holderWidth-0.8,0.011,'horizontal clearance is applied to actual project label');
     t.near(r.divider.w,92.4,0.011,'divider uses interior width, grooves and clearance');
     const textSize=await t.eval(()=>projectDesign('label').text.size);
     await t.prop('drawers.labelWidth',45); await t.prop('drawers.labelWidth',r.holderWidth);
@@ -99,7 +112,7 @@ export const tests = {
     t.near(await t.eval(()=>projectDesign('divider').size.w),78.4,0.011,'undo resizes project divider');
     await t.page.click('[data-design-kind="label"] > summary'); await t.built();
     t.ok(await t.page.locator('output[data-p="size.w"]').count()===1,'automatic label width is displayed as read-only text');
-    t.near(await t.eval(()=>L.size.w),72.59,0.011,'automatic sizing continues on the label tab');
+    t.near(await t.eval(()=>L.size.w),r.label.w,0.011,'automatic sizing continues on the label tab');
     await t.page.click('[data-design-kind="divider"] > summary'); await t.built();
     await t.prop('depth.symbol.raise',1);
     t.ok(await t.eval(()=>L.size.t+Math.max(L.depth.symbol.raise,L.depth.text.raise)<=projectDesign('drawers').drawers.slotWidth-2*projectDesign('drawers').drawers.clearance+0.001),'raised divider details fit the slot depth');
@@ -213,11 +226,28 @@ export const tests = {
     await t.prop('drawers.cardImage','file:fdc-2-sol-ring.png');
     await t.page.waitForFunction(()=>!!CARD_TEXTURES.get('file:fdc-2-sol-ring.png'));
     t.ok(await t.eval(()=>V3.group.children.find(m=>m.userData.previewSource?.cardSurface==='card').material.map===CARD_TEXTURES.get('file:fdc-2-sol-ring.png')));
+    await t.prop('drawers.orientation','horizontal');
+    const cornerUV = await t.eval(() => {
+      const card=V3.group.children.find(m=>m.userData.previewSource?.cardSurface==='card');
+      const {position,uv}=card.geometry.attributes, b=meshBounds([card.userData.previewSource]);
+      const corner=Array.from({length:position.count},(_,i)=>i).find(i=>Math.abs(position.getX(i)-b.x0)<1e-4 && Math.abs(position.getZ(i)-b.z0)<1e-4);
+      return [uv.getX(corner),uv.getY(corner)];
+    });
+    t.eq(cornerUV,[0,1],'the image rotates 90 degrees to the left in horizontal drawers');
+    await t.prop('drawers.orientation','vertical');
     await t.prop('drawers.slotCount',1); await t.prop('drawers.slotMode','individual'); await t.prop('drawers.slotPositions.0',55);
     t.near((await measure()).gap,0.4,0.001);
     await t.page.selectOption('[data-drawer-preset]','sleeved'); await t.built();
     preview = await measure();
-    t.eq([preview.loader,preview.sleeve,preview.card],[null,[91,66,0.3],null],'the sleeve preset defaults to sleeve-only');
+    t.eq([preview.loader,preview.sleeve,preview.card],[null,[91,66,0.9],[88,63,0.6]],'the sleeve preset shows a sleeved card');
+    const faces = await t.eval(() => {
+      const parts=VIEW_MESHES.filter(m=>m.key==='card-preview-1'), bounds=meshBounds(parts);
+      const films=parts.filter(m=>m.cardSurface==='sleeve-film');
+      const solidBack=parts.some(m=>m.cardSurface==='sleeve' && meshBounds([m]).y1>=bounds.y1-0.001 &&
+        meshBounds([m]).x1-meshBounds([m]).x0>60);
+      return [films.length,meshBounds(films).y0===bounds.y0,solidBack];
+    });
+    t.eq(faces,[1,true,true],'the sleeve has one clear front and a solid back');
     await t.prop('drawers.cardPreviewType','card');
     t.eq((await measure()).card,[88,63,0.6]);
     await t.prop('drawers.cardImage','');
@@ -235,13 +265,13 @@ export const tests = {
   },
   'settings exports include complete project designs': async t => {
     await t.open(); await t.act('newProject'); await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
-    await t.eval(async()=>exportProjectSettings('drawers'));
-    const data=await t.eval(async()=>JSON.parse(await LAST_DOWNLOAD.blob.text()));
+    t.eq(await t.page.locator('#props [data-act="exportSettings"], #props [data-act="exportAllSettings"]').count(),0);
+    const current=await t.download(()=>t.menu('export','exportSettings'));
+    const data=JSON.parse(current.bytes);
     t.eq([data.kind,data.document.kind,data.projectDependencies.label.kind,data.projectDependencies.divider.kind],['drawers','drawers','label','divider']);
     t.ok(data.filaments.length>0,'filament settings are included');
-    await t.eval(async()=>exportProjectSettings('all'));
-    const bytes=await t.eval(async()=>Array.from(new Uint8Array(await LAST_DOWNLOAD.blob.arrayBuffer())));
-    t.eq([...readZip(Buffer.from(bytes)).keys()],['TopLabel-label-settings.json','TopLabel-divider-settings.json','TopLabel-drawers-settings.json']);
+    const all=await t.download(()=>t.menu('export','exportAllSettings'));
+    t.eq([...readZip(all.bytes).keys()],['TopLabel-label-settings.json','TopLabel-divider-settings.json','TopLabel-drawers-settings.json']);
   },
   'drawer updates preserve the 3D camera': async t => {
     await t.open(); await t.act('newDrawers');
@@ -365,7 +395,8 @@ export const tests = {
   'drawer presets change the physical interior of every tray': async t => {
     await t.open();
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
-    for (const [preset, expected] of [['catalog',[76.7,220,65]],['sleeved',[76.7,220,65]],['toploader',[76.7,220,65]]]) {
+    t.eq(await t.page.locator('[data-drawer-preset] option').allTextContents(),['Standard sleeved card','Toploader','Custom']);
+    for (const [preset, expected] of [['sleeved',[76.7,220,65]],['toploader',[76.7,220,65]]]) {
       await t.page.selectOption('[data-drawer-preset]',preset); await t.built();
       const cavities = await t.eval(() => MODEL.meshes.filter(m=>m.role==='tray').map(m=>{
         const b=meshBounds([m]), p=m.pos, floor=b.z0+L.drawers.floor, floorPoints=[];
@@ -378,6 +409,13 @@ export const tests = {
     }
     await t.page.selectOption('[data-drawer-preset]','custom'); await t.built();
     t.eq(await t.eval(()=>[L.drawers.width,L.drawers.depth,L.drawers.height]),[76.7,220,65],'custom preserves the current measurements');
+    t.eq(await t.eval(() => {
+      const saved=clone(L);
+      saved.drawers.preset='catalog';
+      saved.drawers.width=80;
+      const {preset,width}=normalizeDrawerSystem(saved).drawers;
+      return [preset,width];
+    }), ['custom',80],'saved Card catalog dimensions are retained as Custom');
   },
   'card orientation and custom size drive the interior and front height': async t => {
     await t.open(); await t.act('newDrawers');
@@ -902,8 +940,10 @@ export const tests = {
   'handle choices rebuild matching features': async t => {
     await t.open();
     await t.act('newDrawers');
+    t.eq(await t.page.locator('[data-p="drawers.handle"] option:enabled').allTextContents(),
+      ['Curved pull','Square pull','Angled pull','Purchased knob','No handle']);
     for (const [style,label] of [['loop','Curved pull handle'],['square','Square pull handle'],['angled','Angled pull handle'],['bar','Bar handle'],['knob','Knob'],['recessed','Recessed grip frame'],['none','']]) {
-      await t.prop('drawers.handle',style);
+      await selectDrawerHandle(t,style);
       const count = await t.eval(s => MODEL.meshes.filter(m => s && m.name.includes(s)).length,label);
       t.eq(count,style==='none'?0:style==='recessed'?6:2,`${style} handle count`);
     }
@@ -911,7 +951,7 @@ export const tests = {
   'all handle styles flatten at the front bottom and remain closed': async t => {
     await t.open(); await t.act('newDrawers'); await t.prop('drawers.handleAlignBottom',false);
     for(const style of ['loop','square','angled','bar','knob','recessed']){
-      await t.prop('drawers.handle',style); await t.prop('drawers.handleZ',await t.eval(()=>-drawerDimensions(L.drawers).drawerH/2));
+      await selectDrawerHandle(t,style); await t.prop('drawers.handleZ',await t.eval(()=>-drawerDimensions(L.drawers).drawerH/2));
       const r=await t.eval(()=>{
         const tray=meshBounds([MODEL.meshes.find(m=>m.key==='drawer-1')]);
         const handles=MODEL.meshes.filter(m=>m.key==='handle-1');
@@ -1214,7 +1254,7 @@ export const tests = {
   'handle fillets blend every handle style into the front without going below it': async t => {
     await t.open(); await t.act('newDrawers'); await t.eval(()=>{L.drawers.pullOut=0;scheduleBuild();}); await t.built();
     for(const style of ['loop','square','angled','bar','knob','recessed']) {
-      await t.prop('drawers.handle',style);
+      await selectDrawerHandle(t,style);
       const info=()=>t.eval(()=>{const hs=MODEL.meshes.filter(m=>m.key==='handle-1'), f=meshBounds([MODEL.meshes.find(m=>m.key==='front-1')]), b=meshBounds(hs);
         return {w:b.x1-b.x0,z0:b.z0,y1:b.y1,frontZ0:f.z0,face:f.y0,closed:hs.every(drawerMeshIsClosed),fillet:L.drawers.handleFillet,parts:MODEL.parts.filter(p=>p.key==='handle-1').length};});
       const withFillet=await info();

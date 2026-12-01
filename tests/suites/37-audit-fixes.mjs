@@ -27,7 +27,7 @@ export const tests={
     await t.open();await t.act('newProject');
     const result=await t.eval(()=>{
       const previous={project:PROJECT,doc:L,id:labelId,dirty,undo:undoStack,redo:redoStack};const saved=projectAutosave();
-      saved.tabs.drawers.doc.drawers.labelWidth=77;saved.tabs.label.doc.drawerFitReference={width:76,height:100,values:{textSize:{base:6,factor:0,last:6}}};
+      saved.tabs.drawers.doc.drawers.labelWidth=100;saved.tabs.label.doc.drawerFitReference={width:76,height:100,values:{textSize:{base:6,factor:0,last:6}}};
       let rejected=false;try{openProject(saved,'');}catch(e){rejected=true;}
       return rejected&&PROJECT===previous.project&&L===previous.doc&&labelId===previous.id&&dirty===previous.dirty&&undoStack===previous.undo&&redoStack===previous.redo;
     });t.ok(result);
@@ -48,7 +48,8 @@ export const tests={
   'small curved pulls are rejected before replacing a valid model and short knobs build':async t=>{
     await t.open();await t.act('newDrawers');const before=await t.eval(()=>L.drawers.handleDepth);
     await t.prop('drawers.handleDepth',1);t.eq(await t.eval(()=>L.drawers.handleDepth),before);t.ok(await t.eval(()=>!BUILD_ERR));
-    await t.prop('drawers.handle','knob');await t.prop('drawers.handleDepth',1);
+    await t.eval(()=>{L.drawers.handle='knob';applyDrawerAutoEdges(L.drawers);syncDrawerDepth(L.drawers);render();});await t.built();
+    await t.prop('drawers.handleDepth',1);
     t.ok(await t.eval(()=>!BUILD_ERR&&L.drawers.handleDepth===1&&L.drawers.handleFillet<1));
     await t.prop('drawers.autoEdges',false);const fillet=await t.eval(()=>L.drawers.handleFillet);await t.prop('drawers.handleFillet',5);t.eq(await t.eval(()=>L.drawers.handleFillet),fillet);
   },

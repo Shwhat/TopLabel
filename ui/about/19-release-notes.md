@@ -2,6 +2,14 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.32.0 (2026-11-30): Top loader label lock and angled grip finishing
+
+- Link the Assembly Toploader preset to the holder, exact top-loader label dimensions, and layered preview. Rotate holder dimensions and card-back artwork with the drawer.
+- Size the label holder from the front face. Keep the purchased-knob mount below the label and add a choice of countersunk or counterbored screw-head seats.
+- Round the top and bottom edges of the angled pull in the printable mesh. Retire Bar, Knob, and Recessed grip from the style picker while retaining saved geometry.
+- Make each drawer's part visibility group collapsible. Show a card inside the sleeve with a clear front and solid colored back.
+- Group Orientation with Starting preset, place Divider slots after the divider shape, and put settings exports in the Export menu. Retire the Card catalog starting preset.
+
 ## 0.31.0 (2026-11-30): Drawer finishing and card previews
 
 - Extend anti-tip guides to the housing ceiling while retaining 0.4 mm of clearance above the drawer.
