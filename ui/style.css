@@ -108,7 +108,7 @@ input,textarea{user-select:text}
 #parttoggles i{display:inline-block;width:10px;height:10px;border:1px solid rgba(0,0,0,.4);border-radius:2px}
 .property-group>summary{cursor:pointer;font-weight:600;list-style:revert}
 .design-group>summary{cursor:pointer;font-weight:600}
-.design-group>div,.visibility-group>div{margin-left:12px}
+.design-group>div,.design-group>.property-group,.visibility-group>div{margin-left:12px}
 .design-group .property-group> :not(summary){margin-left:12px}
 .part-control{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .part-control input[type=range]{width:75px}

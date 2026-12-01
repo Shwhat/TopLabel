@@ -1,6 +1,10 @@
 # TopLabel handoff
 
-Version 0.31.0, 2026-11-30. This document is updated with every build.
+Version 0.32.0, 2026-11-30. This document is updated with every build.
+
+## Top loader locking and hardware in 0.32.0
+
+Applying the Assembly Toploader preset enables the matching holder, preview and project label lock. The lock uses an exact 76 x 100 x 1.6 mm label envelope in vertical orientation, including flush artwork. The holder applies the configured clearance and follows rotation. Holder width now depends on the front face. Purchased-knob recesses sit above the inside floor and under the holder opening. Angled grip blending rounds the top and bottom grip edges before the attachment fillet. Legacy printed handles retain their geometry after their removal from the Style picker.
 
 ## Drawer finishing and card previews in 0.31.0
 

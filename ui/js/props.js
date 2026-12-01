@@ -36,6 +36,7 @@ function propertyLimits(path) {
     'drawers.handleX':'Must fit across the front','drawers.handleZ':'Must fit on the front',
     'drawers.handleCurve':'0 to 0.5','drawers.handleGrip':'0 for automatic, otherwise at least 0.5 mm; maximum depends on the handle',
     'drawers.holderLipWidth':d && d.labelMode==='holder' ? `0 for automatic, otherwise 0.2 to ${r2(Math.min(d.labelWidth,d.labelHeight)/4)} mm` : '0 for automatic, otherwise at least 0.2 mm',
+    'drawers.labelWidth':d && d.labelMode==='holder' ? `Up to ${drawerHolderWidthLimit(d)} mm on the front face` : '',
     'drawers.holderLipThickness':'0.2 to 5 mm','drawers.holderBackThickness':'0.2 to 5 mm',
     'drawers.holderSlotGap':'At least 0.7 mm',
     'drawers.magnetCount':'0 or more whole pairs; limited by drawer width',
@@ -53,9 +54,9 @@ function propertyLimits(path) {
 }
 function drivenProperty(path) {
   const drawer=PROJECT && PROJECT.tabs.drawers && PROJECT.tabs.drawers.doc.drawers;
-  if (!drawer || !drawer.autoFit || PROJECT.active!==L.kind) return false;
+  if (!projectDrawerFits(drawer,L.kind) || PROJECT.active!==L.kind) return false;
   if (L.kind==='label') {
-    if(drawer.labelMode!=='holder') return false;
+    if (drawerToploaderLocked(drawer) && ['size.t','depth.symbol.raise','depth.text.raise'].includes(path)) return true;
     const thickness=L.drawerFitReference && L.drawerFitReference.values && L.drawerFitReference.values.thickness;
     return ['size.w','size.h','size.preset'].includes(path) ||
       !!(thickness && thickness.factor<1-1e-8 && ['size.t','size.edgeR','depth.symbol.sink','depth.text.sink'].includes(path));
@@ -80,7 +81,7 @@ function pSel(label, path, opts, type = 'str', after = '', doc = L) {
     const option=opts.find(([value])=>String(value)===v);
     return `<div class="prow" title="${esc(hint)}"><label>${label}</label><output data-p="${path}" class="read-only-value">${esc(option?option[1]:v)} <small>Read-only</small></output></div>`;
   }
-  return `<div class="prow" title="${esc(hint)}"><label>${label}</label><div class="pair"><select data-p="${path}" data-t="${type}" title="${esc(hint)}" ${drivenProperty(path) ? 'disabled' : ''}>${opts.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === v ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select>${after}</div></div>`;
+  return `<div class="prow" title="${esc(hint)}"><label>${label}</label><div class="pair"><select data-p="${path}" data-t="${type}" title="${esc(hint)}" ${drivenProperty(path) ? 'disabled' : ''}>${opts.map(([ov, ol, disabled]) => `<option value="${esc(ov)}" ${String(ov) === v ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(ol)}</option>`).join('')}</select>${after}</div></div>`;
 }
 const slotSel = (label, path) => pSel(label, path, slotOpts(), 'int', `<span class="sw" style="background:${slotColor(getP(L, path))}"></span>`);
 const PROPERTY_OPEN = new Map();
@@ -152,7 +153,10 @@ function propertyTree(el) {
     summary.textContent=name; section.appendChild(summary);
     if(belongs && PROJECT && LISTED_KINDS.includes(kind)) section.appendChild(designListBlock(kind));
     if (kind === 'divider' && PROJECT && (belongs || PROJECT.tabs.drawers)) {
-      section.insertAdjacentHTML('beforeend', drawerSlotProps(projectDesign('drawers')));
+      const slots = drawerSlotProps(projectDesign('drawers'));
+      const shape = contents.divider.querySelector('[data-group="divider:Divider"]');
+      if (shape) shape.insertAdjacentHTML('afterend', slots);
+      else section.insertAdjacentHTML('beforeend', slots);
     }
     if(belongs) section.appendChild(contents[kind]);
     el.appendChild(section);
@@ -188,7 +192,7 @@ function renderProps() {
   rememberPropertyTree(el);
   if (L.kind === 'drawers') {
     const ae=document.activeElement,focus=ae&&el.contains(ae)?{p:ae.dataset.p,s:ae.selectionStart,e:ae.selectionEnd}:null;
-    el.innerHTML=drawerProps() + '<div class="btnrow"><button class="btn small" data-act="exportSettings">Export current settings</button><button class="btn small" data-act="exportAllSettings">Export all settings</button></div>';propertyTree(el);renderWarnings();
+    el.innerHTML=drawerProps();propertyTree(el);renderWarnings();
     const f=focus&&focus.p?el.querySelector(`[data-p="${focus.p}"]`):null;
     if(f){f.focus();try{if(focus.s!=null)f.setSelectionRange(focus.s,focus.e);}catch(e){}}
     return;
@@ -201,7 +205,6 @@ function renderProps() {
   const rarities = st && st.src === 'vectors' && sy.src === 'set' ? st.rarities : [];
   const symSrc = sy.src === 'wm' ? `Watermark: ${sy.wm || 'none'}` : !st ? 'No set chosen' : st.src === 'vectors' ? `mtg-vectors, folder ${st.folder}` : st.src === 'scryfall' ? 'Scryfall icon (no mtg-vectors symbol yet)' : 'No symbol for this set';
   el.innerHTML = `<div class="ident">${esc(labelTitle(L))}</div><div class="sub">${esc(subtitle)}</div><div id="propwarn"></div>
-  <div class="btnrow"><button class="btn small" data-act="exportSettings">Export current settings</button><button class="btn small" data-act="exportAllSettings">Export all settings</button></div>
   ${isDiv ? dividerProps() : `<div class="pgrp"><h4>Label</h4>${pIn('Name', 'name', 'str', `placeholder="${esc(st ? fixDashes(st.name) : 'Label name')}"`)}
     ${pSel('Size', 'size.preset', sizeOpts())}${pIn('Width (mm)', 'size.w')}${pIn('Height (mm)', 'size.h')}${pIn('Base (mm)', 'size.t')}${pIn('Corners (mm)', 'size.r')}${pSel('Top edge', 'size.edge', EDGE_OPTS)}${(L.size.edge || 'none') !== 'none' ? pIn('Edge size (mm)', 'size.edgeR') : ''}
     <div class="btnrow"><button class="btn small" data-act="sizeDlg">Scale...</button><button class="btn small" data-act="fitDrawer">Size to drawer holder</button><button class="btn small" data-act="saveSize">Save size...</button></div></div>`}
@@ -262,6 +265,10 @@ propsEl.addEventListener('toggle', e => {
   if(e.target.matches('details[data-tree-key]') && propsEl.contains(e.target)) PROPERTY_DETAIL_OPEN.set(e.target.dataset.treeKey,e.target.open);
 },true);
 propsEl.addEventListener('click', e => {
+  if (e.target.closest('[data-apply-toploader]')) {
+    $('[data-drawer-preset]').dispatchEvent(new Event('change', {bubbles:true}));
+    return;
+  }
   const tree=e.target.closest('[data-tree-action]');
   if(tree) {e.preventDefault();e.stopPropagation();setPropertyTreeOpen(tree);return;}
   const pick=e.target.closest('[data-design-pick]'), act=e.target.closest('[data-design-act]');
@@ -299,17 +306,14 @@ propsEl.addEventListener('change', e => {
       const preset = DRAWER_PRESETS.find(x => x[0] === t.value);
       if (preset) {
         candidate.preset = preset[0];
+        if (preset[0] === 'toploader') {
+          candidate.labelMode = 'holder';
+          candidate.holderSize = 'toploader';
+          candidate.cardPreviewType = 'toploader';
+        }
         if (preset[0] !== 'custom') {
           [candidate.objectWidth,candidate.objectHeight] = preset.slice(2);
           candidate.objectSizing = true;
-          applyDrawerObjectSizing(candidate);
-          const dims = drawerDimensions(candidate);
-          if (candidate.handleWidth <= dims.drawerW) candidate.handleX = clamp(candidate.handleX, -(dims.drawerW-candidate.handleWidth)/2, (dims.drawerW-candidate.handleWidth)/2);
-          if (candidate.handleHeight <= dims.drawerH) candidate.handleZ = clamp(candidate.handleZ, -(dims.drawerH-candidate.handleHeight)/2, (dims.drawerH-candidate.handleHeight)/2);
-          if (candidate.labelMode === 'holder') {
-            candidate.labelWidth = Math.min(candidate.labelWidth, dims.drawerW-2*candidate.wall-2);
-            candidate.labelHeight = Math.min(candidate.labelHeight, dims.drawerH-2*candidate.wall);
-          }
         }
       }
     } else if (t.hasAttribute('data-drawer-label')) {
@@ -329,6 +333,9 @@ propsEl.addEventListener('change', e => {
       if(p==='drawers.frontExtraWidth') {candidate.frontOverlap=false;candidate.alignFront=false;}
       if (p === 'drawers.aboveCardClearance') { candidate.objectSizing=true; candidate.clearanceSizing=true; }
       if (p === 'drawers.dividerExposedHeight') candidate.dividerEdgeFit=true;
+      if (p === 'drawers.orientation' && value !== previous.orientation && candidate.holderSize === 'custom') {
+        [candidate.labelWidth,candidate.labelHeight] = [previous.labelHeight,previous.labelWidth];
+      }
       if (['drawers.objectWidth','drawers.objectHeight','drawers.objectClearance','drawers.orientation','drawers.autoWallHeight'].includes(p)) candidate.objectSizing=true;
       if (candidate.magnetCount) {
         const minimum=candidate.magnetThickness+2*candidate.magnetTolerance+2*candidate.magnetSkin;
@@ -354,14 +361,23 @@ propsEl.addEventListener('change', e => {
     let fits=[], offsetClamped=false;
     try {
       applyDrawerObjectSizing(candidate);
+      if (t.hasAttribute('data-drawer-preset') && candidate.preset !== 'custom') {
+        const dims = drawerDimensions(candidate);
+        if (candidate.handleWidth <= dims.drawerW) candidate.handleX = clamp(candidate.handleX, -(dims.drawerW-candidate.handleWidth)/2, (dims.drawerW-candidate.handleWidth)/2);
+        if (candidate.handleHeight <= dims.drawerH) candidate.handleZ = clamp(candidate.handleZ, -(dims.drawerH-candidate.handleHeight)/2, (dims.drawerH-candidate.handleHeight)/2);
+        if (candidate.labelMode === 'holder' && !drawerToploaderLocked(candidate)) candidate.labelHeight = Math.min(candidate.labelHeight, dims.drawerH-2*candidate.wall);
+      }
+      if (candidate.labelMode === 'holder' && candidate.holderSize === 'toploader') fitToploaderHolder(candidate);
       applyDrawerAutoEdges(candidate);
       if (p !== 'drawers.dividerBottomOffset') offsetClamped=clampDrawerDividerOffset(candidate);
-      if (t.hasAttribute('data-drawer-preset') || ['drawers.objectWidth','drawers.objectHeight','drawers.orientation','drawers.autoWallHeight','drawers.height','drawers.wall','drawers.housingWall','drawers.columns','drawers.rows','drawers.frontOverlap','drawers.alignFront','drawers.frontGap','drawers.frontPosition','drawers.frameWidth'].includes(p)) {
+      if (t.hasAttribute('data-drawer-preset') ||
+          (candidate.handle === 'purchased' && ['drawers.handle','drawers.labelMode','drawers.knobHoleDiameter','drawers.knobSinkDiameter','drawers.knobSinkDepth','drawers.floor'].includes(p)) ||
+          ['drawers.objectWidth','drawers.objectHeight','drawers.orientation','drawers.autoWallHeight','drawers.height','drawers.wall','drawers.housingWall','drawers.columns','drawers.rows','drawers.frontOverlap','drawers.alignFront','drawers.frontGap','drawers.frontPosition','drawers.frameWidth'].includes(p)) {
         fitDrawerFrontAttachments(candidate);
         applyDrawerAutoEdges(candidate);
       }
       syncDrawerDepth(candidate); validateDrawerSystem(candidate);
-      if(candidate.autoFit) fits=fitProjectDocuments(candidate); else if(previous.autoFit) fits=clearProjectFitReferences();
+      fits=fitProjectDocuments(candidate,previous);
     }
     catch (err) { flash(err.message); renderProps(); return; }
     const adjusted=['labelWidth','labelHeight','handleX','handleZ'].filter(key=>p!==`drawers.${key}`&&candidate[key]!==previous[key]);

@@ -34,10 +34,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.31.0 (November 30, 2026)**
+**Highlights through v0.32.0 (November 30, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.32.0** | Linked Toploader settings, exact label sizing, floor-aligned knob recesses, rounded angled grips, and collapsible drawer part groups. |
 | **0.31.0** | Blended drawer and housing edges, adjustable screw mounts, layered card preview presets and opacity, bundled card backs, and divider-slot controls under Dividers. |
 | **0.30.0** | Assembly settings, divider group controls, example card snapping, transparent 3D PNGs, angled pull blending and anti-tip guides. |
 | **0.29.0** | Project download fallback, Mountain mesh repair, settings import with label assignments, slot-snapped preview positioning, automatic divider height, and a 3D orientation cube. |

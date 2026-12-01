@@ -120,7 +120,7 @@ function initializeProject(saved = null) {
   for (const kind of LISTED_KINDS) if (PROJECT.tabs[kind]) designList(kind);
   const previous=saved?.tabs?.drawers?.doc?.drawers, drawer=PROJECT.tabs.drawers?.doc.drawers;
   if (drawer) snapSavedPreviewSlots(PROJECT.preview, drawer);
-  if(previous&&drawer?.autoFit&&(previous.labelWidth!==drawer.labelWidth||previous.labelHeight!==drawer.labelHeight)) {
+  if (previous && (drawerToploaderLocked(drawer) || (drawer?.autoFit && (previous.labelWidth!==drawer.labelWidth || previous.labelHeight!==drawer.labelHeight)))) {
     for(const {tab,updated} of fitProjectDocuments(drawer)) {tab.doc=updated;tab.dirty=true;}
     L=PROJECT.tabs[PROJECT.active].doc;dirty=PROJECT.tabs[PROJECT.active].dirty;PROJECT.dirty=true;
   }
@@ -355,11 +355,12 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
   if (kind === 'label') {
     if(d.labelMode!=='holder') throw new Error('Choose a removable label holder in the Drawers settings first.');
     const front=d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0;
-    const w=Math.floor((d.labelWidth-2*d.labelClearX-0.001)*100)/100;
-    const h=Math.floor((d.labelHeight-2*d.labelClearY-0.001)*100)/100;
+    const locked = drawerToploaderLocked(d) ? drawerToploaderLabelSize(d) : null;
+    const w = locked?.w ?? Math.floor((d.labelWidth-2*d.labelClearX-0.001)*100)/100;
+    const h = locked?.h ?? Math.floor((d.labelHeight-2*d.labelClearY-0.001)*100)/100;
     const slotDepth=front?d.frontThickness-d.holderBackThickness-d.holderLipThickness-0.2:2.5;
     const depth=baseValue('thickness',doc.size.t);
-    const zs=Math.min(1,(slotDepth-d.labelClearDepth-0.01)/depth);
+    const zs=locked ? locked.t/depth : Math.min(1,(slotDepth-d.labelClearDepth-0.01)/depth);
     if(w<5||h<5||zs<=0||depth*zs<0.2) throw new Error('The holder is too small or shallow for this label. Increase its size or front thickness.');
     const scale = ref ? Math.min(w/ref.width,h/ref.height) : Math.min(w / doc.size.w, h / doc.size.h);
     doc.size.w = w; doc.size.h = h; doc.size.preset = 'custom';
@@ -367,10 +368,22 @@ function fitDocumentToDrawer(doc, d, automatic = false) {
     doc.arr.gap = scaleValue('gap',doc.arr.gap,scale); doc.text.size = scaleValue('textSize',doc.text.size,scale);
     doc.text.min = scaleValue('textMin',doc.text.min,scale);
     const fitDepth=(key,value)=>fixedValue(key,value,Math.floor((baseValue(key,value)*zs+1e-8)*10000)/10000,zs);
-    doc.size.t=fitDepth('thickness',doc.size.t); doc.size.edgeR=fitDepth('edgeRadius',doc.size.edgeR);
+    doc.size.t=locked ? fixedValue('thickness',doc.size.t,locked.t,zs) : fitDepth('thickness',doc.size.t);
+    doc.size.edgeR=fitDepth('edgeRadius',doc.size.edgeR);
     doc.depth.symbol.sink=fitDepth('symbolSink',doc.depth.symbol.sink);
     doc.depth.text.sink=fitDepth('textSink',doc.depth.text.sink);
-    if(zs<1-1e-8) {
+    for (const part of ['symbol','text']) {
+      const key = part+'Raise';
+      if (locked) {
+        const depth = doc.depth[part];
+        if (!depth.engrave && baseValue(key,depth.raise)>0 && depth.sink === 0) {
+          depth.sink = fixedValue(part+'Sink',depth.sink,0.2,zs);
+        }
+        depth.raise = fixedValue(key,depth.raise,0,1);
+      }
+      else if (ref?.values[key]) doc.depth[part].raise = scaleValue(key,doc.depth[part].raise,1);
+    }
+    if(locked || zs<1-1e-8) {
       if(doc.depth.symbol.raise!==doc.depth.text.raise || doc.depth.symbol.sink!==doc.depth.text.sink || doc.depth.symbol.engrave!==doc.depth.text.engrave) doc.depth.sync=false;
       doc.depth.id='custom';
     }
@@ -409,27 +422,23 @@ function fitDesignToDrawer(kind) {
   commit(()=>{L=doc;});
   flash(kind==='label'?'Label sized to the configured drawer holder.':'Divider sized to the drawer interior with clearance on each side.');
 }
-// automatic fitting sizes every project label and divider to the drawer
-function fitProjectDocuments(d) {
-  const changes=[];
-  for(const kind of LISTED_KINDS) {
-    if(kind==='label' && d.labelMode!=='holder') continue;
-    projectDesign(kind);
-    for(const tab of designList(kind)) {
-      const doc=designDoc(kind,tab), updated=clone(doc);
-      fitDocumentToDrawer(updated,d,true);
-      if(JSON.stringify(doc)!==JSON.stringify(updated)) changes.push({kind,tab,updated});
-    }
-  }
-  return changes;
+function projectDrawerFits(d, kind) {
+  return !!d && (kind === 'label'
+    ? d.labelMode === 'holder' && (d.autoFit || drawerToploaderLocked(d))
+    : kind === 'divider' && d.autoFit);
 }
-function clearProjectFitReferences() {
-  const changes=[];
-  for(const kind of LISTED_KINDS) {
-    projectDesign(kind);
-    for(const tab of designList(kind)) {
-      const doc=designDoc(kind,tab);
-      if(doc.drawerFitReference) { const updated=clone(doc); delete updated.drawerFitReference; changes.push({kind,tab,updated}); }
+// Refit designs driven by the drawer and release old sizing references when that sizing turns off.
+function fitProjectDocuments(d, previous) {
+  const changes = [];
+  for (const kind of LISTED_KINDS) {
+    const fits = projectDrawerFits(d,kind);
+    if (fits) projectDesign(kind);
+    else if (!projectDrawerFits(previous,kind)) continue;
+    for (const tab of designList(kind)) {
+      const doc = designDoc(kind,tab), updated = clone(doc);
+      if (fits) fitDocumentToDrawer(updated,d,true);
+      else delete updated.drawerFitReference;
+      if (JSON.stringify(doc)!==JSON.stringify(updated)) changes.push({kind,tab,updated});
     }
   }
   return changes;
@@ -457,7 +466,7 @@ function addDesign(kind, doc, name) {
   let n = list.length + 1; while (!name && list.some(t => t.name === designName(kind, n))) n++;
   const tab = { doc: normalizeLabel(doc), id: '', dirty: true, undo: [], redo: [], pid: DESIGN_PREFIX[kind] + uid(), name: name || designName(kind, n) };
   const d = projectDesign('drawers').drawers;
-  if (d.autoFit && (kind === 'divider' || d.labelMode === 'holder')) try { fitDocumentToDrawer(tab.doc, d, true); } catch (e) { flash(e.message); }
+  if (projectDrawerFits(d,kind)) try { fitDocumentToDrawer(tab.doc, d, true); } catch (e) { flash(e.message); }
   list.push(tab); projectChanged(); return tab;
 }
 // how many drawers use a project label

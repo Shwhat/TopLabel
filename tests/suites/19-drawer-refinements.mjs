@@ -26,7 +26,7 @@ export const tests = {
     t.eq([r.d.columns,r.d.rows,r.d.housing,r.d.slotCount,r.d.magnetCount,r.d.connectors],[1,1,'single',27,2,false]);
     t.near(r.d.housingDepth,295,0.001,'saved housing depth');
     t.eq([r.d.perforation.floor,r.d.holderSlotGap],['square',2.3]);
-    t.near(r.d.labelWidth,73.4,.001,'holder fits narrower front');t.near(r.d.labelHeight,99,.001,'holder fits above handle');
+    t.near(r.d.labelWidth,77,.001,'holder draws its width from the front face');t.near(r.d.labelHeight,99,.001,'holder fits above handle');
     t.eq([r.label.set,r.d.cardImage],[null,'__builtin_wubrg']);
     t.eq(await t.eval(()=>JSON.stringify({palette:PREFS.palette,bed:PREFS.bed,colors3mf:PREFS.colors3mf,namePattern:PREFS.namePattern})),prefs,'shared preferences are unchanged');
     t.eq([r.label.base.slot,r.label.text.font,r.divider.div.pattern.kind],[5,'comic-neue','slot']);
