@@ -88,7 +88,7 @@ const PROPERTY_OPEN = new Map();
 const PROPERTY_DETAIL_OPEN = new Map(), PROPERTY_SCOPE_OPEN = new Map();
 function rememberPropertyDetails(el) {
   for(const detail of el.querySelectorAll('details[data-tree-key]')) {
-    if(detail.matches('.design-group')&&detail.children.length===1&&!PROPERTY_DETAIL_OPEN.has(detail.dataset.treeKey)) continue;
+    if (detail.matches('.design-group') && !detail.querySelector(':scope > div') && !PROPERTY_DETAIL_OPEN.has(detail.dataset.treeKey)) continue;
     PROPERTY_DETAIL_OPEN.set(detail.dataset.treeKey,detail.open);
   }
 }
@@ -126,7 +126,9 @@ function setPropertyTreeOpen(button) {
 function rememberPropertyTree(el) {
   rememberPropertyDetails(el);
   for(const d of el.querySelectorAll('details.property-group')) PROPERTY_OPEN.set(d.dataset.group,d.open);
-  for(const d of el.querySelectorAll('details.design-group')) if(d.children.length>1) PROPERTY_OPEN.set('section:'+d.dataset.designKind,d.open);
+  for (const d of el.querySelectorAll('details.design-group')) {
+    if (d.querySelector(':scope > div')) PROPERTY_OPEN.set('section:'+d.dataset.designKind,d.open);
+  }
 }
 function propertyTree(el) {
   for(const group of [...el.querySelectorAll(':scope > .pgrp')]) {
