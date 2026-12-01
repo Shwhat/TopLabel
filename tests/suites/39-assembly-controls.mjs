@@ -1,4 +1,50 @@
 export const tests = {
+  'divider slot settings live under Dividers and refit the open divider': async t => {
+    await t.open(); await t.act('newProject');
+    await t.page.click('[data-design-kind="divider"] > summary');
+    await t.built();
+    const group = t.page.locator('[data-design-kind="divider"] [data-group="divider:Divider slots"]');
+    t.ok(await group.isVisible());
+    t.eq(await t.page.locator('[data-design-kind="drawers"] [data-p="drawers.slotCount"]').count(),0);
+    const initialWidth = await t.eval(() => L.size.w);
+    await t.prop('drawers.slotCount',5);
+    await t.prop('drawers.slotDepth',1.6);
+    t.eq(await t.eval(() => [L.kind,projectDesign('drawers').drawers.slotCount]), ['divider',5]);
+    t.near(await t.eval(() => L.size.w),initialWidth+0.8,0.011);
+    await t.prop('drawers.slotDepth',100);
+    t.eq(await t.eval(() => projectDesign('drawers').drawers.slotDepth),1.6);
+  },
+  'purchased knob cuts an adjustable through hole and countersink in the exported drawer': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.prop('drawers.labelMode','none');
+    await t.prop('drawers.handle','purchased');
+    await t.prop('drawers.knobHoleDiameter',5);
+    await t.prop('drawers.knobSinkDiameter',9);
+    await t.prop('drawers.knobSinkDepth',2);
+    const measure = () => t.eval(() => {
+      const d=L.drawers, plate=MODEL.meshes.find(mesh => mesh.key==='front-1');
+      const bounds=meshBounds([plate]), geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(plate.pos,3));
+      geo.setIndex(new THREE.BufferAttribute(plate.idx,1));
+      const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), surface=new THREE.Mesh(geo,mat);
+      const x=(bounds.x0+bounds.x1)/2, z=bounds.z0+d.floor+d.height/2;
+      const radius = y => new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance;
+      const result={bore:radius(bounds.y0+0.1), seat:radius(bounds.y1-0.1),
+        start:radius(bounds.y1-2), closed:drawerMeshIsClosed(plate),
+        printedHandle:MODEL.meshes.some(mesh => mesh.role==='handle')};
+      geo.dispose(); mat.dispose();
+      return result;
+    });
+    const countersunk = await measure();
+    t.near(countersunk.bore,2.5,0.002);
+    t.near(countersunk.seat,4.4,0.002);
+    t.near(countersunk.start,2.5,0.002);
+    t.ok(countersunk.closed && !countersunk.printedHandle);
+    const file=await t.download(()=>t.eval(()=>exportDrawers('stl','drawer-1')));
+    t.ok(file.bytes.length>84);
+    await t.prop('drawers.knobSinkDepth',0);
+    t.near((await measure()).seat,2.5,0.002);
+  },
   'divider parent visibility and opacity preserve individual part settings': async t => {
     await t.open();
     await t.act('newProject');
@@ -72,6 +118,8 @@ export const tests = {
     await t.open();
     await t.act('newDrawers');
     await t.prop('drawers.columns',1);
+    await t.prop('drawers.autoWallHeight',false);
+    await t.prop('drawers.height',100);
     await t.prop('drawers.handle','angled');
     await t.prop('drawers.handleEdgeBlend',0.4);
     const result = await t.eval(() => {
@@ -87,8 +135,9 @@ export const tests = {
       const up = x => new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(0,0,1)).intersectObject(surface)[0].point.z - z;
       const gaps = [dims.housingWall+1,dims.housingWall+dims.openW-1].map(up);
       geo.dispose(); material.dispose();
-      return {gaps, closed: drawerMeshIsClosed(housing) && drawerMeshIsClosed(handle), bias: V3.group.children.find(child => child.userData.key === handle.key).material.polygonOffset};
+      return {gaps, headroom: dims.openH - d.clearance - dims.trayH, closed: drawerMeshIsClosed(housing) && drawerMeshIsClosed(handle), bias: V3.group.children.find(child => child.userData.key === handle.key).material.polygonOffset};
     });
+    t.ok(result.headroom < 10.4);
     result.gaps.forEach(gap => t.near(gap,0.4,1e-3));
     t.ok(result.closed && result.bias);
     const file = await t.download(() => t.eval(() => exportDrawers('stl', 'drawer-1')));

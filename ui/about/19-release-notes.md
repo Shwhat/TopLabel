@@ -2,6 +2,14 @@
 
 The installed version is shown at the top of this guide.
 
+## 0.31.0 (2026-11-30): Drawer finishing and card previews
+
+- Extend anti-tip guides to the housing ceiling while retaining 0.4 mm of clearance above the drawer.
+- Blend nearly flush fronts into the tray. Match housing outside edges and upper inside corners to the front style, with square lower inside corners.
+- Offer a rounded or chamfered inside top rim and add an adjustable screw hole and countersink for a purchased knob.
+- Replace manual card preview dimensions with Top loader, Sleeve only, and Card only presets. Bundle card backs from the Cardbacks folder and add independent opacity controls for the card, sleeve, and loader.
+- Move Divider slots to Dividers while keeping the groove settings in the drawer design and applying automatic divider sizing.
+
 ## 0.30.0 (2026-11-30): Assembly controls and print previews
 
 - Move the starting preset and front controls into Assembly. Offer Surface and Recessed, and preserve saved front geometry until a new style is selected.

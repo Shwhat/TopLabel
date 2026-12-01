@@ -177,25 +177,51 @@ export const tests = {
     await t.page.locator('#parttoggles [data-opacity="housing"]').dispatchEvent('change');
     t.near(await t.eval(()=>V3.group.children.find(m=>m.userData.key==='housing').material.opacity),0.4,0.001,'housing opacity');
   },
-  'card backs are Generic or the bundled WUBRG and sleeve dimensions are preview only': async t => {
+  'preview presets show nested card layers and the Alpha back is preview only': async t => {
     await t.open(); await t.act('newDrawers');
-    t.eq(await t.eval(()=>[...document.querySelectorAll('#props [data-p="drawers.cardImage"] option')].map(o=>o.textContent)),['Generic','WUBRG'],'only the two card backs are offered');
-    t.ok(!(await t.eval(()=>!!document.querySelector('#props [data-card-upload]'))),'there is no card upload button');
-    t.ok(await t.eval(()=>{try{const d=clone(L.drawers);d.cardImage='upload-id';validateDrawerSystem(d);return false;}catch(e){return e.message.includes('Generic or WUBRG');}}),'other card backs are rejected');
-    await t.prop('drawers.cardWidth',65); await t.prop('drawers.cardHeight',90);
-    await t.prop('drawers.slotCount',1); await t.prop('drawers.slotMode','individual'); await t.prop('drawers.slotPositions.0',55);
-    await t.page.waitForFunction(()=>L.drawers.cardImage==='__builtin_wubrg' && CARD_TEXTURES.get('__builtin_wubrg'),null,{timeout:20000}); await t.eval(()=>draw3D()); await t.built();
-    const r=await t.eval(()=>{
-      const card=MESHES.find(m=>m.role==='card-preview'),b=meshBounds([card]);
-      const object=V3.group.children.find(m=>m.userData.key===card.key);
-      const divider=meshBounds(MESHES.filter(m=>m.assemblyKey==='divider-1'));
-      return {width:b.x1-b.x0,height:b.z1-b.z0,texture:!!object.material.map,uv:!!object.geometry.getAttribute('uv'),exported:MODEL.meshes.some(m=>m.role==='card-preview'),cardBack:b.y1,dividerFront:divider.y0};
+    const picker = '#props [data-p="drawers.cardImage"]';
+    t.eq(await t.page.locator(picker+' option').allTextContents(), ['WUBRG','Alpha','Sol Ring','Generic']);
+    t.eq(await t.page.locator('#props [data-p="drawers.cardWidth"]').count(),0);
+    await t.prop('drawers.cardImage','__builtin_alpha');
+    await t.prop('drawers.sleeveColor','#a23b72');
+    await t.page.waitForFunction(()=>!!CARD_TEXTURES.get('__builtin_alpha'));
+    await t.built();
+    const measure = () => t.eval(() => {
+      const parts=VIEW_MESHES.filter(m=>m.key==='card-preview-1'), all=meshBounds(parts);
+      const dimensions = name => {
+        const matching=parts.filter(m=>m.cardSurface===name || m.cardSurface===name+'-film');
+        if (!matching.length) return null;
+        const b=meshBounds(matching);
+        return [b.z1-b.z0,b.x1-b.x0,b.y1-b.y0].map(r2);
+      };
+      const card = V3.group.children.find(m=>m.userData.previewSource?.cardSurface==='card');
+      const sleeve = V3.group.children.find(m=>m.userData.previewSource?.cardSurface==='sleeve');
+      const divider = VIEW_MESHES.filter(m=>m.assemblyKey==='divider-1');
+      return {loader:dimensions('toploader'), sleeve:dimensions('sleeve'), card:dimensions('card'),
+        color:sleeve?.material.color.getHexString(), alpha:!!card&&card.material.map===CARD_TEXTURES.get('__builtin_alpha'),
+        printed:MODEL.meshes.some(m=>m.role==='card-preview'), gap:divider.length?meshBounds(divider).y0-all.y1:null};
     });
-    t.near(r.width,65,0.001,'sleeve width');t.near(r.height,90,0.001,'sleeve height');
-    t.ok(r.texture&&r.uv&&!r.exported,'the bundled card back and UV coordinates are shown only in preview');
-    t.near(r.dividerFront-r.cardBack,0.4,0.001,'card clears the front of the divider');
+    let preview = await measure();
+    t.eq([preview.loader,preview.sleeve,preview.card],[[100,76,1.6],[91,66,0.9],[88,63,0.6]]);
+    t.ok(preview.alpha && preview.color==='a23b72' && !preview.printed);
+    for (const [layer, opacity] of [['card',80], ['sleeve',55], ['toploader',25]]) {
+      await t.prop(`drawers.${layer}Opacity`,opacity);
+    }
+    t.eq(await t.eval(() => ['card','sleeve','toploader'].map(layer =>
+      V3.group.children.find(m=>m.userData.previewSource?.cardSurface===layer).material.opacity
+    )), [0.8,0.55,0.25]);
+    await t.prop('drawers.cardImage','file:fdc-2-sol-ring.png');
+    await t.page.waitForFunction(()=>!!CARD_TEXTURES.get('file:fdc-2-sol-ring.png'));
+    t.ok(await t.eval(()=>V3.group.children.find(m=>m.userData.previewSource?.cardSurface==='card').material.map===CARD_TEXTURES.get('file:fdc-2-sol-ring.png')));
+    await t.prop('drawers.slotCount',1); await t.prop('drawers.slotMode','individual'); await t.prop('drawers.slotPositions.0',55);
+    t.near((await measure()).gap,0.4,0.001);
+    await t.page.selectOption('[data-drawer-preset]','sleeved'); await t.built();
+    preview = await measure();
+    t.eq([preview.loader,preview.sleeve,preview.card],[null,[91,66,0.3],null],'the sleeve preset defaults to sleeve-only');
+    await t.prop('drawers.cardPreviewType','card');
+    t.eq((await measure()).card,[88,63,0.6]);
     await t.prop('drawers.cardImage','');
-    t.ok(await t.eval(()=>{const card=MESHES.find(m=>m.role==='card-preview');return !V3.group.children.find(m=>m.userData.key===card.key).material.map;}),'the Generic card has no image');
+    t.ok(!(await measure()).alpha,'the Generic card has no card-back image');
   },
   'new projects and shared profiles restore all three designs': async t => {
     await t.open(); await t.prop('size.w',88); await t.act('saveProjectProfile');
@@ -249,6 +275,7 @@ export const tests = {
       for(const housing of ['single','modular']) for(const handle of DRAWER_HANDLES.map(h=>h[0])) for(const recessed of [true,false]) {
         const doc=clone(L), d=doc.drawers;
         Object.assign(d,{housing,handle,recessFront:recessed,pullOut:0});
+        if (handle === 'purchased') d.labelMode = 'none';
         syncDrawerDepth(d);
         const model=await buildDrawerSystem(doc,PROJECT.tabs.label.doc);
         const printed=model.meshes.filter(m=>['housing','tray','front','holder','handle','connector'].includes(m.role));
@@ -1145,9 +1172,22 @@ export const tests = {
       const at=y=>{const out=[];for(const m of pieces)for(let i=0;i<m.pos.length;i+=3)if(Math.abs(m.pos[i+1]-y)<1e-3)out.push([m.pos[i],m.pos[i+2]]);return out;};
       const face=at(yf), back=at(yb).filter(([x,z])=>true);
       const fused=await drawerFuseGroup(drawerExportGroups(MODEL).find(g=>g.key==='drawer-1')), body=fused.meshes.find(m=>m.role==='tray');
+      const tray=meshBounds([MODEL.meshes.find(m=>m.key==='drawer-1')]);
+      const housing=MODEL.meshes.find(m=>m.role==='housing'), hb=meshBounds([housing]);
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.BufferAttribute(housing.pos,3));
+      geometry.setIndex(new THREE.BufferAttribute(housing.idx,1));
+      const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+      const housingObject=new THREE.Mesh(geometry,material), dims=drawerDimensions(d);
+      const ray=new THREE.Raycaster(new THREE.Vector3(hb.x0+0.01,(hb.y0+hb.y1)/2,hb.z1+1),new THREE.Vector3(0,0,-1));
+      const housingEdgeDrop=hb.z1-ray.intersectObject(housingObject)[0].point.z;
+      const openingDepth=z=>new THREE.Raycaster(new THREE.Vector3(hb.x0+d.housingWall+0.01,hb.y0-1,z),new THREE.Vector3(0,1,0)).intersectObject(housingObject)[0].point.y-hb.y0;
+      const upperCorner=openingDepth(hb.z0+d.housingWall+dims.openH-0.01);
+      const lowerCorner=openingDepth(hb.z0+d.housingWall+0.01);
+      geometry.dispose(); material.dispose();
       return {s,b,face:{x0:Math.min(...face.map(p=>p[0])),x1:Math.max(...face.map(p=>p[0])),z0:Math.min(...face.map(p=>p[1])),z1:Math.max(...face.map(p=>p[1]))},
-        backX0:Math.min(...at(yb).map(p=>p[0])),corner:face.some(([x,z])=>Math.hypot(x-(b.x0+s),z-(b.z1-s))<0.1),
-        closed:pieces.every(drawerMeshIsClosed)&&drawerMeshIsClosed(body),housingClosed:MODEL.meshes.filter(m=>m.role==='housing').every(drawerMeshIsClosed),
+        backX0:Math.min(...back.map(p=>p[0])),backX1:Math.max(...back.map(p=>p[0])),tray,corner:face.some(([x,z])=>Math.hypot(x-(b.x0+s),z-(b.z1-s))<0.1),
+        closed:pieces.every(drawerMeshIsClosed)&&drawerMeshIsClosed(body),housingClosed:drawerMeshIsClosed(housing),housingEdgeDrop,upperCorner,lowerCorner,
         limit:drawerEdgeLimits(d)};
     });
     for(const style of ['round','chamfer']) {
@@ -1157,9 +1197,13 @@ export const tests = {
       for(const k of ['x0','x1','y0','z0','z1']) t.near(r.b[k],square[k],0.001,`${style}: the front keeps its outer size (${k})`);
       t.near(r.face.x0,r.b.x0+0.3,0.002,`${style}: the face is inset on the left`); t.near(r.face.x1,r.b.x1-0.3,0.002,`${style}: the face is inset on the right`);
       t.near(r.face.z1,r.b.z1-0.3,0.002,`${style}: the face is inset at the top`); t.near(r.face.z0,r.b.z0,0.002,`${style}: the bottom edge stays square`);
-      t.near(r.backX0,r.b.x0+0.3,0.002,`${style}: the back edges match the face`);
+      t.near(r.backX0,r.tray.x0,0.002,`${style}: the rear left edge meets the tray`);
+      t.near(r.backX1,r.tray.x1,0.002,`${style}: the rear right edge meets the tray`);
       t.ok(!r.corner,`${style}: the top corners are rounded`);
       t.ok(r.closed,`${style}: front, holder and fused drawer body are closed`);
+      t.ok(r.housingClosed&&r.housingEdgeDrop>0.1,`${style}: housing has a closed, blended outside edge`);
+      t.near(r.upperCorner,0,0.002,`${style}: the upper corner is blended`);
+      t.ok(r.lowerCorner>1,`${style}: the lower corner stays open to the rear wall`);
     }
     const limit=(await measure()).limit.edge;
     await t.prop('drawers.frontEdgeSize',limit+0.5);
@@ -1334,8 +1378,10 @@ export const tests = {
   },
   'a thicker rear wall keeps the inside rim blend without a ledge': async t => {
     await t.open(); await t.act('newDrawers');
+    await t.prop('drawers.slotCount',3);
+    t.eq(await t.page.inputValue('[data-p="drawers.insideRim"]'),'round');
     for(const style of ['round','chamfer']) {
-      await t.prop('drawers.insideCorner',style); await t.prop('drawers.drawerRearWall',5); await t.built();
+      await t.prop('drawers.insideRim',style); await t.prop('drawers.drawerRearWall',5); await t.built();
       const r=await t.eval(()=>{
         const d=L.drawers, m=MODEL.meshes.find(x=>x.role==='tray'), b=meshBounds([m]), p=m.pos, rim=Math.max(d.insideRadius,d.outsideRadius);
         const side=b.x0+d.wall, rear=b.y1-d.drawerRearWall, levels=new Map();
@@ -1347,14 +1393,18 @@ export const tests = {
           if(x>=side-d.insideRadius-0.01&&x<=side+0.01) l.side=Math.min(l.side,x);
           if(x>=side-d.insideRadius-0.01&&x<=side+d.insideRadius+0.01&&y>=rear-0.01&&y<=b.y1-d.outsideRadius-0.05) l.rear=Math.max(l.rear,y);
         }
-        const complete=[...levels.values()].filter(l=>Number.isFinite(l.side)&&Number.isFinite(l.rear));
-        const mismatch=complete.map(l=>Math.abs((l.rear-rear)-(side-l.side))).reduce((a,b)=>Math.max(a,b),0);
-        return {mismatch,levels:complete.length,closed:drawerMeshIsClosed(m),rear:d.drawerRearWall,wall:d.wall};
+        const complete=[...levels].filter(([,l])=>Number.isFinite(l.side)&&Number.isFinite(l.rear));
+        const mismatch=Math.max(0,...complete.map(([,l])=>Math.abs((l.rear-rear)-(side-l.side))));
+        const chamferError=Math.max(0,...complete.map(([z,l])=>Math.abs((side-l.side)-Math.max(0,z-(b.z1-d.insideRadius)))));
+        return {mismatch,chamferError,levels:complete.length,closed:drawerMeshIsClosed(m),rear:d.drawerRearWall,wall:d.wall};
       });
       t.ok(r.rear>r.wall,'the rear wall is thicker than the side walls');
       t.ok(r.levels>=8,'the blend has its steps');
       t.near(r.mismatch,0,0.001,`${style} rear rim blend matches the side walls`);
+      if(style==='chamfer') t.near(r.chamferError,0,0.001,'the chamfer slopes at 45 degrees');
+      else t.ok(r.chamferError>0.01,'the default rim follows a curve');
       t.ok(r.closed,`${style} tray stays closed`);
+      t.eq(await t.eval(()=>[L.drawers.insideCorner,normalizeDrawerSystem(L).drawers.insideRim]),['round',style]);
     }
   },
   'new project exports the entire assembly with separate, flat label parts': async t => {

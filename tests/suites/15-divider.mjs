@@ -28,6 +28,7 @@ export const tests = {
     t.eq(await t.eval(() => MODEL.warnings), []);
     t.eq(await closedEdges(t), [], 'closed meshes');
     t.ok(await t.eval(() => $('#props').textContent.includes('Tab inset')), 'divider fields');
+    t.ok(await t.page.locator('[data-p="div.tabInset"]').isVisible(), 'the newly active divider section opens');
   },
   'content stays in the top band; the tab is narrower; back is mirrored and flush': async t => {
     await t.open(); await t.pickSet('LTR'); await t.act('newDivider');

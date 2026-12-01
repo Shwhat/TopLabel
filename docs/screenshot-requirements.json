@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.31.0": {
+      "reason": "Drawer finishing, card preview presets and divider-slot controls change the assembly and settings views.",
+      "screenshots": ["drawer-assembly", "drawer-front-styles", "drawer-handles", "drawer-grooves", "drawer-preview-positions"]
+    },
     "0.30.0": {
       "reason": "Assembly settings and the grouped visibility tree have changed, and the new anti-tip guides can be seen in the preview.",
       "screenshots": ["drawer-assembly", "drawer-preview-positions", "drawer-front-styles", "workspace-visibility"]

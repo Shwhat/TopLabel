@@ -65,6 +65,53 @@ func loadConfig() config {
 	}
 }
 
+func cardBackMediaType(file string) string {
+	switch strings.ToLower(path.Ext(file)) {
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".webp":
+		return "image/webp"
+	case ".gif":
+		return "image/gif"
+	case ".avif":
+		return "image/avif"
+	case ".bmp":
+		return "image/bmp"
+	case ".ico":
+		return "image/x-icon"
+	}
+	return ""
+}
+
+func bundledCardBacks() []string {
+	files := []string{}
+	entries, _ := assets.ReadDir("assets/Cardbacks")
+	for _, entry := range entries {
+		if !entry.IsDir() && cardBackMediaType(entry.Name()) != "" {
+			files = append(files, entry.Name())
+		}
+	}
+	return files
+}
+
+func serveBundledCardBack(w http.ResponseWriter, r *http.Request, file string) {
+	media := cardBackMediaType(file)
+	if file != path.Base(file) || media == "" {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := assets.ReadFile("assets/Cardbacks/" + file)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", media)
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Write(data)
+}
+
 // assemble builds the single page the browser loads: index.html with the stylesheet and
 // every script listed in ui/manifest.txt inlined in order.
 func assemble() string {
@@ -78,7 +125,9 @@ func assemble() string {
 		js.WriteString(read(n))
 		js.WriteString("\n")
 	}
-	code := strings.ReplaceAll(strings.ReplaceAll(js.String(), "</script", "<\\/script"), "<script", "<\\x73cript")
+	cardBacks, _ := json.Marshal(bundledCardBacks())
+	scripts := strings.Replace(js.String(), "/*CARD_BACK_FILES*/ []", string(cardBacks), 1)
+	code := strings.ReplaceAll(strings.ReplaceAll(scripts, "</script", "<\\/script"), "<script", "<\\x73cript")
 	page := strings.Replace(read("index.html"), "/*CSS*/", read("style.css"), 1)
 	return strings.Replace(page, "/*JS*/", code, 1)
 }
@@ -161,15 +210,14 @@ func (s *server) routes() http.Handler {
 		s.serveLib(w, "icons", r.PathValue("file"))
 	}))
 	m.HandleFunc("GET /fonts/{family}/{file}", s.serveFont)
+	m.HandleFunc("GET /card-backs/{file}", func(w http.ResponseWriter, r *http.Request) {
+		serveBundledCardBack(w, r, r.PathValue("file"))
+	})
 	m.HandleFunc("GET /card-back.png", func(w http.ResponseWriter, r *http.Request) {
-		b, err := assets.ReadFile("assets/Back-WUBRG.png")
-		if err != nil {
-			http.Error(w, "The bundled card back is unavailable.", http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "image/png")
-		w.Header().Set("Cache-Control", "public, max-age=86400")
-		w.Write(b)
+		serveBundledCardBack(w, r, "Back-WUBRG.png")
+	})
+	m.HandleFunc("GET /card-back-alpha.jpg", func(w http.ResponseWriter, r *http.Request) {
+		serveBundledCardBack(w, r, "Alpha_Card_Back.jpeg")
 	})
 	s.uploadRoutes(m)
 	return securityHeaders(csrfGuard(m))

@@ -4,7 +4,7 @@ const setP = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce(
 // arrow keys and spinner buttons: 0.1 per step for millimetres, 1 for percentages, 0.05 for line spacing
 const stepFor = path => /^arr\.symPct$/.test(path) ? 1 : path === 'text.spacing' ? 0.05 : 0.1;
 function propertyLimits(path) {
-  const d=L.kind==='drawers'?L.drawers:null;
+  const d=L.kind==='drawers'?L.drawers:PROJECT?.tabs.drawers?.doc.drawers;
   const limits={
     'size.w':'At least 5 mm','size.h':'At least 5 mm','size.t':'At least 0.2 mm',
     'text.size':'At least 0.5 mm','text.min':'At least 0.5 mm','text.spacing':'0.7 to 3',
@@ -40,7 +40,6 @@ function propertyLimits(path) {
     'drawers.holderSlotGap':'At least 0.7 mm',
     'drawers.magnetCount':'0 or more whole pairs; limited by drawer width',
     'drawers.magnetTolerance':'0 mm or more','drawers.magnetSkin':'At least 0.2 mm',
-    'drawers.cardWidth':'Greater than 0 and at most 500 mm','drawers.cardHeight':'Greater than 0 and at most 500 mm','drawers.cardThickness':'Greater than 0 and at most 500 mm',
     'drawers.connectorClearance':'0 to 2 mm','drawers.printer.margin':'0 or more and less than half the build width or depth',
     'drawers.perforation.border':'At least 1 mm'
   };
@@ -48,6 +47,7 @@ function propertyLimits(path) {
   if(path.startsWith('drawers.perforation.')) return 'At least 2 mm; pattern must fit the drawer';
   if(path.startsWith('drawers.labelClear')) return '0 mm or more; must fit the holder';
   if(path.startsWith('drawers.slotPositions.')) return 'Must fit within the drawer and leave material between slots';
+  if (['drawers.cardOpacity','drawers.sleeveOpacity','drawers.toploaderOpacity'].includes(path)) return '0 to 100%';
   if(path.startsWith('drawers.')) return 'Greater than 0; additional limits may depend on other settings';
   return '0 or more; additional limits may depend on other settings';
 }
@@ -65,16 +65,16 @@ function drivenProperty(path) {
   const depthDriven=thickness && thickness.factor<1-1e-8 && ['size.t','size.edgeR','depth.symbol.raise','depth.symbol.sink','depth.text.raise','depth.text.sink'].includes(path);
   return !!depthDriven || ['size.w','size.h','div.shape'].includes(path) || (drawer.slotCount>0 && ['div.tabH','div.tabInset'].includes(path));
 }
-function pIn(label, path, type = 'num', extra = '') {
-  const v = getP(L, path);
+function pIn(label, path, type = 'num', extra = '', doc = L) {
+  const v = getP(doc, path);
   if (type === 'bool') return `<div class="prow" title="On or off"><label>${label}</label><input type="checkbox" data-p="${path}" data-t="bool" ${v ? 'checked' : ''} ${extra}></div>`;
   const numeric=type==='num'||type==='int', driven=drivenProperty(path)||extra.includes('readonly');
   const hint=numeric ? propertyLimits(path)+(driven?'; read-only while driven':'') : '';
   if(driven) return `<div class="prow" title="${esc(hint)}"><label>${label}</label><output data-p="${path}" class="read-only-value">${esc(v)} <small>Read-only</small></output></div>`;
   return `<div class="prow" ${hint?`title="${esc(hint)}"`:''}><label>${label}</label><input ${numeric ? `type="number" step="${type === 'int' ? 1 : stepFor(path)}" title="${esc(hint)}"` : ''} data-p="${path}" data-t="${type}" value="${esc(v)}" ${drivenProperty(path) ? 'readonly' : ''} ${extra}></div>`;
 }
-function pSel(label, path, opts, type = 'str', after = '') {
-  const v = String(getP(L, path));
+function pSel(label, path, opts, type = 'str', after = '', doc = L) {
+  const v = String(getP(doc, path));
   const hint='Choices: '+opts.map(([,name])=>name).join(', ')+(drivenProperty(path)?'; read-only while driven':'');
   if(drivenProperty(path)) {
     const option=opts.find(([value])=>String(value)===v);
@@ -88,7 +88,7 @@ const PROPERTY_OPEN = new Map();
 const PROPERTY_DETAIL_OPEN = new Map(), PROPERTY_SCOPE_OPEN = new Map();
 function rememberPropertyDetails(el) {
   for(const detail of el.querySelectorAll('details[data-tree-key]')) {
-    if(detail.matches('.design-group')&&detail.children.length===1&&!PROPERTY_DETAIL_OPEN.has(detail.dataset.treeKey)) continue;
+    if (detail.matches('.design-group') && !detail.querySelector(':scope > div') && !PROPERTY_DETAIL_OPEN.has(detail.dataset.treeKey)) continue;
     PROPERTY_DETAIL_OPEN.set(detail.dataset.treeKey,detail.open);
   }
 }
@@ -126,7 +126,9 @@ function setPropertyTreeOpen(button) {
 function rememberPropertyTree(el) {
   rememberPropertyDetails(el);
   for(const d of el.querySelectorAll('details.property-group')) PROPERTY_OPEN.set(d.dataset.group,d.open);
-  for(const d of el.querySelectorAll('details.design-group')) if(d.children.length>1) PROPERTY_OPEN.set('section:'+d.dataset.designKind,d.open);
+  for (const d of el.querySelectorAll('details.design-group')) {
+    if (d.querySelector(':scope > div')) PROPERTY_OPEN.set('section:'+d.dataset.designKind,d.open);
+  }
 }
 function propertyTree(el) {
   for(const group of [...el.querySelectorAll(':scope > .pgrp')]) {
@@ -149,6 +151,9 @@ function propertyTree(el) {
     section.open=PROPERTY_OPEN.has('section:'+kind)?PROPERTY_OPEN.get('section:'+kind):belongs;
     summary.textContent=name; section.appendChild(summary);
     if(belongs && PROJECT && LISTED_KINDS.includes(kind)) section.appendChild(designListBlock(kind));
+    if (kind === 'divider' && PROJECT && (belongs || PROJECT.tabs.drawers)) {
+      section.insertAdjacentHTML('beforeend', drawerSlotProps(projectDesign('drawers')));
+    }
     if(belongs) section.appendChild(contents[kind]);
     el.appendChild(section);
   }
@@ -287,8 +292,9 @@ propsEl.addEventListener('change', e => {
     draw3D();
     return;
   }
-  if (L.kind === 'drawers') {
-    const candidate = clone(L.drawers);
+  if (L.kind === 'drawers' || p?.startsWith('drawers.')) {
+    const previous = L.kind === 'drawers' ? L.drawers : projectDesign('drawers').drawers;
+    const candidate = clone(previous);
     if (t.hasAttribute('data-drawer-preset')) {
       const preset = DRAWER_PRESETS.find(x => x[0] === t.value);
       if (preset) {
@@ -308,7 +314,7 @@ propsEl.addEventListener('change', e => {
       }
     } else if (t.hasAttribute('data-drawer-label')) {
       const index = Number(t.dataset.drawerLabel);
-      candidate.labels[index] = t.value === '__copy' ? clone(L.drawers.labels[index]) : t.value ? { labelId: t.value } : null;
+      candidate.labels[index] = t.value === '__copy' ? clone(previous.labels[index]) : t.value ? { labelId: t.value } : null;
     } else if (p) {
       const type = t.dataset.t;
       const value = type === 'bool' ? t.checked : type === 'num' || type === 'int' ? Number(t.value) : t.value;
@@ -334,7 +340,7 @@ propsEl.addEventListener('change', e => {
       if (p === 'drawers.frontThickness') candidate.holderSlotGap = value-candidate.holderBackThickness-candidate.holderLipThickness;
       if (['drawers.holderThicknessLinked','drawers.holderLipThickness','drawers.holderBackThickness','drawers.holderSlotGap'].includes(p))
         candidate.frontThickness = candidate.holderBackThickness+candidate.holderSlotGap+candidate.holderLipThickness;
-      if (p === 'drawers.slotMode' && value === 'individual') candidate.slotPositions = drawerSlotPositions(L.drawers);
+      if (p === 'drawers.slotMode' && value === 'individual') candidate.slotPositions = drawerSlotPositions(previous);
       if (p === 'drawers.slotCount' && candidate.slotMode === 'individual' && value >= 0 && value <= (candidate.depth+0.5)/(candidate.slotWidth+0.5)) {
         candidate.slotPositions = candidate.slotPositions.slice(0,value);
         while (candidate.slotPositions.length < value) candidate.slotPositions.push(candidate.slotPositions.length ? candidate.slotPositions[candidate.slotPositions.length-1]+candidate.slotSpacing : candidate.slotStart);
@@ -355,18 +361,14 @@ propsEl.addEventListener('change', e => {
         applyDrawerAutoEdges(candidate);
       }
       syncDrawerDepth(candidate); validateDrawerSystem(candidate);
-      if(candidate.autoFit) fits=fitProjectDocuments(candidate); else if(L.drawers.autoFit) fits=clearProjectFitReferences();
+      if(candidate.autoFit) fits=fitProjectDocuments(candidate); else if(previous.autoFit) fits=clearProjectFitReferences();
     }
     catch (err) { flash(err.message); renderProps(); return; }
-    const adjusted=['labelWidth','labelHeight','handleX','handleZ'].filter(key=>p!==`drawers.${key}`&&candidate[key]!==L.drawers[key]);
-    commit(() => {
-      L.drawers = candidate;
-      L.drawers.labels.length = L.drawers.columns * L.drawers.rows;
-      L.drawers.labels = Array.from({ length: L.drawers.columns * L.drawers.rows }, (_, i) => L.drawers.labels[i] || null);
-      applyProjectFits(fits);
-    });
+    const adjusted=['labelWidth','labelHeight','handleX','handleZ'].filter(key=>p!==`drawers.${key}`&&candidate[key]!==previous[key]);
+    candidate.labels = Array.from({length: candidate.columns*candidate.rows}, (_, i) => candidate.labels[i] || null);
+    updateDrawerDesign(doc => { doc.drawers = candidate; }, fits);
     if(adjusted.length) flash('Adjusted holder or handle settings to fit the resized drawer.');
-    else if(offsetClamped && L.drawers.slotCount) flash(`Divider bottom offset changed to ${r2(L.drawers.dividerBottomOffset)} mm to stay within its limits.`);
+    else if(offsetClamped && candidate.slotCount) flash(`Divider bottom offset changed to ${r2(candidate.dividerBottomOffset)} mm to stay within its limits.`);
     return;
   }
   if (rowsChange(t)) return;

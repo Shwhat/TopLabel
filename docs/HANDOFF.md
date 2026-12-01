@@ -1,6 +1,12 @@
 # TopLabel handoff
 
-Version 0.30.0, 2026-11-30. This document is updated with every build.
+Version 0.31.0, 2026-11-30. This document is updated with every build.
+
+## Drawer finishing and card previews in 0.31.0
+
+Housing guides extend from the 0.4 mm gap above the tray to the housing ceiling. The housing follows the front edge style and retains square lower inside opening corners. Front rear-side blends stop at the tray walls. Purchased knob mounts cut the screw hole and adjustable inside countersink through a solid drawer front. The inside rim style is independent of the vertical corners.
+
+The Cardbacks folder supplies bundled raster images to both the server and standalone HTML. Legacy WUBRG and Alpha image IDs still resolve. Top loader, sleeve and card previews use fixed dimensions and independent opacities. The Divider slots section sits under Dividers and writes dimensions to the drawer's history while refitting auto-sized dividers.
 
 ## Assembly and preview changes in 0.30.0
 

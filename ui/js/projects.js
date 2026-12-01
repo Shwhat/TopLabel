@@ -70,7 +70,7 @@ function applyNewProjectDefaults() {
   Object.assign(d,{columns:1,rows:1,housing:'single',wall:3.1,housingWall:3,frontThickness:4.3,frontGap:1,recessFront:true,recessFrame:false,frameWidth:0.8,
     perforation:{floor:'square',sides:'solid',w:6,h:6,cx:8,cy:8,stagger:true,border:2},outsideRadius:1.5,
     slotCount:27,slotWidth:2,slotDepth:1.2,slotHeight:30,magnetCount:2,
-    cardWidth:76,cardHeight:100,cardThickness:1.6,handleWidth:63,handleHeight:6,handleDepth:15.9,
+    handleWidth:63,handleHeight:6,handleDepth:15.9,
     labelWidth:77,labelHeight:100,autoFit:true,labelClearX:0.2,labelClearY:0.2,labelClearDepth:0.2,
     holderLipWidth:3,holderLipThickness:1,holderBackThickness:1,holderSlotGap:2.3,holderThicknessLinked:true,
     connectors:false,depthDriver:'housing',housingDepth:295,labels:[{labelId:activeDesignId('label')}]});
@@ -463,9 +463,15 @@ function addDesign(kind, doc, name) {
 // how many drawers use a project label
 const labelUses = pid => projectDesign('drawers').drawers.labels.filter(x => x && x.labelId === pid && !x.label).length;
 // changes the drawer design, as an undo step in it whether or not it is open
-function updateDrawerDesign(fn) {
-  if (L.kind === 'drawers') { commit(() => fn(L)); return; }
-  const updated = clone(projectDesign('drawers')); fn(updated); applyProjectFits([{ kind: 'drawers', updated }]); projectChanged(); render(); scheduleAutosave();
+function updateDrawerDesign(fn, fits = []) {
+  if (L.kind === 'drawers') { commit(() => { fn(L); applyProjectFits(fits); }); return; }
+  rememberDesign();
+  const updated = clone(projectDesign('drawers'));
+  fn(updated);
+  applyProjectFits([{kind:'drawers',updated}, ...fits]);
+  const active = PROJECT.tabs[PROJECT.active];
+  L = active.doc; dirty = active.dirty; undoStack = active.undo; redoStack = active.redo;
+  projectChanged(); render(); scheduleAutosave();
 }
 function newProjectDesign(kind) {
   const doc = kind === 'label' ? newLabel() : newDivider();

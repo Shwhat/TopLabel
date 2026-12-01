@@ -53,6 +53,7 @@ function previewMeasurements(model, d, index) {
     depth: d.depth,
     dividerHeight: dividerBounds ? dividerBounds.z1 - dividerBounds.z0 : 0,
     dividerThickness: dividerBounds ? dividerBounds.y1 - dividerBounds.y0 : 0,
+    cardThickness: cardBounds ? cardBounds.y1 - cardBounds.y0 : 0,
     cardHeight: cardBounds ? cardBounds.z1 - cardBounds.z0 : 0,
     dividerDepth: dividerBounds ? (dividerBounds.y0 + dividerBounds.y1) / 2 - insideFront : 0,
     cardDepth: cardBounds ? (cardBounds.y0 + cardBounds.y1) / 2 - insideFront : 0
@@ -91,8 +92,9 @@ function previewPlacement(model, d, index, settings) {
   }
   if (defaults.dividerHeight && (fields.cardSnap || !fields.cardDepth)) {
     const divider = fields.cardSnap ? result.dividerDepth : defaults.dividerDepth;
-    result.cardDepth = clamp(divider - (defaults.dividerThickness + d.cardThickness)/2 - 0.4,
-      d.cardThickness/2, Math.max(d.cardThickness/2, d.depth - d.cardThickness/2));
+    const halfCard = defaults.cardThickness/2;
+    result.cardDepth = clamp(divider - defaults.dividerThickness/2 - halfCard - 0.4,
+      halfCard, Math.max(halfCard, d.depth - halfCard));
   }
   return result;
 }
