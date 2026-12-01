@@ -5,7 +5,10 @@
 <h1 align="center">TopLabel</h1>
 <p align="center"><strong>Self-hosted design software for 3D-printable Magic: The Gathering card storage.</strong></p>
 
+<p align="center"><a href="https://shwhat.github.io/TopLabel/"><strong>Official project website</strong></a></p>
+
 <p align="center">
+  <a href="https://github.com/Shwhat/TopLabel/actions/workflows/pages/pages-build-deployment"><img alt="GitHub Pages deployment status" src="https://github.com/Shwhat/TopLabel/actions/workflows/pages/pages-build-deployment/badge.svg?branch=main"></a>
   <a href="https://github.com/Shwhat/TopLabel/pkgs/container/toplabel"><img alt="Docker container" src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&amp;logoColor=white"></a>
   <a href="ui/about/19-release-notes.md"><img alt="Application version" src="https://img.shields.io/github/package-json/v/Shwhat/TopLabel?label=version"></a>
   <a href="ui/about/01-overview.md"><img alt="User guide" src="https://img.shields.io/badge/Documentation-User%20Guide-2867C7?logo=gitbook&amp;logoColor=white"></a>
