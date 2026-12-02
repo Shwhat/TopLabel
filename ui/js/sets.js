@@ -30,11 +30,11 @@ function renderSets(force) {
   setsKey = key;
   const head = `<div class="sbar"><div class="seg"><button data-act="showSets" class="${view === 'sets' ? 'on' : ''}">Sets</button><button data-act="showWatermarks" class="${view === 'wm' ? 'on' : ''}">Lands and watermarks</button></div></div>`;
   if (isDrawer) { el.innerHTML = head + '<div class="empty">Select saved labels from the Front labels controls in Properties.</div>'; return; }
+  if (view === 'wm') { renderWatermarks(el, head); return; }
   if (!LIB.ready) {
     el.innerHTML = head + `<div class="empty">The symbol library is not downloaded yet.<div class="btnrow"><button class="btn primary" data-act="refreshLibrary">Refresh library</button></div><div class="note">${BRAND.name} downloads the set symbols from mtg-vectors on GitHub and the set list from Scryfall. On a new server this starts by itself.</div></div>`;
     return;
   }
-  if (view === 'wm') { renderWatermarks(el, head); return; }
   const f = PREFS.setFilter || {}, types = [...new Set(LIB.sets.map(s => s.type))].sort((a, b) => natCmp(typeName(a), typeName(b)));
   const years = [...new Set(LIB.sets.map(s => (s.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
   setsList = filteredSets(); setsHi = -1;
@@ -55,13 +55,16 @@ function markActiveSet() {
   $$('#setspanel .srow').forEach(r => r.classList.toggle('active', r.dataset.set === code));
   const wm = L && L.symbol && L.symbol.src === 'wm' ? L.symbol.wm : '';
   $$('#setspanel [data-wm],#setspanel [data-land]').forEach(r => r.classList.toggle('active', (r.dataset.wm || r.dataset.land) === wm));
+  $$('#setspanel [data-forge-symbol]').forEach(r => r.classList.toggle('active', r.dataset.forgeSymbol === L?.symbol?.src));
 }
 function renderWatermarks(el, head) {
   const has = n => LIB.watermarks.includes(n);
   const lands = LANDS.filter(l => has(l.id)), rest = LIB.watermarks.filter(n => !LANDS.some(l => l.id === n)).sort(natCmp);
   const card = (attr, name, file, label) => `<div class="wmcard" ${attr}="${esc(name)}" title="${esc(label)}"><img loading="lazy" src="/api/library/watermark/${encodeURIComponent(file)}.svg" alt="">${esc(label)}</div>`;
   el.innerHTML = head + `<div class="grouphead">Basic lands</div><div class="wmgrid">${lands.map(l => card('data-land', l.id, l.id, l.name)).join('')}</div>
-    <div class="grouphead">Watermarks</div><div class="wmgrid">${rest.map(n => card('data-wm', n, n, n.replace(/^./, c => c.toUpperCase()))).join('')}</div>`;
+    <div class="grouphead">Watermarks</div><div class="wmgrid">${rest.map(n => card('data-wm', n, n, n.replace(/^./, c => c.toUpperCase()))).join('')}</div>
+    <div class="grouphead">ManaWorks Forge</div><div class="wmgrid">${Object.entries(BRAND.symbols).map(([id, symbol]) =>
+      `<button type="button" class="wmcard" data-forge-symbol="${esc(id)}"><img src="${esc(symbolURL(L, {src: id}))}" alt="">${esc(symbol.name.replace(/^ManaWorks /, ''))}</button>`).join('')}</div>`;
   markActiveSet();
 }
 function pickSet(code) {
@@ -72,6 +75,8 @@ function pickSet(code) {
 }
 const setsPanel = $('#setspanel');
 setsPanel.addEventListener('click', e => {
+  const forge = e.target.closest('[data-forge-symbol]');
+  if (forge) { commit(() => applyForgeSymbol(L, forge.dataset.forgeSymbol)); flash(L.name); return; }
   const r = e.target.closest('[data-set]'); if (r) { pickSet(r.dataset.set); return; }
   const land = e.target.closest('[data-land]'); if (land) { const l = LANDS.find(x => x.id === land.dataset.land); commit(() => applyLand(L, l)); flash(l.name); return; }
   const wm = e.target.closest('[data-wm]'); if (wm) { commit(() => applyWatermark(L, wm.dataset.wm)); flash(L.name); return; }

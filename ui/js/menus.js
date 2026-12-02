@@ -36,6 +36,7 @@ function togglePanel(k) { PREFS.panels[k] = !PREFS.panels[k]; savePrefs(); apply
 function keepSet(l) {
   if (!L || !L.symbol) return l;
   if (L.set) { const s = SETS_BY_CODE.get(L.set.code) || L.set; applySet(l, s); l.symbol.rarity = L.symbol.rarity; }
+  else if (Object.hasOwn(BRAND.symbols, L.symbol.src)) applyForgeSymbol(l, L.symbol.src);
   else if (L.symbol.src === 'wm' && L.symbol.wm) { l.symbol.src = 'wm'; l.symbol.wm = L.symbol.wm; l.symbol.slot = L.symbol.slot; l.name = L.name; setCustomText(l, resolveLines(L)[0] || L.name); }
   return l;
 }

@@ -332,7 +332,7 @@ function drawerProps() {
   return `<div id="propwarn"></div>
   <div class="pgrp"><h4>Interior size</h4>${field('Object width (mm)', 'objectWidth')}${field('Object height (mm)', 'objectHeight')}${field('Card clearance per side (mm)', 'objectClearance')}${field('Clearance above card (mm)', 'aboveCardClearance')}${field(`Automatic wall height (${r2(d.wallHeightRatio*100)}%)`, 'autoWallHeight', 'bool')}
     <div class="prow"><label>Calculated width (mm)</label><output class="read-only-value">${r2(d.width)} <small>Read-only</small></output></div><div class="prow"><label>Calculated depth (mm)</label><output class="read-only-value">${r2(d.depth)} <small>Read-only</small></output></div>${d.autoWallHeight?`<div class="prow"><label>Calculated wall height (mm)</label><output class="read-only-value">${r2(d.height)} <small>Read-only</small></output></div>`:field('Interior wall height (mm)', 'height')}
-    <div class="note">The oriented toploader is the minimum object size; larger custom objects increase the drawer size. Housing determines front-to-back depth.${d.clearanceSizing?'':' This older design retains its original front sizing until above-card clearance is edited.'}</div>
+    <div class="note">The sleeved-card preset uses 67 × 93 mm. Toploader and Custom use a minimum of 76 × 100 mm. Housing determines front-to-back depth.${d.clearanceSizing?'':' This older design retains its original front sizing until above-card clearance is edited.'}</div>
     <div class="note">Tray outside: ${r2(dims.trayW)} x ${r2(dims.trayD-(d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0?d.wall:0))} x ${r2(dims.trayH)} mm, excluding the front and handle. Usable interior: ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm.</div></div>
   <div class="pgrp"><h4>Layout</h4>${preset}${select('Orientation', 'orientation', [['vertical','Vertical'],['horizontal','Horizontal']])}${field('Columns', 'columns', 'int')}${field('Rows', 'rows', 'int')}${select('Construction', 'housing', DRAWER_HOUSINGS)}${select('Depth driver', 'depthDriver', [['housing','Outside housing'],['assembly','Overall closed assembly']])}${d.depthDriver==='housing'?field('Outside housing depth (mm)', 'housingDepth'):`<div class="prow"><label>Outside housing depth (mm)</label><output class="read-only-value">${r2(d.housingDepth)} <small>Read-only</small></output></div>`}${d.depthDriver==='assembly'?field('Overall closed depth (mm)', 'assemblyDepth'):`<div class="prow"><label>Overall closed depth (mm)</label><output class="read-only-value">${r2(d.assemblyDepth)} <small>Read-only</small></output></div>`}
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div>
@@ -398,7 +398,8 @@ function drawerDimensions(d) {
 }
 function applyDrawerObjectSizing(d) {
   if(!d.objectSizing) return;
-  const width=Math.max(76,d.objectWidth), height=Math.max(100,d.objectHeight);
+  const width=d.preset==='sleeved'?d.objectWidth:Math.max(76,d.objectWidth);
+  const height=d.preset==='sleeved'?d.objectHeight:Math.max(100,d.objectHeight);
   const orientedWidth=d.orientation==='horizontal'?height:width, orientedHeight=d.orientation==='horizontal'?width:height;
   d.width=orientedWidth+2*d.objectClearance;
   if(d.autoWallHeight) d.height=orientedHeight*d.wallHeightRatio;
