@@ -453,6 +453,14 @@ export const tests = {
       const {preset,width}=normalizeDrawerSystem(saved).drawers;
       return [preset,width];
     }), ['custom',80],'saved Card catalog dimensions are retained as Custom');
+    await t.page.selectOption('[data-drawer-preset]', 'toploader'); await t.built();
+    await t.page.selectOption('[data-drawer-preset]', 'sleeved'); await t.built();
+    t.eq(await t.eval(() => [L.drawers.preset, L.drawers.holderSize, drawerCardPreview(L.drawers), BUILD_ERR]),
+      ['sleeved', 'custom', 'sleeve', '']);
+    await t.prop('drawers.orientation', 'horizontal');
+    const dimensions = await t.eval(() => [L.drawers.width, L.drawers.height]);
+    t.near(dimensions[0], 93.7, 0.001, 'horizontal sleeve width with clearance');
+    t.near(dimensions[1], 43.55, 0.001, 'horizontal sleeve wall height');
   },
   'card orientation and custom size drive the interior and front height': async t => {
     await t.open(); await t.act('newDrawers');

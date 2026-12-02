@@ -1098,6 +1098,16 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
   if (d.housing === 'single') {
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
+  const trayName = 'Drawer 1-1';
+  const trayMesh = d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall
+    ? drawerDetailedTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
+    : drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
+  for (const surface of ['floor', 'sides']) {
+    if (d.perforation[surface] !== 'solid' && !trayMesh.perforations[surface])
+      model.warnings.push(`No ${surface} perforations fit inside the selected border. Reduce the hole size or border.`);
+  }
+  if (trayMesh.skippedSideHoles) model.warnings.push(`${trayMesh.skippedSideHoles} side perforations were omitted in the divider-slot or upper-rim region.`);
+  const trayTemplate = front ? await drawerTrimFrontWall(trayMesh,trayW,trayH,d.wall) : trayMesh;
   for (let i=0;i<grid;i++) {
     const row=Math.floor(i/d.columns), col=i%d.columns;
     const moduleGap=d.connectors?d.connectorClearance:0;
@@ -1106,13 +1116,8 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
     const recessed=d.frontOverlap&&d.alignFront&&d.recessFront;
     const oy=d.frontOverlap ? (recessed?frontThickness:0)-d.pullOut : d.clearance-d.pullOut+frontThickness;
     const suffix=`${row+1}-${col+1}`, key=`drawer-${i+1}`;
-    let tray=d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall
-      ? drawerDetailedTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
-      : drawerTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
-    if(i===0) for(const surface of ['floor','sides']) if(d.perforation[surface]!=='solid'&&!tray.perforations[surface]) model.warnings.push(`No ${surface} perforations fit inside the selected border. Reduce the hole size or border.`);
-    if(i===0 && tray.skippedSideHoles) model.warnings.push(`${tray.skippedSideHoles} side perforations were omitted in the divider-slot or upper-rim region.`);
-    if(front) tray=await drawerTrimFrontWall(tray,trayW,trayH,d.wall);
-    tray.assemblyKey=key;tray.assemblyName=`Drawer assembly ${suffix}`;
+    const tray = {...trayTemplate, key, name:`Drawer ${suffix}`, pos:trayTemplate.pos.slice(), idx:trayTemplate.idx.slice(),
+      assemblyKey:key, assemblyName:`Drawer assembly ${suffix}`};
     for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy-dims.frontShift;tray.pos[k+2]+=oz;}
     drawerAddPart(model,tray);
     if(dividerMeshes.length) {
