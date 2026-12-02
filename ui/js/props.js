@@ -311,6 +311,9 @@ propsEl.addEventListener('change', e => {
           candidate.labelMode = 'holder';
           candidate.holderSize = 'toploader';
           candidate.cardPreviewType = 'toploader';
+        } else if (preset[0] === 'sleeved') {
+          if (candidate.holderSize === 'toploader') candidate.holderSize = 'custom';
+          if (previous.preset === 'toploader' && candidate.cardPreviewType === 'toploader') candidate.cardPreviewType = 'auto';
         }
         if (preset[0] !== 'custom') {
           [candidate.objectWidth,candidate.objectHeight] = preset.slice(2);

@@ -157,6 +157,14 @@ function applyWatermark(l, name) {
   setCustomText(l, l.name);
 }
 
+function applyForgeSymbol(l, id) {
+  l.set = null;
+  l.name = BRAND.name;
+  l.symbol.src = id;
+  setCustomText(l, BRAND.name);
+  l.arr.rows.flatMap(row => row.items).find(item => item.t === 'symbol').src = 'label';
+}
+
 // ---------- dividers ----------
 // hole patterns: hole width and height, column and row spacing, rows staggered by half a row in every other column
 const PATTERNS = {

@@ -223,9 +223,11 @@ function init3D() {
 }
 function size3D() { const host = $('#view3d'); if (!V3.renderer || !host) return; const w = host.clientWidth || 10, h = host.clientHeight || 10; V3.renderer.setSize(w, h); V3.camera.aspect = w / h; V3.camera.updateProjectionMatrix(); }
 function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.Color(surfaceDark() ? PREFS.surfaceDark : PREFS.surfaceLight); V3.renderer.render(V3.scene, V3.camera); updateViewCube(); }
+let previewGeometries = new Map();
 function draw3D() {
   init3D(); if (!V3.renderer) return;
-  for (const c of [...V3.group.children]) { V3.group.remove(c); c.geometry.dispose(); c.material.dispose(); }
+  for (const c of [...V3.group.children]) { V3.group.remove(c); c.material.dispose(); }
+  const geometries = new Map();
   for (const m of VIEW_MESHES) {
     const layer=previewLayerKey(m);
     if (!layerVisible(layer)) continue;
@@ -234,8 +236,16 @@ function draw3D() {
     const groupOpacity = VIEW_DOC?.kind === 'drawers' ? drawerGroupOpacity(m) : 1;
     const opacity = groupOpacity * layerOpacity(layer) * (surface ? VIEW_DOC.drawers[surface+'Opacity']/100 * transparency : 1);
     if (surface && opacity <= 0) continue;
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
-    const ng = geo.toNonIndexed(); ng.computeVertexNormals(); geo.dispose();
+    let ng = previewGeometries.get(m);
+    if (!ng) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+      geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
+      ng = geo.toNonIndexed();
+      ng.computeVertexNormals();
+      geo.dispose();
+    }
+    geometries.set(m, ng);
     let texture=null;
     if(m.cardSurface==='card' && VIEW_DOC?.kind==='drawers' && VIEW_DOC.drawers.cardImage) {
       const image = DRAWER_CARD_IMAGES.find(item => item.id === VIEW_DOC.drawers.cardImage);
@@ -245,7 +255,7 @@ function draw3D() {
           new THREE.TextureLoader().load(image.url,tex=>{CARD_TEXTURES.set(image.id,tex);draw3D();},undefined,()=>{CARD_TEXTURES.delete(image.id);flash('Could not load the card preview image.');});
         }
         texture=CARD_TEXTURES.get(image.id);
-        if(texture) {
+        if(texture && !ng.getAttribute('uv')) {
           const b=meshBounds([m]), p=ng.getAttribute('position'), uv=[];
           const horizontal = VIEW_DOC.drawers.orientation === 'horizontal';
           for (let i=0; i<p.count; i++) {
@@ -262,6 +272,10 @@ function draw3D() {
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
     const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; mesh.userData.previewSource = m.previewSource || m; mesh.userData.previewOffset = m.previewOffset || [0,0,0]; V3.group.add(mesh);
   }
+  for (const [mesh, geometry] of previewGeometries) {
+    if (!geometries.has(mesh)) geometry.dispose();
+  }
+  previewGeometries = geometries;
   const key = workViewKind();
   if (V3.fitted !== key) { fit3D(); V3.fitted = key; }
   paint3D();

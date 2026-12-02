@@ -187,9 +187,12 @@ export const tests = {
     await t.page.uncheck('#parttoggles input[data-layer="preview-cavities"]');
     t.ok(await t.eval(()=>!V3.group.children.some(m=>m.userData.key.startsWith('cavity-preview-'))),'cavities can be hidden');
     t.ok(await t.eval(()=>V3.group.children.some(m=>m.userData.key.startsWith('magnet-preview-'))),'magnets remain visible');
+    const housingGeometry = () => t.eval(() => V3.group.children.find(m=>m.userData.key==='housing').geometry.uuid);
+    const initialGeometry = await housingGeometry();
     await t.page.locator('#parttoggles [data-opacity="housing"]').fill('40');
     await t.page.locator('#parttoggles [data-opacity="housing"]').dispatchEvent('change');
     t.near(await t.eval(()=>V3.group.children.find(m=>m.userData.key==='housing').material.opacity),0.4,0.001,'housing opacity');
+    t.eq(await housingGeometry(), initialGeometry, 'opacity changes reuse the housing geometry');
     const drawer = t.page.locator('#parttoggles [data-pos="drawer-parts-1"]');
     await drawer.locator('> summary').click();
     const meshOpacities = () => t.eval(()=>V3.group.children.map(m=>({
@@ -430,7 +433,7 @@ export const tests = {
     await t.open();
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     t.eq(await t.page.locator('[data-drawer-preset] option').allTextContents(),['Standard sleeved card','Toploader','Custom']);
-    for (const [preset, expected] of [['sleeved',[76.7,220,65]],['toploader',[76.7,220,65]]]) {
+    for (const [preset, expected] of [['sleeved',[67.7,220,60.45]],['toploader',[76.7,220,65]]]) {
       await t.page.selectOption('[data-drawer-preset]',preset); await t.built();
       const cavities = await t.eval(() => MODEL.meshes.filter(m=>m.role==='tray').map(m=>{
         const b=meshBounds([m]), p=m.pos, floor=b.z0+L.drawers.floor, floorPoints=[];
@@ -450,6 +453,14 @@ export const tests = {
       const {preset,width}=normalizeDrawerSystem(saved).drawers;
       return [preset,width];
     }), ['custom',80],'saved Card catalog dimensions are retained as Custom');
+    await t.page.selectOption('[data-drawer-preset]', 'toploader'); await t.built();
+    await t.page.selectOption('[data-drawer-preset]', 'sleeved'); await t.built();
+    t.eq(await t.eval(() => [L.drawers.preset, L.drawers.holderSize, drawerCardPreview(L.drawers), BUILD_ERR]),
+      ['sleeved', 'custom', 'sleeve', '']);
+    await t.prop('drawers.orientation', 'horizontal');
+    const dimensions = await t.eval(() => [L.drawers.width, L.drawers.height]);
+    t.near(dimensions[0], 93.7, 0.001, 'horizontal sleeve width with clearance');
+    t.near(dimensions[1], 43.55, 0.001, 'horizontal sleeve wall height');
   },
   'card orientation and custom size drive the interior and front height': async t => {
     await t.open(); await t.act('newDrawers');

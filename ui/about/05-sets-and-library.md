@@ -2,7 +2,7 @@
 
 ## Built-in ManaWorks symbols
 
-Under Properties > Layout, add or expand a Symbol item and choose ManaWorks Arcane Core or Arcane Core Ring from Source. Set its position, scale, rotation, color and depth with the normal symbol controls. Both symbols are bundled with Forge and are available independently of library refreshes. The ring and center are separate regions that share the label or divider as a base.
+Under **Sets → Lands and watermarks**, choose **Arcane Core** or **Arcane Core Ring** in the **ManaWorks Forge** group to use that symbol with the text **ManaWorks Forge**. Both entries are available before downloading the library. You can also choose either symbol from **Source** on a **Symbol** item in **Properties → Layout**. The ring and center are separate regions that share the label or divider as a base.
 
 This page covers where the symbols and set information come from, how the library is refreshed and how to use the Sets panel.
 

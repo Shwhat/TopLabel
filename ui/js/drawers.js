@@ -332,7 +332,7 @@ function drawerProps() {
   return `<div id="propwarn"></div>
   <div class="pgrp"><h4>Interior size</h4>${field('Object width (mm)', 'objectWidth')}${field('Object height (mm)', 'objectHeight')}${field('Card clearance per side (mm)', 'objectClearance')}${field('Clearance above card (mm)', 'aboveCardClearance')}${field(`Automatic wall height (${r2(d.wallHeightRatio*100)}%)`, 'autoWallHeight', 'bool')}
     <div class="prow"><label>Calculated width (mm)</label><output class="read-only-value">${r2(d.width)} <small>Read-only</small></output></div><div class="prow"><label>Calculated depth (mm)</label><output class="read-only-value">${r2(d.depth)} <small>Read-only</small></output></div>${d.autoWallHeight?`<div class="prow"><label>Calculated wall height (mm)</label><output class="read-only-value">${r2(d.height)} <small>Read-only</small></output></div>`:field('Interior wall height (mm)', 'height')}
-    <div class="note">The oriented toploader is the minimum object size; larger custom objects increase the drawer size. Housing determines front-to-back depth.${d.clearanceSizing?'':' This older design retains its original front sizing until above-card clearance is edited.'}</div>
+    <div class="note">The sleeved-card preset uses 67 × 93 mm. Toploader and Custom use a minimum of 76 × 100 mm. Housing determines front-to-back depth.${d.clearanceSizing?'':' This older design retains its original front sizing until above-card clearance is edited.'}</div>
     <div class="note">Tray outside: ${r2(dims.trayW)} x ${r2(dims.trayD-(d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0?d.wall:0))} x ${r2(dims.trayH)} mm, excluding the front and handle. Usable interior: ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm.</div></div>
   <div class="pgrp"><h4>Layout</h4>${preset}${select('Orientation', 'orientation', [['vertical','Vertical'],['horizontal','Horizontal']])}${field('Columns', 'columns', 'int')}${field('Rows', 'rows', 'int')}${select('Construction', 'housing', DRAWER_HOUSINGS)}${select('Depth driver', 'depthDriver', [['housing','Outside housing'],['assembly','Overall closed assembly']])}${d.depthDriver==='housing'?field('Outside housing depth (mm)', 'housingDepth'):`<div class="prow"><label>Outside housing depth (mm)</label><output class="read-only-value">${r2(d.housingDepth)} <small>Read-only</small></output></div>`}${d.depthDriver==='assembly'?field('Overall closed depth (mm)', 'assemblyDepth'):`<div class="prow"><label>Overall closed depth (mm)</label><output class="read-only-value">${r2(d.assemblyDepth)} <small>Read-only</small></output></div>`}
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div>
@@ -398,7 +398,8 @@ function drawerDimensions(d) {
 }
 function applyDrawerObjectSizing(d) {
   if(!d.objectSizing) return;
-  const width=Math.max(76,d.objectWidth), height=Math.max(100,d.objectHeight);
+  const width=d.preset==='sleeved'?d.objectWidth:Math.max(76,d.objectWidth);
+  const height=d.preset==='sleeved'?d.objectHeight:Math.max(100,d.objectHeight);
   const orientedWidth=d.orientation==='horizontal'?height:width, orientedHeight=d.orientation==='horizontal'?width:height;
   d.width=orientedWidth+2*d.objectClearance;
   if(d.autoWallHeight) d.height=orientedHeight*d.wallHeightRatio;
@@ -1097,6 +1098,16 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
   if (d.housing === 'single') {
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
+  const trayName = 'Drawer 1-1';
+  const trayMesh = d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall
+    ? drawerDetailedTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
+    : drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
+  for (const surface of ['floor', 'sides']) {
+    if (d.perforation[surface] !== 'solid' && !trayMesh.perforations[surface])
+      model.warnings.push(`No ${surface} perforations fit inside the selected border. Reduce the hole size or border.`);
+  }
+  if (trayMesh.skippedSideHoles) model.warnings.push(`${trayMesh.skippedSideHoles} side perforations were omitted in the divider-slot or upper-rim region.`);
+  const trayTemplate = front ? await drawerTrimFrontWall(trayMesh,trayW,trayH,d.wall) : trayMesh;
   for (let i=0;i<grid;i++) {
     const row=Math.floor(i/d.columns), col=i%d.columns;
     const moduleGap=d.connectors?d.connectorClearance:0;
@@ -1105,13 +1116,8 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
     const recessed=d.frontOverlap&&d.alignFront&&d.recessFront;
     const oy=d.frontOverlap ? (recessed?frontThickness:0)-d.pullOut : d.clearance-d.pullOut+frontThickness;
     const suffix=`${row+1}-${col+1}`, key=`drawer-${i+1}`;
-    let tray=d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall
-      ? drawerDetailedTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
-      : drawerTray(key,`Drawer ${suffix}`,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
-    if(i===0) for(const surface of ['floor','sides']) if(d.perforation[surface]!=='solid'&&!tray.perforations[surface]) model.warnings.push(`No ${surface} perforations fit inside the selected border. Reduce the hole size or border.`);
-    if(i===0 && tray.skippedSideHoles) model.warnings.push(`${tray.skippedSideHoles} side perforations were omitted in the divider-slot or upper-rim region.`);
-    if(front) tray=await drawerTrimFrontWall(tray,trayW,trayH,d.wall);
-    tray.assemblyKey=key;tray.assemblyName=`Drawer assembly ${suffix}`;
+    const tray = {...trayTemplate, key, name:`Drawer ${suffix}`, pos:trayTemplate.pos.slice(), idx:trayTemplate.idx.slice(),
+      assemblyKey:key, assemblyName:`Drawer assembly ${suffix}`};
     for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy-dims.frontShift;tray.pos[k+2]+=oz;}
     drawerAddPart(model,tray);
     if(dividerMeshes.length) {

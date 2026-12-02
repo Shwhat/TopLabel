@@ -4,6 +4,20 @@ import path from 'node:path';
 const ids = ['brand-arcane-core', 'brand-arcane-core-ring'];
 
 export const tests = {
+  'Lands and watermarks offers both Forge symbols without a downloaded library': async t => {
+    await t.open();
+    await t.eval(() => { LIB.ready = false; });
+    await t.act('showWatermarks');
+    t.eq(await t.page.locator('[data-forge-symbol]').allTextContents(), ['Arcane Core', 'Arcane Core Ring']);
+    for (const id of ids) {
+      const card = t.page.locator(`[data-forge-symbol="${id}"]`);
+      await card.click();
+      await t.built();
+      t.eq(await t.eval(() => [L.symbol.src, L.name, resolveLines(L)[0], BUILD_ERR]),
+        [id, 'ManaWorks Forge', 'ManaWorks Forge', '']);
+      t.ok(await card.evaluate(el => el.classList.contains('active')));
+    }
+  },
   'Forge identity and canonical bundled symbols agree with the source assets': async t => {
     await t.open();
     const brand = await t.eval(() => BRAND);

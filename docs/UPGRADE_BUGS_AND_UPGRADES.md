@@ -29,8 +29,13 @@ The app is in development and has no existing user projects. Changes do not need
 | 17 | Validation | Pull requests lack automated browser regression checks | Done in 0.28.2 |
 | 18 | Tooling | Playwright test dependency has an applicable security advisory | Done in 0.28.2 |
 | 19 | Bug | Repair Mountain topology and NEO winding and block invalid exports | Done in 0.29.0 |
+| 20 | Usability | Add both ManaWorks Forge symbols to Lands and watermarks by default | Implemented |
 
 ---
+
+## 20. Add ManaWorks Forge symbols to Lands and watermarks
+
+Include **Arcane Core** and **Arcane Core Ring** as default entries in the **ManaWorks Forge** group under **Sets → Lands and watermarks**. Selecting either entry uses **ManaWorks Forge** as the label text.
 
 ## 1. Overlap housing makes the housing walls thick; add a housing wall thickness setting
 
