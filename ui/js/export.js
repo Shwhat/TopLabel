@@ -284,6 +284,7 @@ async function exportLabel(fmt = PREFS.exportFmt, transparent = false) {
     return exportDrawers();
   }
   if (pendingBuild || building || !MODEL) { await runBuild(); }
+  if (pendingBuild) { flash('Wait for the preview to finish building before exporting.'); return null; }
   if (!MESHES.length) { flash(BUILD_ERR || 'Nothing to export'); return null; }
   if (fmt === 'png' && VIEW_DOC && VIEW_DOC.kind !== L.kind) {
     flash('Select the matching work-area view before exporting a PNG.'); return null;

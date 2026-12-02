@@ -1,4 +1,4 @@
-# Script load order. The server and the tests both inline these into index.html in this order.
+# Script load order. The standalone geometry engine is inlined separately before the other scripts.
 # app.js must stay last: it starts the application.
 vendor/three.min.js
 vendor/OrbitControls.js
