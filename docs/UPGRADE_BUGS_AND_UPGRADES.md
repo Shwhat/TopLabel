@@ -35,7 +35,7 @@ The app is in development and has no existing user projects. Changes do not need
 
 ## 20. Add ManaWorks Forge symbols to Lands and watermarks
 
-Include both built-in Forge symbols as default entries in **Sets → Lands and watermarks**, named **ManaWorks Forge — Arcane Core** and **ManaWorks Forge — Arcane Core Ring**. Make both entries selectable there for use on a label.
+Include **Arcane Core** and **Arcane Core Ring** as default entries in the **ManaWorks Forge** group under **Sets → Lands and watermarks**. Selecting either entry uses **ManaWorks Forge** as the label text.
 
 ## 1. Overlap housing makes the housing walls thick; add a housing wall thickness setting
 

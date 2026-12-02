@@ -64,7 +64,7 @@ function renderWatermarks(el, head) {
   el.innerHTML = head + `<div class="grouphead">Basic lands</div><div class="wmgrid">${lands.map(l => card('data-land', l.id, l.id, l.name)).join('')}</div>
     <div class="grouphead">Watermarks</div><div class="wmgrid">${rest.map(n => card('data-wm', n, n, n.replace(/^./, c => c.toUpperCase()))).join('')}</div>
     <div class="grouphead">ManaWorks Forge</div><div class="wmgrid">${Object.entries(BRAND.symbols).map(([id, symbol]) =>
-      `<button type="button" class="wmcard" data-forge-symbol="${esc(id)}"><img src="${esc(symbolURL(L, {src: id}))}" alt="">${esc(symbol.name.replace(/^ManaWorks — /, ''))}</button>`).join('')}</div>`;
+      `<button type="button" class="wmcard" data-forge-symbol="${esc(id)}"><img src="${esc(symbolURL(L, {src: id}))}" alt="">${esc(symbol.name.replace(/^ManaWorks \u2014 /, ''))}</button>`).join('')}</div>`;
   markActiveSet();
 }
 function pickSet(code) {
