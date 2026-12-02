@@ -15,7 +15,7 @@ def read(name):
 
 def assemble():
     names = [l.strip() for l in read('manifest.txt').splitlines() if l.strip() and not l.strip().startswith('#')]
-    js = '\n'.join(read(n) for n in names) + '\n'
+    js = '\n'.join(read(n) for n in names if n != 'vendor/manifold.js') + '\n'
     media_types = {
         '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
         '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif',
@@ -36,7 +36,8 @@ def assemble():
         raise ValueError('The bundled card-back catalog marker is missing.')
     js = js.replace(marker, json.dumps(catalog), 1)
     js = js.replace('</script', '<\\/script').replace('<script', '<\\x73cript')
-    return read('index.html').replace('/*CSS*/', read('style.css'), 1).replace('/*JS*/', js, 1)
+    manifold = read('vendor/manifold.js').replace('</script', '<\\/script').replace('<script', '<\\x73cript')
+    return read('index.html').replace('/*CSS*/', read('style.css'), 1).replace('/*MANIFOLD*/', manifold, 1).replace('/*JS*/', js, 1)
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'build', 'toplabel.html')

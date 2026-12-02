@@ -12,47 +12,54 @@ function applyWorkView() {
   $('[data-drawing-capture]').classList.toggle('hidden',workViewKind()!=='assembly');
 }
 $('#workviews').addEventListener('click',e=>{ const button=e.target.closest('[data-workview]'); if(button) setWorkView(button.dataset.workview); });
-let buildTimer = 0, building = 0, pendingBuild = false;
-function scheduleBuild() { pendingBuild = true; clearTimeout(buildTimer); buildTimer = setTimeout(runBuild, 40); }
+let buildTimer = 0, building = 0, pendingBuild = false, previewBuildController = null;
+function scheduleBuild() {
+  pendingBuild = true;
+  if (previewBuildController) previewBuildController.abort();
+  clearTimeout(buildTimer); buildTimer = setTimeout(runBuild, 40);
+}
 let drawerPreviewCache = null;
-async function buildPreviewDrawer(doc, seq) {
+async function buildPreviewDrawer(doc, seq, signal) {
   const project = PROJECT, labels = projectLabelDocs(doc);
   const divider = doc.drawers.slotCount ? clone(projectDesign('divider')) : null;
   const key = JSON.stringify([doc, labels, divider]);
   if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&
       drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.key === key) return drawerPreviewCache.model;
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
-  const model = await buildDrawerSystem(doc, labels, divider);
-  if (seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS && failures === assetLoadFailures)
+  const model = await buildDrawerSystem(doc, labels, divider, signal);
+  if (!signal.aborted && seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS && failures === assetLoadFailures)
     drawerPreviewCache = { project, library, uploads, key, model };
   return model;
 }
 async function runBuild() {
   if (!L) return;
+  clearTimeout(buildTimer);
+  if (previewBuildController) previewBuildController.abort();
   const seq = ++BUILD_SEQ; building++;
+  const controller = new AbortController(); previewBuildController = controller;
   renderStatus();
   try {
     rememberDesign();
     const doc = clone(L);
-    const model = doc.kind === 'drawers' ? await buildPreviewDrawer(doc, seq) : await buildLabel(doc);
-    if (seq !== BUILD_SEQ) return;
+    const model = doc.kind === 'drawers' ? await buildPreviewDrawer(doc, seq, controller.signal) : await buildLabel(doc);
+    if (controller.signal.aborted || seq !== BUILD_SEQ) return;
     MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers,PROJECT.preview) : partMeshes(model); BUILD_ERR = '';
     if(!PREFS.workView) PREFS.workView=doc.kind==='drawers'?'assembly':doc.kind;
     const viewKind=workViewKind(), targetKind=['assembly','drawers'].includes(viewKind)?'drawers':viewKind;
     VIEW_DOC=targetKind===doc.kind?doc:clone(projectDesign(targetKind));
     try {
       VIEW_MODEL=targetKind===doc.kind?model:targetKind==='drawers'
-        ? await buildPreviewDrawer(VIEW_DOC,seq)
+        ? await buildPreviewDrawer(VIEW_DOC,seq,controller.signal)
         : await buildLabel(VIEW_DOC);
-      if(seq!==BUILD_SEQ) return;
+      if(controller.signal.aborted || seq!==BUILD_SEQ) return;
       VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers,PROJECT.preview):partMeshes(VIEW_MODEL);
       if(viewKind==='drawers') VIEW_MESHES=VIEW_MESHES.filter(m=>!m.key.startsWith('label-') && m.role!=='divider' && m.role!=='card-preview');
       VIEW_ERR='';
-    } catch(e) { if(seq!==BUILD_SEQ) return; console.error(e); VIEW_MODEL=null; VIEW_MESHES=[]; VIEW_ERR='The selected view could not be built: '+e.message; flash(VIEW_ERR); }
+    } catch(e) { if(controller.signal.aborted || seq!==BUILD_SEQ) return; console.error(e); VIEW_MODEL=null; VIEW_MESHES=[]; VIEW_ERR='The selected view could not be built: '+e.message; flash(VIEW_ERR); }
   } catch (e) {
-    if (seq !== BUILD_SEQ) return;
+    if (controller.signal.aborted || seq !== BUILD_SEQ) return;
     console.error(e); MODEL = null; MESHES = []; VIEW_MODEL=null; VIEW_MESHES=[]; VIEW_ERR=''; BUILD_ERR = 'The design could not be built: ' + e.message;
-  } finally { building--; }
+  } finally { building--; if (previewBuildController === controller) previewBuildController = null; }
   if (seq === BUILD_SEQ) pendingBuild = false;
   const error=$('#viewerror'); error.textContent=VIEW_ERR||BUILD_ERR; error.classList.toggle('hidden',!error.textContent);
   draw2D(); draw3D(); renderStatus(); renderPartToggles(); applyWorkView();
@@ -306,6 +313,7 @@ async function focusDrawerLabel(index) {
   if (pendingBuild || building) { flash('Wait for the drawer preview to finish building.'); return; }
   if (BUILD_ERR || !MODEL) { flash(BUILD_ERR || 'The drawer preview is unavailable.'); return; }
   if(workViewKind()!=='assembly') { setWorkView('assembly'); clearTimeout(buildTimer); await runBuild(); }
+  if(pendingBuild) { flash('Wait for the drawer preview to finish building.'); return; }
   if(VIEW_ERR) { flash(VIEW_ERR); return; }
   const prefix=`label-${index+1}-`, labels=VIEW_MESHES.filter(m=>m.key.startsWith(prefix));
   if (!labels.length) { flash('Choose a label for this drawer and enable its label attachment first.'); return; }

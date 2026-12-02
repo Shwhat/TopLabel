@@ -112,8 +112,8 @@ func serveBundledCardBack(w http.ResponseWriter, r *http.Request, file string) {
 	w.Write(data)
 }
 
-// assemble builds the single page the browser loads: index.html with the stylesheet and
-// every script listed in ui/manifest.txt inlined in order.
+// assemble builds the single page the browser loads, keeping the geometry engine in
+// its own script so the same bundled source can also initialize a worker.
 func assemble() string {
 	read := func(n string) string { b, _ := assets.ReadFile("ui/" + n); return string(b) }
 	var js strings.Builder
@@ -122,13 +122,18 @@ func assemble() string {
 		if n == "" || strings.HasPrefix(n, "#") {
 			continue
 		}
+		if n == "vendor/manifold.js" {
+			continue
+		}
 		js.WriteString(read(n))
 		js.WriteString("\n")
 	}
 	cardBacks, _ := json.Marshal(bundledCardBacks())
 	scripts := strings.Replace(js.String(), "/*CARD_BACK_FILES*/ []", string(cardBacks), 1)
 	code := strings.ReplaceAll(strings.ReplaceAll(scripts, "</script", "<\\/script"), "<script", "<\\x73cript")
+	manifold := strings.ReplaceAll(strings.ReplaceAll(read("vendor/manifold.js"), "</script", "<\\/script"), "<script", "<\\x73cript")
 	page := strings.Replace(read("index.html"), "/*CSS*/", read("style.css"), 1)
+	page = strings.Replace(page, "/*MANIFOLD*/", manifold, 1)
 	return strings.Replace(page, "/*JS*/", code, 1)
 }
 

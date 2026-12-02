@@ -1095,7 +1095,7 @@ export const tests = {
     await t.prop('drawers.perforation.floor','solid');
     await t.prop('drawers.printer.height',5);
     await t.eval(() => { L.drawers.printer.mode='split'; scheduleBuild(); });
-    await t.page.waitForTimeout(100);
+    await t.page.waitForFunction(()=>!pendingBuild && building===0);
     const err=await t.eval(() => BUILD_ERR);
     t.ok(/could not be split into closed pieces|cut through its usable tray opening|attached features that cannot be safely split/i.test(err), `split mode refuses unsafe cuts: ${err}`);
   },

@@ -617,7 +617,7 @@ async function blendDrawerHousingEdges(model, d, dims, edge) {
   }
 }
 // Shapes the front edges and corners, adds the handle fillets, and rounds the housing recess corners to match.
-async function drawerShapeEdges(model,d,dims,shapes) {
+async function drawerShapeEdgesLocal(model,d,dims,shapes) {
   const fillet=!hasPrintedDrawerHandle(d)?0:Number(d.handleFillet), live=shapes.filter(Boolean);
   if(!live.length || (!live[0].edge && !live[0].corner && !fillet)) return;
   const e=await drawerManifold(), M=e.Manifold, temp=[], keep=x=>{temp.push(x);return x;};
@@ -678,6 +678,40 @@ async function drawerShapeEdges(model,d,dims,shapes) {
       }
     }
   } finally { for(const x of temp) try { x.delete(); } catch(err) {} }
+}
+async function drawerShapeEdges(model,d,dims,shapes,signal) {
+  const live=shapes.filter(Boolean);
+  if(signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
+  if(!live.length || (!live[0].edge && !live[0].corner && (!hasPrintedDrawerHandle(d) || !Number(d.handleFillet)))) return;
+  const source=document.getElementById('manifold-source');
+  if(!source || !source.textContent) throw new Error('The drawer geometry worker could not load its engine.');
+  const helpers={hasPrintedDrawerHandle,drawerFrontRing,drawerFrontEnvelope,drawerMeshToSolid,drawerSolidToMesh,drawerFrontBounds,drawerShapeEdgesLocal};
+  const declarations=Object.entries(helpers).map(([name,fn])=>`const ${name} = ${fn.toString()};`).join('\n');
+  const script=`const window=self; const document={baseURI:${JSON.stringify(document.baseURI)}};\n${source.textContent}\n${declarations}
+    self.onmessage=async event=>{
+      try {
+        const {meshes,d,dims,shapes}=event.data, model={meshes,warnings:[]};
+        await drawerShapeEdgesLocal(model,d,dims,shapes);
+        self.postMessage({meshes:model.meshes,warnings:model.warnings});
+      } catch(error) { self.postMessage({error:error.message || String(error)}); }
+    };`;
+  const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+  let worker;
+  try { worker=new Worker(url); } finally { URL.revokeObjectURL(url); }
+  const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || m.role==='housing');
+  let abort;
+  try {
+    const result=await new Promise((resolve,reject)=>{
+      abort=()=>{ worker.terminate(); reject(new DOMException('The drawer build was cancelled.', 'AbortError')); };
+      if(signal) signal.addEventListener('abort',abort,{once:true});
+      worker.onmessage=event=>event.data.error?reject(new Error(event.data.error)):resolve(event.data);
+      worker.onerror=event=>reject(new Error('The drawer geometry worker failed: '+event.message));
+      worker.onmessageerror=()=>reject(new Error('The drawer geometry worker returned an invalid result.'));
+      worker.postMessage({meshes:selected,d,dims,shapes});
+    }).finally(()=>{ if(signal) signal.removeEventListener('abort',abort); });
+    result.meshes.forEach((mesh,i)=>{selected[i].pos=mesh.pos;selected[i].idx=mesh.idx;});
+    model.warnings.push(...result.warnings);
+  } finally { worker.terminate(); }
 }
 function drawerHandleOffset(d, dims) { return d.handleAlignBottom ? -dims.drawerH/2+(d.handle==='knob'?Math.min(d.handleWidth,d.handleHeight):d.handleHeight)/2 : d.handleZ; }
 function drawerDepthMetrics(d) {
@@ -1083,7 +1117,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.meshes.push(mesh);
 }
 // projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
-async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null) {
+async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null, signal = null) {
   const d = doc.drawers; validateDrawerSystem(d);
   const dims = drawerDimensions(d), model = { kind: 'drawers', drawerSlot:d.drawerSlot, housingSlot:d.housingSlot, handleSlot:d.handleSlot, parts: [], meshes: [], previewMeshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.housingH],
     assembly:d.housing==='single'?'Print the housing with its closed back on the build plate, then slide the drawers into the openings.':
@@ -1262,7 +1296,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null)
       if(saved&&d.labelFit==='fit'&&Math.abs(scale-1)>1e-6) model.warnings.push(`Label ${i+1} scaled to ${Math.round(scale*100)}% to fit.`);
     }
   }
-  await drawerShapeEdges(model,d,dims,shapes);
+  await drawerShapeEdges(model,d,dims,shapes,signal);
   for (const mount of knobMounts) {
     const lowerStop = mount.insetHolder && model.meshes.find(mesh => mesh.key === `holder-${mount.i+1}` && mesh.name.startsWith('Label holder lower stop '));
     await cutDrawerKnobMount(lowerStop ? [mount.plate,lowerStop] : [mount.plate], d, mount);
@@ -1646,6 +1680,7 @@ async function drawerViewPNG(transparent = false) {
 }
 async function exportDrawers(fmt='bambu',scope='all',transparent=false) {
   if(pendingBuild||building||!MODEL||MODEL.kind!=='drawers') await runBuild();
+  if(pendingBuild){flash('Wait for the drawer preview to finish building before exporting.');return null;}
   if(!MODEL||!MODEL.meshes.length){flash(BUILD_ERR||'Nothing to export');return null;}
   if(BUILD_ERR){flash(BUILD_ERR);return null;}
   const base=safeFile(L.name||'Card drawer system');
