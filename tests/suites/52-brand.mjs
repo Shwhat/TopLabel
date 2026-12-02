@@ -8,6 +8,7 @@ export const tests = {
     await t.open();
     await t.eval(() => { LIB.ready = false; });
     await t.act('showWatermarks');
+    t.eq(await t.page.locator('[data-forge-symbol]').allTextContents(), ['Arcane Core', 'Arcane Core Ring']);
     for (const id of ids) {
       const card = t.page.locator(`[data-forge-symbol="${id}"]`);
       await card.click();
