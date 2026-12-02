@@ -4,6 +4,7 @@
 
 - Adopts the ManaWorks identity for the workspace and newly generated exports. Existing installations, project format identifiers and designs carry forward.
 - Adds two built-in Arcane Core symbols to the Layout symbol source menu.
+- Reuses unchanged assembly geometry when switching design sections, avoiding unnecessary preview rebuilds.
 
 The installed version is shown at the top of this guide.
 

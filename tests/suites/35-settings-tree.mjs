@@ -1,4 +1,49 @@
 export const tests = {
+  'switching sections reuses the assembly until its inputs change': async t => {
+    await t.open(); await t.act('newProject');
+    await t.eval(() => {
+      window.previewDrawerBuilds = 0;
+      const original = buildDrawerSystem;
+      buildDrawerSystem = async (...args) => { window.previewDrawerBuilds++; return original(...args); };
+      window.originalPreviewModel = VIEW_MODEL;
+    });
+    for (const kind of ['drawers', 'label', 'divider']) {
+      await t.eval(kind => switchDesign(kind), kind); await t.built();
+    }
+    t.eq(await t.eval(() => [window.previewDrawerBuilds, VIEW_MODEL === window.originalPreviewModel]), [0, true]);
+    await t.eval(() => commit(() => { L.name = 'Changed divider'; })); await t.built();
+    t.eq(await t.eval(() => window.previewDrawerBuilds), 1, 'divider changes rebuild the assembly');
+    await t.eval(() => switchDesign('label')); await t.built();
+    await t.eval(() => commit(() => { L.name = 'Changed assigned label'; })); await t.built();
+    t.eq(await t.eval(() => window.previewDrawerBuilds), 2, 'assigned label changes rebuild the assembly');
+    await t.eval(() => switchDesign('drawers')); await t.built();
+    await t.eval(() => commit(() => { L.drawers.printer.margin += 0.1; })); await t.built();
+    t.eq(await t.eval(() => window.previewDrawerBuilds), 3, 'drawer changes rebuild the assembly');
+    await t.eval(() => { LIB = { ...LIB }; scheduleBuild(); }); await t.built();
+    t.eq(await t.eval(() => window.previewDrawerBuilds), 4, 'library reloads invalidate the preview');
+    await t.eval(() => { UPLOADS = [...UPLOADS]; scheduleBuild(); }); await t.built();
+    t.eq(await t.eval(() => window.previewDrawerBuilds), 5, 'upload changes invalidate the preview');
+  },
+  'assembly preview retries assets after a temporary load failure': async t => {
+    await t.open(); await t.act('newProject'); await t.pickSet('NEO');
+    await t.eval(() => {
+      window.previewDrawerBuilds = 0;
+      const originalBuild = buildDrawerSystem;
+      buildDrawerSystem = async (...args) => { window.previewDrawerBuilds++; return originalBuild(...args); };
+      window.originalFetch = window.fetch;
+      window.fetch = (...args) => String(args[0]).startsWith('/fonts/') ?
+        Promise.reject(new Error('Temporary font failure')) : window.originalFetch(...args);
+      FONT_CACHE.clear();
+      LIB = { ...LIB };
+      scheduleBuild();
+    });
+    await t.built();
+    t.eq(await t.eval(() => window.previewDrawerBuilds), 1);
+    await t.eval(() => { window.fetch = window.originalFetch; scheduleBuild(); }); await t.built();
+    t.eq(await t.eval(() => window.previewDrawerBuilds), 2, 'failed asset loads do not cache an incomplete assembly');
+    await t.eval(() => scheduleBuild()); await t.built();
+    t.eq(await t.eval(() => window.previewDrawerBuilds), 2, 'the recovered assembly is cached');
+  },
   'tree actions preserve the active design and view and survive panel updates': async t => {
     await t.open();await t.act('newProject');
     const before=await t.eval(()=>({kind:L.kind,view:PREFS.view}));

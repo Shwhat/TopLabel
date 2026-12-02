@@ -74,8 +74,9 @@ function scheduleAutosave() { clearTimeout(autosaveTimer); autosaveTimer = setTi
 
 // ---------- symbol and font files, fetched once and kept ----------
 const FILE_CACHE = new Map();
+let assetLoadFailures = 0;
 function fetchText(url) {
-  if (!FILE_CACHE.has(url)) FILE_CACHE.set(url, fetch(url).then(r => { if (!r.ok) throw new Error('missing ' + url); return r.text(); }).catch(e => { FILE_CACHE.delete(url); throw e; }));
+  if (!FILE_CACHE.has(url)) FILE_CACHE.set(url, fetch(url).then(r => { if (!r.ok) throw new Error('missing ' + url); return r.text(); }).catch(e => { FILE_CACHE.delete(url); assetLoadFailures++; throw e; }));
   return FILE_CACHE.get(url);
 }
 const FONT_CACHE = new Map();
@@ -89,7 +90,7 @@ function fontKey(info, bold, italic) {
 function loadFont(id, key) {
   const info = fontInfo(id); if (!info) return Promise.reject(new Error('No fonts are available'));
   const k = info.id + '/' + key;
-  if (!FONT_CACHE.has(k)) FONT_CACHE.set(k, fetch(info.upload ? `/api/uploads/${info.files[key]}` : `/fonts/${info.id}/${info.files[key]}`).then(r => { if (!r.ok) throw new Error('Font missing'); return r.arrayBuffer(); }).then(b => opentype.parse(b)).catch(e => { FONT_CACHE.delete(k); throw e; }));
+  if (!FONT_CACHE.has(k)) FONT_CACHE.set(k, fetch(info.upload ? `/api/uploads/${info.files[key]}` : `/fonts/${info.id}/${info.files[key]}`).then(r => { if (!r.ok) throw new Error('Font missing'); return r.arrayBuffer(); }).then(b => opentype.parse(b)).catch(e => { FONT_CACHE.delete(k); assetLoadFailures++; throw e; }));
   return FONT_CACHE.get(k);
 }
 // the SVG of a symbol source: the label's own (l.symbol with l.set), or a symbol item with its own source
