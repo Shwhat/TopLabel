@@ -14,6 +14,19 @@ function applyWorkView() {
 $('#workviews').addEventListener('click',e=>{ const button=e.target.closest('[data-workview]'); if(button) setWorkView(button.dataset.workview); });
 let buildTimer = 0, building = 0, pendingBuild = false;
 function scheduleBuild() { pendingBuild = true; clearTimeout(buildTimer); buildTimer = setTimeout(runBuild, 40); }
+let drawerPreviewCache = null;
+async function buildPreviewDrawer(doc, seq) {
+  const project = PROJECT, labels = projectLabelDocs(doc);
+  const divider = doc.drawers.slotCount ? clone(projectDesign('divider')) : null;
+  const key = JSON.stringify([doc, labels, divider]);
+  if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&
+      drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.key === key) return drawerPreviewCache.model;
+  const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
+  const model = await buildDrawerSystem(doc, labels, divider);
+  if (seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS && failures === assetLoadFailures)
+    drawerPreviewCache = { project, library, uploads, key, model };
+  return model;
+}
 async function runBuild() {
   if (!L) return;
   const seq = ++BUILD_SEQ; building++;
@@ -21,8 +34,7 @@ async function runBuild() {
   try {
     rememberDesign();
     const doc = clone(L);
-    const projectDivider = doc.kind === 'drawers' && doc.drawers.slotCount ? clone(projectDesign('divider')) : null;
-    const model = doc.kind === 'drawers' ? await buildDrawerSystem(doc, projectLabelDocs(doc), projectDivider) : await buildLabel(doc);
+    const model = doc.kind === 'drawers' ? await buildPreviewDrawer(doc, seq) : await buildLabel(doc);
     if (seq !== BUILD_SEQ) return;
     MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers,PROJECT.preview) : partMeshes(model); BUILD_ERR = '';
     if(!PREFS.workView) PREFS.workView=doc.kind==='drawers'?'assembly':doc.kind;
@@ -30,7 +42,7 @@ async function runBuild() {
     VIEW_DOC=targetKind===doc.kind?doc:clone(projectDesign(targetKind));
     try {
       VIEW_MODEL=targetKind===doc.kind?model:targetKind==='drawers'
-        ? await buildDrawerSystem(VIEW_DOC,projectLabelDocs(VIEW_DOC),clone(projectDesign('divider')))
+        ? await buildPreviewDrawer(VIEW_DOC,seq)
         : await buildLabel(VIEW_DOC);
       if(seq!==BUILD_SEQ) return;
       VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers,PROJECT.preview):partMeshes(VIEW_MODEL);
