@@ -2,6 +2,10 @@
 
 Version 0.33.0 is in review.
 
+## Guidance migration (2026-12-04)
+
+Reusable screenshot procedures are consolidated in the private [Agents screenshot-management skill](https://github.com/Shwhat/Agents/blob/main/skills/screenshot-management/SKILL.md). The [local adapter](SCREENSHOT-MAINTENANCE.md) retains Forge's paths and commands. App-specific guides, rules, tooling and data remain here. The owner approved this documentation-only migration without an application version bump or release build. Four screenshot tests, regenerated checklist freshness, unchanged generated content, link checks and diff checks passed locally. Integrate Agents before the consumer changes; the migration PR records publication status. No external handoff mirror was updated.
+
 ## ManaWorks Forge identity and symbols in 0.33.0
 
 Run `python tools/brand.py` after synchronizing the pinned tokens and SVGs in `assets/brand`. The two built-in sources live in the app bundle, so replacing the downloaded library cannot remove them. The project format, cookie, browser storage prefix and deployment identifiers retain their existing values. See the [implementation tracker](IMPLEMENTATION_PROGRESS.md) for evidence and the rollout gate.
