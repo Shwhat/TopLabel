@@ -57,6 +57,13 @@ separately displayed default drawer preview reported 44 draw calls, 42,064
 triangles in the last renderer frame and 44 active renderer geometries. That
 viewport is not the 2 x 2 model used for the stage profile.
 
+An experimental exact-Float32-position weld on that 2 x 2 output collapsed
+878 handle faces and eight housing faces. The four welded handles and housing
+had zero invalid indexed edges and zero winding errors in `meshTopology`.
+Two other handle faces still met the near-zero-area threshold. This probe
+does not modify exported geometry and is not proof of watertightness in a
+slicer, Boolean equivalence, or manufacturing validity.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose

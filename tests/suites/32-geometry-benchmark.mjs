@@ -112,9 +112,23 @@ export const tests = {
         const totalMs = performance.now() - start;
         const components = model.meshes.map(mesh => {
           let zeroArea = 0, duplicateFaces = 0;
-          const faces = new Set();
+          const faces = new Set(), vertices = new Map(), pos = [], remap = [];
+          for (let i = 0; i < mesh.pos.length; i += 3) {
+            const point = [mesh.pos[i], mesh.pos[i + 1], mesh.pos[i + 2]];
+            const key = point.join(':');
+            if (!vertices.has(key)) {
+              vertices.set(key, pos.length / 3);
+              pos.push(...point);
+            }
+            remap.push(vertices.get(key));
+          }
+          const weldedIndices = [];
+          let collapsedFaces = 0;
           for (let i = 0; i < mesh.idx.length; i += 3) {
             const ids = [mesh.idx[i], mesh.idx[i + 1], mesh.idx[i + 2]];
+            const welded = ids.map(id => remap[id]);
+            if (new Set(welded).size < 3) collapsedFaces++;
+            else weldedIndices.push(...welded);
             const key = ids.slice().sort((a, b) => a - b).join(':');
             if (faces.has(key)) duplicateFaces++;
             faces.add(key);
@@ -123,7 +137,9 @@ export const tests = {
             const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
             if (Math.hypot(...cross) < 1e-10) zeroArea++;
           }
-          return { key: mesh.key, triangles: mesh.idx.length / 3, zeroArea, duplicateFaces };
+          const welded = { pos: new Float32Array(pos), idx: new Uint32Array(weldedIndices) };
+          return { key: mesh.key, triangles: mesh.idx.length / 3, zeroArea, duplicateFaces, collapsedFaces,
+            coincidentVertices: mesh.pos.length / 3 - pos.length / 3, weldedTopology: meshTopology(welded) };
         });
         return { totalMs, stages, beforeShape, afterShape, components, rendered: {
           calls: V3.renderer.info.render.calls,
