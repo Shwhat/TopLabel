@@ -269,7 +269,7 @@ The complete user guide is available inside ManaWorks Forge under **Help → Abo
 - `node tools/fonts.mjs` downloads the built-in fonts again into `assets/fonts`.
 - `python3 tools/assemble.py` writes the assembled page to `build/toplabel.html`.
 
-The interface follows the OpenSchem structure: `ui/index.html`, one `ui/style.css`, and the scripts in `ui/js` loaded in the order of `ui/manifest.txt`. See `docs/HANDOFF.md` for the code map and working rules.
+The interface follows the OpenSchem structure: `ui/index.html`, one `ui/style.css`, and the scripts in `ui/js` loaded in the order of `ui/manifest.txt`. See [the handoff](docs/HANDOFF.md) for the code map and [the agent entry point](AGENTS.md) for project instructions.
 
 For README screenshot maintenance, run:
 

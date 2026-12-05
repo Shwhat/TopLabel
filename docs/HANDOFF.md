@@ -68,18 +68,6 @@ ManaWorks Forge is the self-hosted [ManaWorks](https://github.com/Shwhat/ManaWor
 
 The design follows the program-design-guide skill (OpenSchem structure and theme), the About section follows program-about-guide, and deployment follows docker-server-setup.
 
-## Rules
-
-- Do not build or change the program until Devon says "build it". Settle the specification with questions first.
-- Before building, review the enabled skills, say which apply and load them.
-- Do not commit or push until asked. Do not remind Devon about uncommitted work.
-- Never use em dashes anywhere (code, comments, docs, interface text). A static test checks this.
-- Answer questions simply and directly, without extra unrequested actions.
-- Keep a task list while building, update the README feature list and the keyboard shortcut lists (README, About page, shortcuts dialog).
-- Bump the version in `ui/js/core.js` (APP_VERSION), `package.json` and `package-lock.json` with every delivered build.
-- Every pull request that changes what the app does, or the rules it follows, also updates the About guide: the affected pages, Capabilities, and a new entry in the release notes. It also raises the version (patch for fixes, minor for features). The version is shown in the guide.
-- Update this handoff with every build.
-
 ## Code map
 
 | Path | Contents |
