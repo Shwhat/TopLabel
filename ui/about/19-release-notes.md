@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.33.1 (unreleased): Drawer preview performance
+
+- Reuse drawer geometry for filament and card appearance changes.
+- Reuse identical label generation within a drawer assembly while preserving printable placements.
+
 ## 0.33.0 (unreleased) ManaWorks Forge
 
 - Adopts the ManaWorks identity for the workspace and newly generated exports. Existing installations, project format identifiers and designs carry forward.

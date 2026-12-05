@@ -1128,7 +1128,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   const openW = dims.openW, openH = dims.openH;
   const wall = dims.housingWall, grid = d.columns * d.rows;
   const dividerMeshes=projectDivider && d.slotCount ? partMeshes(await buildLabel(normalizeLabel(clone(projectDivider)))) : [];
-  const shapes=[], knobMounts=[], edge=drawerFrontEdge(d);
+  const shapes=[], knobMounts=[], labelMeshes=new Map(), edge=drawerFrontEdge(d);
   if (d.housing === 'single') {
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
@@ -1247,8 +1247,14 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       if(saved){
         labelDoc=normalizeLabel(clone(saved));
         if (drawerToploaderLocked(d)) fitDocumentToDrawer(labelDoc,d,!!labelDoc.drawerFitReference);
-        const labelModel=await buildLabel(labelDoc);
-        meshes=partMeshes(labelModel);
+        const key=JSON.stringify(labelDoc);
+        let template=labelMeshes.get(key);
+        if(!template) {
+          const failures=assetLoadFailures;
+          template=partMeshes(await buildLabel(labelDoc));
+          if(failures===assetLoadFailures) labelMeshes.set(key,template);
+        }
+        meshes=template.map(m=>({...m,pos:m.pos.slice(),idx:m.idx.slice()}));
         labelW=Number(labelDoc.size.w); labelH=Number(labelDoc.size.h);
       }
       const usableW=d.labelMode==='holder'?drawerHolderWidthLimit(d,frontW):frontW-2*d.wall-2;

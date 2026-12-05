@@ -12,6 +12,8 @@
 | Data | JSON files in the data folder; uploads as files in `shared/uploads` |
 | Container | `FROM scratch` image, runs as user 65532, data in `/data`, built-in health check |
 
+Drawer preview geometry is reused when only filament slots or card appearance change. Identical label designs assigned to multiple drawers share outline and mesh generation within the same assembly build, while each placed mesh remains independent.
+
 ## Installation
 
 ManaWorks Forge runs as a Docker Compose stack, normally deployed with Dockhand as a Git stack from github.com/Shwhat/TopLabel (compose file `docker-compose.yml`). The README has the full steps for Dockhand and for the command line. In short:
