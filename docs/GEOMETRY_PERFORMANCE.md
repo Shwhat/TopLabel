@@ -33,10 +33,29 @@ example has 528. Default features include slots and shaped handles, so these
 are not simple boxes. Generation stages, overlap, degenerate geometry and
 per-pass submissions still require profiling.
 
+An additional instrumented 2 x 2 build, run concurrently with other tests,
+took 830.6 ms: detailed tray construction 20.5 ms, front-wall trim 16.2 ms,
+and the shaped-front/handle worker 784.6 ms including startup and messaging.
+These stages do not include every operation, and worker time includes more
+than Boolean computation. The worker's handle fillet uses 16 sampled layers
+and 48-segment round offsets, followed by hulls and Boolean unions.
+
+An indexed-face scan of that build found no duplicate faces with identical
+vertex indices. It counted eight housing faces and 880 handle faces with
+cross-product magnitude below `1e-10` square mm, a near-zero-area test on
+Float32 positions, not proof that deleting those faces is safe. Coincident
+faces with different indices and overlapping volumes were not checked.
+Inspected near-zero examples contain distinct vertex indices with identical
+Float32 positions, including on the housing and worker-shaped handles. The
+separately displayed default drawer preview reported 44 draw calls, 42,064
+triangles in the last renderer frame and 44 active renderer geometries. That
+viewport is not the 2 x 2 model used for the stage profile.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose
-timing assertions. Local dependencies and browser selection affect results.
+timing assertions. Stage and indexed-face probes are also reported. Local
+dependencies, concurrent work and browser selection affect results.
 
 ## Confirmed update path
 

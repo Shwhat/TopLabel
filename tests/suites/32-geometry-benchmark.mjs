@@ -72,5 +72,57 @@ export const tests = {
       count: MODEL.meshes.length
     }));
     console.log('        APPEARANCE_BENCHMARK ' + JSON.stringify({ elapsed, ...result }));
+  },
+  'drawer generation stage profile reports mesh and render metrics': async t => {
+    await t.open();
+    await t.act('newDrawers');
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults();
+      Object.assign(doc.drawers, { columns: 2, rows: 2 });
+      syncDrawerDepth(doc.drawers);
+      const stages = {};
+      const original = { drawerDetailedTray, drawerTrimFrontWall, drawerShapeEdges, blendDrawerHousingEdges };
+      const add = (name, start) => {
+        const entry = stages[name] || (stages[name] = { calls: 0, ms: 0 });
+        entry.calls++;
+        entry.ms += performance.now() - start;
+      };
+      drawerDetailedTray = (...args) => { const start = performance.now(); try { return original.drawerDetailedTray(...args); } finally { add('tray', start); } };
+      drawerTrimFrontWall = async (...args) => { const start = performance.now(); try { return await original.drawerTrimFrontWall(...args); } finally { add('trim', start); } };
+      drawerShapeEdges = async (...args) => { const start = performance.now(); try { return await original.drawerShapeEdges(...args); } finally { add('shapeWorker', start); } };
+      blendDrawerHousingEdges = async (...args) => { const start = performance.now(); try { return await original.blendDrawerHousingEdges(...args); } finally { add('housingBlend', start); } };
+      try {
+        const start = performance.now();
+        const model = await buildDrawerSystem(doc);
+        const totalMs = performance.now() - start;
+        const components = model.meshes.map(mesh => {
+          let zeroArea = 0, duplicateFaces = 0;
+          const faces = new Set();
+          for (let i = 0; i < mesh.idx.length; i += 3) {
+            const ids = [mesh.idx[i], mesh.idx[i + 1], mesh.idx[i + 2]];
+            const key = ids.slice().sort((a, b) => a - b).join(':');
+            if (faces.has(key)) duplicateFaces++;
+            faces.add(key);
+            const p = ids.map(id => [mesh.pos[id * 3], mesh.pos[id * 3 + 1], mesh.pos[id * 3 + 2]]);
+            const a = p[1].map((v, j) => v - p[0][j]), b = p[2].map((v, j) => v - p[0][j]);
+            const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+            if (Math.hypot(...cross) < 1e-10) zeroArea++;
+          }
+          return { key: mesh.key, triangles: mesh.idx.length / 3, zeroArea, duplicateFaces };
+        });
+        return { totalMs, stages, components, rendered: {
+          calls: V3.renderer.info.render.calls,
+          triangles: V3.renderer.info.render.triangles,
+          geometries: V3.renderer.info.memory.geometries
+        } };
+      } finally {
+        drawerDetailedTray = original.drawerDetailedTray;
+        drawerTrimFrontWall = original.drawerTrimFrontWall;
+        drawerShapeEdges = original.drawerShapeEdges;
+        blendDrawerHousingEdges = original.blendDrawerHousingEdges;
+      }
+    });
+    t.ok(result.components.length > 0, 'profile contains drawer components');
+    console.log('        STAGE_PROFILE ' + JSON.stringify(result));
   }
 };
