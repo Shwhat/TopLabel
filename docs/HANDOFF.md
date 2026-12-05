@@ -22,7 +22,9 @@ The Cardbacks folder supplies bundled raster images to both the server and stand
 
 ## Assembly and preview changes in 0.30.0
 
-Assembly owns the starting preset, front style and front edge settings. Saved custom and framed fronts retain their geometry. Divider parent opacity multiplies child opacity, and parent visibility masks individual child choices. The example card can track the divider's front face as its slot changes. Anti-tip guides are joined to the housing as printable geometry. New designs enable the guides when there is room. Existing projects can enable them in Assembly. A loaded physical test at 75% extension remains open.
+Assembly owns the starting preset, front style and front edge settings. Saved custom and framed fronts retain their geometry. Divider parent opacity multiplies child opacity, and parent visibility masks individual child choices. The example card can track the divider's front face as its slot changes. Anti-tip guides are joined to the housing as printable geometry. New designs enable the guides when there is room. Existing projects can enable them in Assembly. The anti-tip guides were load-tested in a physical print at 75% extension.
+
+The custom drawing package workflow is complete, including saved page settings, reordering, deletion, duplication, selected-page export and all-pages export.
 
 ## Project workflow and mesh fixes in 0.29.0
 
@@ -44,13 +46,13 @@ All front and holder bottoms use the tray bottom (`clearance` above the housing 
 
 ## Settings tree and housing review in 0.28.0
 
-Implemented items 5-7 of `UPGRADE_BUGS_AND_UPGRADES.md`. Properties has global and per-main-section expansion controls. `PROPERTY_DETAIL_OPEN` tracks nested details and `PROPERTY_SCOPE_OPEN` retains bulk choices for sections populated later. Drawing and preview control replacement restores their expansion state. Only newly created details restore cached state, so a refresh cannot close an existing section before its native toggle event is delivered. Tree buttons prevent summary navigation and never select a design, change the workspace view or rebuild geometry.
+Implemented items 5-7 of the [archived upgrade plan](https://github.com/Shwhat/TopLabel/blob/3b6745d5bb0d1bbb4cfc0cf0d5f68eb34ecd3669/docs/UPGRADE_BUGS_AND_UPGRADES.md). Properties has global and per-main-section expansion controls. `PROPERTY_DETAIL_OPEN` tracks nested details and `PROPERTY_SCOPE_OPEN` retains bulk choices for sections populated later. Drawing and preview control replacement restores their expansion state. Only newly created details restore cached state, so a refresh cannot close an existing section before its native toggle event is delivered. Tree buttons prevent summary navigation and never select a design, change the workspace view or rebuild geometry.
 
 Housing construction now contains housing walls, color and tray clearance. Drawer front uses `drawerFrontStyle` and `setDrawerFrontStyle` to coordinate standard overlap, alignment and recess choices. Custom width remains under Advanced; old documents retain their underlying geometry. `drawerFrameActive` gates all frame validation. `fitDrawerFrame` explicitly repairs an inactive stored width when switching to framed fronts and reports the new width. If the wall and front gap leave no room for a 0.4 mm frame, the edit is refused and the prior style is restored. Independent gaps and 0.27.1 floor geometry remain intact. No keyboard shortcuts changed.
 
 ## Housing and blend ridges in 0.27.1
 
-Implemented items 2-4 of `UPGRADE_BUGS_AND_UPGRADES.md`. Recess floors start at the actual opening floor. Aligned recessed front bottoms use `frontGap`, independently of tray `clearance`, as confirmed by the user. Front bounds, holders and handle placement use that front bottom. Recessed multi-row top bounds also use the front gap independently. Frameless shared openings retain their intentionally open face between rows. Surface and unaligned front placement retain their prior behavior.
+Implemented items 2-4 of the archived upgrade plan. Recess floors start at the actual opening floor. Aligned recessed front bottoms use `frontGap`, independently of tray `clearance`, as confirmed by the user. Front bounds, holders and handle placement use that front bottom. Recessed multi-row top bounds also use the front gap independently. Frameless shared openings retain their intentionally open face between rows. Surface and unaligned front placement retain their prior behavior.
 
 Handle fillets sample the original handle section at each depth (16 intervals), offset each convex attachment profile with 48-segment round joins and hull adjacent sections. This removes the old jump from a constant face section to a curved handle. Disconnected feet remain separate. Regression tests measure actual side and bottom clearances, flat floors after a printable STL roundtrip, and blend continuity, closure and separate coloring across all six handle styles.
 
@@ -60,7 +62,7 @@ Handle fillets sample the original handle section at each depth (16 intervals), 
 
 ## Housing wall upgrade in 0.26.0
 
-Implemented item 1 of `UPGRADE_BUGS_AND_UPGRADES.md`. Housing side, top, bottom and shared walls now use `drawers.housingWall`, default 3 mm, independently of tray walls and overlap. Front sideways reach and opening-height allowance derive from half the housing wall. The hidden front surround setting is removed. Recessed frame width plus edge gap must be less than half the housing wall, so the default 3 mm housing may require a smaller gap or a thicker wall for a framed front. New drawer frame width defaults to 1 mm. Housing walls accept 0.8 to 10 mm, subject to the frame limit.
+Implemented item 1 of the archived upgrade plan. Housing side, top, bottom and shared walls now use `drawers.housingWall`, default 3 mm, independently of tray walls and overlap. Front sideways reach and opening-height allowance derive from half the housing wall. The hidden front surround setting is removed. Recessed frame width plus edge gap must be less than half the housing wall, so the default 3 mm housing may require a smaller gap or a thicker wall for a framed front. New drawer frame width defaults to 1 mm. Housing walls accept 0.8 to 10 mm, subject to the frame limit.
 
 ## Project
 
@@ -227,6 +229,8 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Open ideas
 
+- Keep the housing's rear outside edges square to reduce the risk of peeling when printed with the rear face on the print bed.
+- Add an option for partial drawer perforations where a full pattern repeat will not fit, clipping the pattern to the available area inside the configured border.
 - Several styles (bold, italic) of one uploaded font; WOFF2 support.
 - A picker for a symbol item's set instead of typing the code.
 
@@ -239,7 +243,7 @@ The design follows the program-design-guide skill (OpenSchem structure and theme
 
 ## Where work stopped
 
-0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1, 0.21.1 builds item 3, 0.22.0 builds item 5, 0.23.0 builds items 6, 7 and 8, 0.24.0 builds item 10 and 0.25.0 builds item 9. Every item of that plan is built of `docs/UPGRADE_DRAWER_REFINEMENTS.md`; the remaining items of that plan are being built in order.
+0.19.1 fixes items 11 and 4, 0.21.0 builds items 2 and 1, 0.21.1 builds item 3, 0.22.0 builds item 5, 0.23.0 builds items 6, 7 and 8, 0.24.0 builds item 10 and 0.25.0 builds item 9 of the [archived drawer refinement plan](https://github.com/Shwhat/TopLabel/blob/3b6745d5bb0d1bbb4cfc0cf0d5f68eb34ecd3669/docs/UPGRADE_DRAWER_REFINEMENTS.md).
 
 0.18.0 updates the project settings tree, previews and coordinated defaults. The bundled WUBRG card back is distributed with the application; since 0.21.1 card backs cannot be uploaded.
 
