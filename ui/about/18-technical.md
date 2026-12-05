@@ -12,7 +12,7 @@
 | Data | JSON files in the data folder; uploads as files in `shared/uploads` |
 | Container | `FROM scratch` image, runs as user 65532, data in `/data`, built-in health check |
 
-Drawer preview geometry is reused when only filament slots or card appearance change. Identical label designs assigned to multiple drawers share outline and mesh generation within the same assembly build, while each placed mesh remains independent.
+Drawer preview geometry is reused when only filament slots or card appearance change. Identical label designs assigned to multiple drawers share outline and mesh generation within the same assembly build, while each placed mesh remains independent. Shaped-front and handle results are reused when their input geometry and settings match.
 
 ## Installation
 

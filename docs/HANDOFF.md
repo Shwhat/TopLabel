@@ -10,7 +10,9 @@ remaining requirements and the next action.
 Drawer filament and card appearance changes reuse the existing preview model.
 Identical assigned label designs reuse label mesh generation within one drawer
 build; each placed label has independent arrays. Manufacturing resolution is
-unchanged. This is a partial optimization, not a complete dependency graph.
+unchanged. Shaped-front and handle worker results are reused only when every
+input setting, descriptor and mesh matches. This is a partial optimization,
+not a complete dependency graph.
 
 ## Guidance migration (2026-12-04)
 

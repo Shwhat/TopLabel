@@ -679,12 +679,28 @@ async function drawerShapeEdgesLocal(model,d,dims,shapes) {
     }
   } finally { for(const x of temp) try { x.delete(); } catch(err) {} }
 }
+let drawerShapeCache = null;
+function sameDrawerShapeMeshes(a,b) {
+  return a.length===b.length && a.every((mesh,i)=>{
+    const other=b[i];
+    return mesh.key===other.key && mesh.name===other.name && mesh.role===other.role &&
+      mesh.pos.length===other.pos.length && mesh.idx.length===other.idx.length &&
+      mesh.pos.every((value,j)=>value===other.pos[j]) && mesh.idx.every((value,j)=>value===other.idx[j]);
+  });
+}
 async function drawerShapeEdges(model,d,dims,shapes,signal) {
   const live=shapes.filter(Boolean);
   if(signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
   if(!live.length || (!live[0].edge && !live[0].corner && (!hasPrintedDrawerHandle(d) || !Number(d.handleFillet)))) return;
   const source=document.getElementById('manifold-source');
   if(!source || !source.textContent) throw new Error('The drawer geometry worker could not load its engine.');
+  const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || m.role==='housing');
+  const key=JSON.stringify([d,dims,shapes]);
+  if(drawerShapeCache && drawerShapeCache.key===key && sameDrawerShapeMeshes(selected,drawerShapeCache.input)) {
+    drawerShapeCache.output.forEach((mesh,i)=>{selected[i].pos=mesh.pos.slice();selected[i].idx=mesh.idx.slice();});
+    model.warnings.push(...drawerShapeCache.warnings);
+    return;
+  }
   const helpers={hasPrintedDrawerHandle,drawerFrontRing,drawerFrontEnvelope,drawerMeshToSolid,drawerSolidToMesh,drawerFrontBounds,drawerShapeEdgesLocal};
   const declarations=Object.entries(helpers).map(([name,fn])=>`const ${name} = ${fn.toString()};`).join('\n');
   const script=`const window=self; const document={baseURI:${JSON.stringify(document.baseURI)}};\n${source.textContent}\n${declarations}
@@ -698,7 +714,6 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
   const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
   let worker;
   try { worker=new Worker(url); } finally { URL.revokeObjectURL(url); }
-  const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || m.role==='housing');
   let abort;
   try {
     const result=await new Promise((resolve,reject)=>{
@@ -709,6 +724,12 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
       worker.onmessageerror=()=>reject(new Error('The drawer geometry worker returned an invalid result.'));
       worker.postMessage({meshes:selected,d,dims,shapes});
     }).finally(()=>{ if(signal) signal.removeEventListener('abort',abort); });
+    if(!signal?.aborted) drawerShapeCache={
+      key,
+      input:selected.map(mesh=>({key:mesh.key,name:mesh.name,role:mesh.role,pos:mesh.pos.slice(),idx:mesh.idx.slice()})),
+      output:result.meshes.map(mesh=>({pos:mesh.pos.slice(),idx:mesh.idx.slice()})),
+      warnings:result.warnings.slice()
+    };
     result.meshes.forEach((mesh,i)=>{selected[i].pos=mesh.pos;selected[i].idx=mesh.idx;});
     model.warnings.push(...result.warnings);
   } finally { worker.terminate(); }

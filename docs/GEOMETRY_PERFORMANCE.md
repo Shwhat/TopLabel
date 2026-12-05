@@ -48,8 +48,7 @@ faces with different indices and overlapping volumes were not checked.
 Inspected near-zero examples contain distinct vertex indices with identical
 Float32 positions, including on the housing and worker-shaped handles. A
 stage probe found zero such handle faces before shaping and 880 afterward.
-The eight housing faces appeared after that stage; their exact source has not
-been isolated. The
+The eight housing faces appeared during the anti-tip guide operation. The
 separately displayed default drawer preview reported 44 draw calls, 42,064
 triangles in the last renderer frame and 44 active renderer geometries. That
 viewport is not the 2 x 2 model used for the stage profile.
@@ -83,10 +82,14 @@ flowchart LR
 
 The current partial change excludes only verified appearance fields from the
 drawer geometry key, updates filament metadata on cached parts and meshes,
-and reuses scene objects, materials and cached preview geometry. Repeated identical label documents are
+and reuses scene objects, materials and cached preview geometry. Repeated
+identical label documents are
 generated once within a single drawer build and independently copied for
 placement. Cache entries are not retained after that build and asset failures
-are not cached.
+are not cached. A separate bounded, single-entry shaping cache compares the
+complete drawer settings, dimensions, shape descriptors and input mesh data.
+It reuses the worker's exact results when those inputs match, including after
+a project-label edit. Other components are still rebuilt.
 
 ```mermaid
 flowchart LR
@@ -95,8 +98,10 @@ flowchart LR
     C -->|appearance only| D[Update slots and reuse meshes]
     C -->|geometry change| E[Build drawer system]
     E --> F[Reuse identical label templates in this build]
+    E --> I[Reuse matching worker output]
     D --> G[Update scene materials and render]
     F --> G
+    I --> G
 ```
 
 For the same 2 x 2 repeated-label setup, a single local sample changed from
@@ -108,6 +113,13 @@ This wall-clock interaction includes automation and UI work, and does not
 establish a latency distribution. After the subsequent scene object reuse
 change, a further sample was 368 ms with zero system rebuilds and all 22
 mesh objects retained. The under-100-ms target is not established.
+
+For a 1 x 2 assembly after editing an assigned project label, a local
+single-sample comparison measured 87 ms with the shaping cache and 445 ms
+with a forced cache miss. This measures a direct model build, not a complete
+UI interaction. The fresh comparison changed only magnet visibility, which
+is part of the conservative cache key but not the shaping operation; the
+regression test compares resulting shaped meshes byte for byte.
 
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage
