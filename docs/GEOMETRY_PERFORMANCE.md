@@ -89,7 +89,10 @@ placement. Cache entries are not retained after that build and asset failures
 are not cached. A separate bounded, single-entry shaping cache compares the
 complete drawer settings, dimensions, shape descriptors and input mesh data.
 It reuses the worker's exact results when those inputs match, including after
-a project-label edit. Other components are still rebuilt.
+a project-label edit. One separately cached tray template skips tray
+generation and front-wall trimming when the complete drawer settings and
+dimensions match. Placed trays still have independent arrays. Other
+components are still rebuilt.
 
 ```mermaid
 flowchart LR
@@ -99,9 +102,11 @@ flowchart LR
     C -->|geometry change| E[Build drawer system]
     E --> F[Reuse identical label templates in this build]
     E --> I[Reuse matching worker output]
+    E --> J[Reuse matching tray template]
     D --> G[Update scene materials and render]
     F --> G
     I --> G
+    J --> G
 ```
 
 For the same 2 x 2 repeated-label setup, a single local sample changed from
@@ -120,6 +125,10 @@ with a forced cache miss. This measures a direct model build, not a complete
 UI interaction. The fresh comparison changed only magnet visibility, which
 is part of the conservative cache key but not the shaping operation; the
 regression test compares resulting shaped meshes byte for byte.
+After adding the tray cache, another single sample measured 56 ms for reuse
+and 463 ms for the conservative cache misses. Both tray generation and worker
+shaping are reused in the first measurement, so this does not isolate the
+tray cache's contribution.
 
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage

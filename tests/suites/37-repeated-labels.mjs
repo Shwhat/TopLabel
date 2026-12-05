@@ -1,4 +1,44 @@
 export const tests = {
+  'unchanged tray settings reuse a template without sharing placed meshes': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns: 2, rows: 1, labelMode: 'none', handle: 'none' });
+      syncDrawerDepth(d);
+      const detailed = drawerDetailedTray, trim = drawerTrimFrontWall;
+      let builds = 0, trims = 0;
+      drawerDetailedTray = (...args) => { builds++; return detailed(...args); };
+      drawerTrimFrontWall = async (...args) => { trims++; return trim(...args); };
+      const trays = model => model.meshes.filter(m => m.role === 'tray');
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
+        mesh.pos.length === right[i].pos.length && mesh.idx.length === right[i].idx.length &&
+        mesh.pos.every((value, j) => value === right[i].pos[j]) &&
+        mesh.idx.every((value, j) => value === right[i].idx[j]));
+      try {
+        const first = await buildDrawerSystem(doc);
+        const expected = structuredClone(trays(first));
+        trays(first)[0].pos[0] += 1;
+        const second = await buildDrawerSystem(doc);
+        const reused = [builds, trims];
+        d.showMagnets = !d.showMagnets;
+        const fresh = await buildDrawerSystem(doc);
+        const invalidated = [builds, trims];
+        d.width += 1;
+        await buildDrawerSystem(doc);
+        return { reused, invalidated, changedDimensions: [builds, trims],
+          equal: same(expected, trays(second)) && same(trays(second), trays(fresh)),
+          warnings: JSON.stringify(second.warnings) === JSON.stringify(fresh.warnings),
+          independent: trays(second).every((mesh, i) => mesh.pos !== trays(first)[i].pos && mesh.idx !== trays(first)[i].idx) };
+      } finally {
+        drawerDetailedTray = detailed;
+        drawerTrimFrontWall = trim;
+      }
+    });
+    t.eq(result.reused, [1, 1], 'unchanged settings skip tray generation and trimming');
+    t.eq(result.invalidated, [2, 2], 'changed settings invalidate the template');
+    t.eq(result.changedDimensions, [3, 3], 'changed dimensions invalidate the template');
+    t.ok(result.equal && result.warnings && result.independent, 'reused trays match fresh, independent geometry');
+  },
   'repeated drawer labels reuse generation without changing printable meshes': async t => {
     await t.open();
     const result = await t.eval(async () => {

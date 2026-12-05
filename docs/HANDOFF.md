@@ -12,7 +12,8 @@ Identical assigned label designs reuse label mesh generation within one drawer
 build; each placed label has independent arrays. Manufacturing resolution is
 unchanged. Shaped-front and handle worker results are reused only when every
 input setting, descriptor and mesh matches. This is a partial optimization,
-not a complete dependency graph.
+not a complete dependency graph. A single tray template is also reused when
+all drawer settings and dimensions match, with independent placed mesh arrays.
 
 ## Guidance migration (2026-12-04)
 

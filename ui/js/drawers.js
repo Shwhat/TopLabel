@@ -1137,6 +1137,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.parts.push({ key: mesh.key, name: mesh.name, slot: mesh.slot, quantity, role });
   model.meshes.push(mesh);
 }
+let drawerTrayCache = null;
 // projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
 async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null, signal = null) {
   const d = doc.drawers; validateDrawerSystem(d);
@@ -1154,15 +1155,20 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
   const trayName = 'Drawer 1-1';
-  const trayMesh = d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall
-    ? drawerDetailedTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
-    : drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
+  const trayKey = JSON.stringify([d, dims]);
+  let trayTemplate = drawerTrayCache?.key === trayKey ? drawerTrayCache.template : null;
+  if (!trayTemplate) {
+    const trayMesh = d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall
+      ? drawerDetailedTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
+      : drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
+    trayTemplate = front ? await drawerTrimFrontWall(trayMesh,trayW,trayH,d.wall) : trayMesh;
+    if (!signal?.aborted) drawerTrayCache = { key: trayKey, template: trayTemplate };
+  }
   for (const surface of ['floor', 'sides']) {
-    if (d.perforation[surface] !== 'solid' && !trayMesh.perforations[surface])
+    if (d.perforation[surface] !== 'solid' && !trayTemplate.perforations[surface])
       model.warnings.push(`No ${surface} perforations fit inside the selected border. Reduce the hole size or border.`);
   }
-  if (trayMesh.skippedSideHoles) model.warnings.push(`${trayMesh.skippedSideHoles} side perforations were omitted in the divider-slot or upper-rim region.`);
-  const trayTemplate = front ? await drawerTrimFrontWall(trayMesh,trayW,trayH,d.wall) : trayMesh;
+  if (trayTemplate.skippedSideHoles) model.warnings.push(`${trayTemplate.skippedSideHoles} side perforations were omitted in the divider-slot or upper-rim region.`);
   for (let i=0;i<grid;i++) {
     const row=Math.floor(i/d.columns), col=i%d.columns;
     const moduleGap=d.connectors?d.connectorClearance:0;
