@@ -81,6 +81,16 @@ export const tests = {
       Object.assign(doc.drawers, { columns: 2, rows: 2 });
       syncDrawerDepth(doc.drawers);
       const stages = {};
+      let beforeShape, afterShape;
+      const countDegenerate = model => model.meshes.filter(m => m.role === 'handle' || m.role === 'housing').map(mesh => {
+        let count = 0;
+        for (let i = 0; i < mesh.idx.length; i += 3) {
+          const points = [0, 1, 2].map(n => Array.from(mesh.pos.slice(mesh.idx[i + n] * 3, mesh.idx[i + n] * 3 + 3)));
+          const a = points[1].map((v, j) => v - points[0][j]), b = points[2].map((v, j) => v - points[0][j]);
+          if (Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]) < 1e-10) count++;
+        }
+        return { key: mesh.key, count };
+      });
       const original = { drawerDetailedTray, drawerTrimFrontWall, drawerShapeEdges, blendDrawerHousingEdges };
       const add = (name, start) => {
         const entry = stages[name] || (stages[name] = { calls: 0, ms: 0 });
@@ -89,7 +99,12 @@ export const tests = {
       };
       drawerDetailedTray = (...args) => { const start = performance.now(); try { return original.drawerDetailedTray(...args); } finally { add('tray', start); } };
       drawerTrimFrontWall = async (...args) => { const start = performance.now(); try { return await original.drawerTrimFrontWall(...args); } finally { add('trim', start); } };
-      drawerShapeEdges = async (...args) => { const start = performance.now(); try { return await original.drawerShapeEdges(...args); } finally { add('shapeWorker', start); } };
+      drawerShapeEdges = async (...args) => {
+        beforeShape = countDegenerate(args[0]);
+        const start = performance.now();
+        try { return await original.drawerShapeEdges(...args); }
+        finally { add('shapeWorker', start); afterShape = countDegenerate(args[0]); }
+      };
       blendDrawerHousingEdges = async (...args) => { const start = performance.now(); try { return await original.blendDrawerHousingEdges(...args); } finally { add('housingBlend', start); } };
       try {
         const start = performance.now();
@@ -110,7 +125,7 @@ export const tests = {
           }
           return { key: mesh.key, triangles: mesh.idx.length / 3, zeroArea, duplicateFaces };
         });
-        return { totalMs, stages, components, rendered: {
+        return { totalMs, stages, beforeShape, afterShape, components, rendered: {
           calls: V3.renderer.info.render.calls,
           triangles: V3.renderer.info.render.triangles,
           geometries: V3.renderer.info.memory.geometries

@@ -46,7 +46,10 @@ cross-product magnitude below `1e-10` square mm, a near-zero-area test on
 Float32 positions, not proof that deleting those faces is safe. Coincident
 faces with different indices and overlapping volumes were not checked.
 Inspected near-zero examples contain distinct vertex indices with identical
-Float32 positions, including on the housing and worker-shaped handles. The
+Float32 positions, including on the housing and worker-shaped handles. A
+stage probe found zero such handle faces before shaping and 880 afterward.
+The eight housing faces appeared after that stage; their exact source has not
+been isolated. The
 separately displayed default drawer preview reported 44 draw calls, 42,064
 triangles in the last renderer frame and 44 active renderer geometries. That
 viewport is not the 2 x 2 model used for the stage profile.
