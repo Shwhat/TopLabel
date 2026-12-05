@@ -28,6 +28,10 @@ These are sums of indexed printable mesh triangles, not unique geometry,
 instanced triangles or GPU submissions. The four-label example includes
 30,136 handle triangles, 23,920 tray triangles, and 40,464 label triangles.
 The label's text and its matching inlay pocket both have detailed outlines.
+Text flattening samples every quadratic curve eight times and every cubic
+curve ten times, regardless of curve size or curvature; the resulting outline
+is used for both printable text and its pocket. This explains part of the
+text's complexity but is not yet a validated tessellation-error bound.
 The one-drawer example has 132 additional preview-only triangles; the 2 x 2
 example has 528. Default features include slots and shaped handles, so these
 are not simple boxes. Generation stages, overlap, degenerate geometry and
