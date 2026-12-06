@@ -14,6 +14,7 @@
 
 Drawer preview geometry is reused when only filament slots or card appearance change. Identical label designs assigned to multiple drawers share outline and mesh generation within the same assembly build, while each placed mesh remains independent. One matching label template is retained across builds and invalidated by changes to its document, short names or available assets. A tray template and shaped-front and handle results are reused when their inputs match, including after edits to embedded or project labels.
 Tray front-wall trimming and front and handle shaping use cancellable background workers.
+Label and divider preview caches retain meshes for unchanged documents and base-filament changes. Other slot changes can alter grouped geometry and still rebuild it.
 
 ## Installation
 

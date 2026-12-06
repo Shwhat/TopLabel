@@ -1,0 +1,125 @@
+export const tests = {
+  'label redraws and base colors reuse geometry while dimensions rebuild it': async t => {
+    await t.open();
+    await t.eval(() => {
+      const originalLabel = buildLabel, originalMeshes = partMeshes;
+      window.labelPreviewCounts = { labels: 0, meshes: 0 };
+      buildLabel = async (...args) => { window.labelPreviewCounts.labels++; return originalLabel(...args); };
+      partMeshes = (...args) => { window.labelPreviewCounts.meshes++; return originalMeshes(...args); };
+      window.labelPreviewBefore = { model: MODEL, meshes: MESHES.slice(), geometries: new Map(previewGeometries) };
+      render();
+    });
+    await t.built();
+    const unchanged = await t.eval(() => ({
+      counts: window.labelPreviewCounts,
+      sameModel: MODEL === window.labelPreviewBefore.model,
+      sameMeshes: MESHES.every((mesh, i) => mesh === window.labelPreviewBefore.meshes[i]),
+      sameGeometry: [...window.labelPreviewBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry)
+    }));
+    t.eq(unchanged.counts, { labels: 0, meshes: 0 }, 'unchanged documents do not rebuild label geometry');
+    t.ok(unchanged.sameModel && unchanged.sameMeshes && unchanged.sameGeometry, 'preview retains model, meshes and GPU geometry');
+    await t.prop('base.slot', 2);
+    const color = await t.eval(() => ({
+      counts: window.labelPreviewCounts,
+      sameModel: MODEL === window.labelPreviewBefore.model,
+      sameMeshes: MESHES.every((mesh, i) => mesh === window.labelPreviewBefore.meshes[i]),
+      part: MODEL.parts.find(part => part.key === 'base').slot,
+      mesh: MESHES.find(mesh => mesh.key === 'base').slot,
+      material: '#' + V3.group.children.find(child => child.userData.key === 'base').material.color.getHexString()
+    }));
+    t.eq(color.counts, { labels: 0, meshes: 0 }, 'base filament changes do not regenerate geometry');
+    t.ok(color.sameModel && color.sameMeshes, 'base color retains the model and mesh');
+    t.eq([color.part, color.mesh, color.material], [2, 2, '#ffffff'], 'part, printable mesh and preview material update');
+    const width = await t.eval(() => Number(L.size.w));
+    await t.prop('size.w', width + 1);
+    const changed = await t.eval(() => ({
+      counts: window.labelPreviewCounts, width: L.size.w,
+      sameModel: MODEL === window.labelPreviewBefore.model
+    }));
+    t.ok(changed.counts.labels > 0 && changed.counts.meshes > 0 && !changed.sameModel, 'dimension changes rebuild the label');
+    t.eq(Number(changed.width), width + 1);
+  },
+  'label preview cache invalidates dependencies and retries failures and cancellation': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const label = newLabel();
+      label.set = clone(LIB.sets[0]);
+      label.arr.rows = [row({ t: 'text', lines: [{ src: 'short' }], slot: 2 })];
+      const original = buildLabel, names = SAVED.presets.shortNames, library = LIB;
+      let builds = 0, fail = false, abort = null;
+      buildLabel = async (...args) => {
+        builds++;
+        const model = await original(...args);
+        if (fail) { assetLoadFailures++; fail = false; }
+        if (abort) { abort.abort(); abort = null; }
+        return model;
+      };
+      try {
+        labelPreviewCaches.clear();
+        const signal = new AbortController().signal;
+        SAVED.presets.shortNames = { [label.set.code]: 'First' };
+        const first = await buildPreviewLabel(label, BUILD_SEQ, signal);
+        const cached = await buildPreviewLabel(label, BUILD_SEQ, signal);
+        SAVED.presets.shortNames[label.set.code] = 'Changed short name';
+        const changed = await buildPreviewLabel(label, BUILD_SEQ, signal);
+        LIB = { ...LIB };
+        await buildPreviewLabel(label, BUILD_SEQ, signal);
+        label.name = 'Retry';
+        fail = true;
+        await buildPreviewLabel(label, BUILD_SEQ, signal);
+        await buildPreviewLabel(label, BUILD_SEQ, signal);
+        label.name = 'Cancelled';
+        const controller = new AbortController();
+        abort = controller;
+        await buildPreviewLabel(label, BUILD_SEQ, controller.signal);
+        await buildPreviewLabel(label, BUILD_SEQ, signal);
+        return { builds, reused: first === cached, changed: changed !== first };
+      } finally {
+        buildLabel = original;
+        SAVED.presets.shortNames = names;
+        LIB = library;
+        labelPreviewCaches.clear();
+      }
+    });
+    t.eq(result.builds, 7, 'short names, library changes, failures and cancellation trigger regeneration');
+    t.ok(result.reused && result.changed, 'unchanged documents reuse only valid entries');
+  },
+  'label and divider caches retain independent printable geometry': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      labelPreviewCaches.clear();
+      const label = newLabel(), divider = newDivider(), signal = new AbortController().signal;
+      const firstLabel = await buildPreviewLabel(label, BUILD_SEQ, signal);
+      const firstDivider = await buildPreviewLabel(divider, BUILD_SEQ, signal);
+      label.base.slot = 3;
+      divider.base.slot = 2;
+      const reusedLabel = await buildPreviewLabel(label, BUILD_SEQ, signal);
+      const reusedDivider = await buildPreviewLabel(divider, BUILD_SEQ, signal);
+      const freshLabel = partMeshes(await buildLabel(label));
+      const freshDivider = partMeshes(await buildLabel(divider));
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
+        mesh.key === right[i].key && mesh.slot === right[i].slot &&
+        mesh.pos.length === right[i].pos.length && mesh.idx.length === right[i].idx.length &&
+        mesh.pos.every((value, j) => value === right[i].pos[j]) &&
+        mesh.idx.every((value, j) => value === right[i].idx[j]));
+      return { labelReused: firstLabel === reusedLabel, dividerReused: firstDivider === reusedDivider,
+        labelEqual: same(reusedLabel.meshes, freshLabel), dividerEqual: same(reusedDivider.meshes, freshDivider) };
+    });
+    t.ok(result.labelReused && result.dividerReused, 'both document kinds retain their own cache entry');
+    t.ok(result.labelEqual && result.dividerEqual, 'cached printable meshes match fresh builds after slot changes');
+  },
+  'repeated label edits keep preview resources bounded': async t => {
+    await t.open();
+    const before = await t.eval(() => {
+      paint3D();
+      return { width: Number(L.size.w), geometries: V3.renderer.info.memory.geometries, children: V3.group.children.length };
+    });
+    for (let i = 0; i < 6; i++) await t.prop('size.w', before.width + (i % 2 ? 0 : 1));
+    const after = await t.eval(() => {
+      paint3D();
+      return { geometries: V3.renderer.info.memory.geometries, children: V3.group.children.length, cached: labelPreviewCaches.size };
+    });
+    t.eq([after.geometries, after.children], [before.geometries, before.children], 'old scene resources are released');
+    t.ok(after.cached <= 2, 'the preview cache is bounded by document kind');
+  }
+};

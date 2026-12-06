@@ -23,6 +23,9 @@ aborted builds do not populate it. Drawer preview caching also includes short
 names so updated text cannot leave a stale assembly.
 Tray front-wall trimming runs in a cancellable worker; the same Manifold
 operation and geometry are used for printable output.
+Label and divider previews retain separate model and mesh caches. Unchanged
+designs and base-filament changes reuse those meshes, while other slot changes
+still rebuild because slots can affect grouping.
 
 ## Guidance migration (2026-12-04)
 

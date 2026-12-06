@@ -73,6 +73,35 @@ export const tests = {
     }));
     console.log('        APPEARANCE_BENCHMARK ' + JSON.stringify({ elapsed, ...result }));
   },
+  'label base color update reports reuse and forced rebuild costs': async t => {
+    await t.open();
+    await t.eval(() => {
+      const originalLabel = buildLabel, originalMeshes = partMeshes;
+      window.labelBenchmark = { builds: 0, meshBuilds: 0, force: false };
+      buildLabel = async (...args) => { window.labelBenchmark.builds++; return originalLabel(...args); };
+      partMeshes = (...args) => { window.labelBenchmark.meshBuilds++; return originalMeshes(...args); };
+      const originalPreview = buildPreviewLabel;
+      buildPreviewLabel = async (...args) => {
+        if (window.labelBenchmark.force) labelPreviewCaches.clear();
+        return originalPreview(...args);
+      };
+    });
+    const samples = { cached: [], forced: [] };
+    for (const mode of ['cached', 'forced']) {
+      await t.eval(force => { window.labelBenchmark.force = force; }, mode === 'forced');
+      const before = await t.eval(() => ({ builds: window.labelBenchmark.builds, meshBuilds: window.labelBenchmark.meshBuilds }));
+      for (const slot of mode === 'cached' ? [2, 1, 2] : [1, 2, 1]) {
+        const start = Date.now();
+        await t.prop('base.slot', slot);
+        samples[mode].push(Date.now() - start);
+      }
+      const after = await t.eval(() => ({ builds: window.labelBenchmark.builds, meshBuilds: window.labelBenchmark.meshBuilds }));
+      samples[mode + 'Builds'] = { builds: after.builds - before.builds, meshBuilds: after.meshBuilds - before.meshBuilds };
+    }
+    t.eq(samples.cachedBuilds, { builds: 0, meshBuilds: 0 }, 'base slot changes reuse label geometry');
+    t.eq(samples.forcedBuilds, { builds: 3, meshBuilds: 3 }, 'comparison regenerates label geometry');
+    console.log('        LABEL_APPEARANCE_BENCHMARK ' + JSON.stringify(samples));
+  },
   'exact-position weld experiment reports handle solid equivalence': async t => {
     await t.open();
     const results = await t.eval(async () => {

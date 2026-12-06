@@ -19,6 +19,25 @@ function scheduleBuild() {
   clearTimeout(buildTimer); buildTimer = setTimeout(runBuild, 40);
 }
 let drawerPreviewCache = null;
+const labelPreviewCaches = new Map();
+async function buildPreviewLabel(doc, seq, signal) {
+  const shortNames = JSON.stringify(SAVED.presets?.shortNames);
+  const geometryDoc = clone(doc);
+  delete geometryDoc.base.slot;
+  const key = JSON.stringify([geometryDoc, shortNames]);
+  const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
+  const cached = labelPreviewCaches.get(doc.kind);
+  if (cached && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
+    for (const part of cached.model.parts.concat(cached.meshes)) if (part.key === 'base') part.slot = doc.base.slot;
+    return cached;
+  }
+  const model = await buildLabel(doc), meshes = partMeshes(model);
+  const result = { key, library, uploads, failures, model, meshes };
+  if (!signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&
+      failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
+    labelPreviewCaches.set(doc.kind, result);
+  return result;
+}
 function applyDrawerSlots(model, d) {
   model.drawerSlot = d.drawerSlot;
   model.housingSlot = d.housingSlot;
@@ -60,18 +79,22 @@ async function runBuild() {
   try {
     rememberDesign();
     const doc = clone(L);
-    const model = doc.kind === 'drawers' ? await buildPreviewDrawer(doc, seq, controller.signal) : await buildLabel(doc);
+    const built = doc.kind === 'drawers'
+      ? { model: await buildPreviewDrawer(doc, seq, controller.signal) }
+      : await buildPreviewLabel(doc, seq, controller.signal);
     if (controller.signal.aborted || seq !== BUILD_SEQ) return;
-    MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers,PROJECT.preview) : partMeshes(model); BUILD_ERR = '';
+    const model = built.model;
+    MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers,PROJECT.preview) : built.meshes; BUILD_ERR = '';
     if(!PREFS.workView) PREFS.workView=doc.kind==='drawers'?'assembly':doc.kind;
     const viewKind=workViewKind(), targetKind=['assembly','drawers'].includes(viewKind)?'drawers':viewKind;
     VIEW_DOC=targetKind===doc.kind?doc:clone(projectDesign(targetKind));
     try {
-      VIEW_MODEL=targetKind===doc.kind?model:targetKind==='drawers'
-        ? await buildPreviewDrawer(VIEW_DOC,seq,controller.signal)
-        : await buildLabel(VIEW_DOC);
+      const viewed=targetKind===doc.kind?{model,meshes:MESHES}:targetKind==='drawers'
+        ? {model:await buildPreviewDrawer(VIEW_DOC,seq,controller.signal)}
+        : await buildPreviewLabel(VIEW_DOC,seq,controller.signal);
       if(controller.signal.aborted || seq!==BUILD_SEQ) return;
-      VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers,PROJECT.preview):partMeshes(VIEW_MODEL);
+      VIEW_MODEL=viewed.model;
+      VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers,PROJECT.preview):viewed.meshes;
       if(viewKind==='drawers') VIEW_MESHES=VIEW_MESHES.filter(m=>!m.key.startsWith('label-') && m.role!=='divider' && m.role!=='card-preview');
       VIEW_ERR='';
     } catch(e) { if(controller.signal.aborted || seq!==BUILD_SEQ) return; console.error(e); VIEW_MODEL=null; VIEW_MESHES=[]; VIEW_ERR='The selected view could not be built: '+e.message; flash(VIEW_ERR); }

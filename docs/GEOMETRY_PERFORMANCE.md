@@ -122,7 +122,10 @@ It reuses the worker's exact results when those inputs match, including after
 a project-label edit. One separately cached tray template skips tray
 generation and front-wall trimming when the drawer settings other than label
 assignments and the dimensions match. Placed trays still have independent arrays. Other
-components are still rebuilt.
+components are still rebuilt. Standalone label and divider previews retain
+one model and mesh set each. An unchanged document or a base-filament change
+reuses that geometry; other filament assignments can affect how text and
+symbols are grouped and still trigger a rebuild.
 
 ```mermaid
 flowchart LR
@@ -173,6 +176,13 @@ initialization, and 107 ms including worker startup and messaging afterward. Tot
 measurement of actual input-to-paint latency, and it does not establish that
 the under-100-ms target is met in general. Detailed tray construction still
 blocked the main thread for approximately 64 ms in the latter sample.
+
+For the default label's base-filament selector, three automated interaction
+samples were 66, 68 and 83 ms with geometry reuse, versus 118, 168 and 155 ms
+with the cache deliberately cleared before each build. These wall-clock
+measurements include browser automation and UI work; they are not a formal
+input-to-paint benchmark. The reused path performed zero label or mesh builds,
+while the forced path performed three of each.
 
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage
