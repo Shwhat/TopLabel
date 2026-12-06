@@ -150,7 +150,8 @@ drawer settings except label assignments, dimensions, shape descriptors and inpu
 It reuses the worker's exact results when those inputs match, including after
 a project-label edit. One separately cached tray template skips tray
 generation and front-wall trimming when the drawer settings other than label
-assignments and row and column counts match and the tray dimensions match.
+assignments, row and column counts and pull-out position match and the tray
+dimensions match.
 Placed trays still have independent arrays. Other
 components are still rebuilt. Standalone label and divider previews retain
 one model and mesh set each. An unchanged document, a base or label-symbol

@@ -39,7 +39,7 @@ export const tests = {
     t.eq(result.changedDimensions, [3, 3], 'changed dimensions invalidate the template');
     t.ok(result.equal && result.warnings && result.independent, 'reused trays match fresh, independent geometry');
   },
-  'drawer quantity changes reuse tray generation without changing placed meshes': async t => {
+  'drawer quantity and position changes reuse tray generation without changing placed meshes': async t => {
     await t.open();
     const result = await t.eval(async () => {
       const doc = drawerDefaults(), d = doc.drawers;
@@ -59,8 +59,8 @@ export const tests = {
         drawerTrayCache = null;
         await buildDrawerSystem(doc);
         const samples = [];
-        for (const [columns, rows] of [[2, 1], [2, 2], [1, 1]]) {
-          d.columns = columns; d.rows = rows;
+        for (const [columns, rows, pullOut] of [[2, 1, 8], [2, 2, 8], [1, 1, 8], [1, 1, 10]]) {
+          d.columns = columns; d.rows = rows; d.pullOut = pullOut;
           const cached = await buildDrawerSystem(doc);
           const beforeFresh = [builds, trims];
           drawerTrayCache = null;
@@ -76,7 +76,7 @@ export const tests = {
         drawerTrayCache = null;
       }
     });
-    t.eq(result.map(sample => sample.beforeFresh), [[1, 1], [2, 2], [3, 3]], 'quantity changes do not regenerate or trim trays');
+    t.eq(result.map(sample => sample.beforeFresh), [[1, 1], [2, 2], [3, 3], [4, 4]], 'quantity and position changes do not regenerate or trim trays');
     t.ok(result.every(sample => sample.equal && sample.independent && sample.warnings), 'placed printable trays match fresh independent builds');
   },
   'drawer column control retains its tray template': async t => {

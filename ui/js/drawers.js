@@ -1173,7 +1173,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
   const trayName = 'Drawer 1-1';
-  const { columns, rows, ...traySettings } = drawerCachedSettings(d);
+  const { columns, rows, pullOut, ...traySettings } = drawerCachedSettings(d);
   const trayKey = JSON.stringify([traySettings, trayW, trayD, trayH]);
   let trayTemplate = drawerTrayCache?.key === trayKey ? drawerTrayCache.template : null;
   geometryDiagnosticCache('tray', !!trayTemplate, trayTemplate ? 'matching settings' : drawerTrayCache ? 'settings changed' : 'empty cache');
