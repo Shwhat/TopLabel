@@ -199,6 +199,30 @@ export const tests = {
         }
         cleaningVariants.push(result);
       }
+      const clean=CL.Clipper.CleanPolygons, separate=separateOutlineContacts, drop=dropCollinear;
+      try {
+        CL.Clipper.CleanPolygons=paths=>paths;
+        separateOutlineContacts=(paths,cache)=>separate(clean(paths,2),cache);
+        dropCollinear=ring=>ring;
+        const precleaned=await buildLabel(label), preBase=precleaned.parts.find(part=>part.key==='base');
+        const preText=precleaned.parts.find(part=>part.key==='text');
+        const makeMesh=partSlabs=>{
+          const builder=welder(); partSlabs.forEach(slab=>slabSolid(builder,slab));
+          const mesh={pos:new Float32Array(builder.pos),idx:new Uint32Array(builder.idx)};
+          return {mesh,topology:meshTopology(mesh,true)};
+        };
+        const pieces=preBase.slabs.map(slab=>makeMesh([slab])), textPiece=makeMesh(preText.slabs);
+        const result={variant:'pre-clean-before-build',topology:pieces.map(piece=>piece.topology),textTopology:textPiece.topology};
+        if([...pieces,textPiece].every(piece=>!piece.topology.invalid && !piece.topology.winding)) {
+          const engine=await drawerManifold(), solids=pieces.map(piece=>drawerMeshToSolid(engine,piece.mesh));
+          const combined=engine.Manifold.union(solids), textSolid=drawerMeshToSolid(engine,textPiece.mesh);
+          const overlap=combined.intersect(textSolid);
+          try { result.fit={status:[...solids.map(solid=>solid.status()),combined.status(),textSolid.status(),overlap.status()],
+            overlap:overlap.volume(),textVolume:textSolid.volume(),baseVolume:combined.volume()}; }
+          finally { overlap.delete(); textSolid.delete(); combined.delete(); solids.forEach(solid=>solid.delete()); }
+        }
+        cleaningVariants.push(result);
+      } finally { CL.Clipper.CleanPolygons=clean; separateOutlineContacts=separate; dropCollinear=drop; }
       const inner=gOffset(base.solid.outline,-0.05,CL.JoinType.jtMiter);
       const outsideSafeInset=base.solid.pockets.map(pocket=>gTotalArea(gDiff(pocket.paths,inner)));
       const originalOffset=gOffset;
@@ -297,11 +321,13 @@ export const tests = {
     await t.open(); await t.pickSet('NEO'); await t.prop('symbol.rarity', 'R');
     await t.prop('symbol.style', 'twotone'); await t.prop('depth.id', 'inlay');
     const report=await t.eval(async () => {
-      const clean=CL.Clipper.CleanPolygons, results=[];
+      const clean=CL.Clipper.CleanPolygons, separate=separateOutlineContacts, drop=dropCollinear, results=[];
       try {
-        for(const variant of ['original','zero-distance','no-clean']) {
+        for(const variant of ['original','zero-distance','no-clean','pre-clean','pre-clean-no-drop']) {
           CL.Clipper.CleanPolygons=variant==='original' ? clean :
             variant==='zero-distance' ? paths=>clean(paths,0) : paths=>paths;
+          separateOutlineContacts=variant.startsWith('pre-clean') ? (paths,cache)=>separate(clean(paths,2),cache) : separate;
+          dropCollinear=variant==='pre-clean-no-drop' ? ring=>ring : drop;
           const model=await buildLabel(clone(L)), meshes=partMeshes(model);
           const base=meshes.find(mesh=>mesh.key==='base'), issue=meshTopology(base);
           const direct=!!baseSolid(model.parts.find(part=>part.key==='base').solid);
@@ -313,13 +339,28 @@ export const tests = {
           const examples=[...edges].filter(([,count])=>count!==2).slice(0,5).map(([key,count])=>({
             count,vertices:key.split(':').map(Number).map(index=>Array.from(base.pos.slice(index*3,index*3+3)))
           }));
-          results.push({variant,direct,issue,examples,warnings:model.warnings});
+          const topology=meshes.map(mesh=>({key:mesh.key,...meshTopology(mesh)}));
+          const result={variant,direct,issue,examples,warnings:model.warnings,topology,
+            triangles:meshes.map(mesh=>({key:mesh.key,count:mesh.idx.length/3}))};
+          if(topology.every(item=>!item.invalid && !item.winding)) {
+            const engine=await drawerManifold(), solids=meshes.map(mesh=>drawerMeshToSolid(engine,mesh));
+            const overlaps=[];
+            try {
+              for(let i=1;i<solids.length;i++) {
+                const overlap=solids[0].intersect(solids[i]);
+                try { overlaps.push({key:meshes[i].key,status:overlap.status(),volume:overlap.volume()}); }
+                finally { overlap.delete(); }
+              }
+              result.fit={status:solids.map(solid=>solid.status()),overlaps};
+            } finally { solids.forEach(solid=>solid.delete()); }
+          }
+          results.push(result);
         }
-      } finally { CL.Clipper.CleanPolygons=clean; }
+      } finally { CL.Clipper.CleanPolygons=clean; separateOutlineContacts=separate; dropCollinear=drop; }
       return results;
     });
     t.eq([report[0].issue.invalid,report[0].issue.winding],[0,0],'original two-tone base is valid');
-    t.ok(report.slice(1).every(result=>result.issue.invalid>0),
+    t.ok(report.slice(1,3).every(result=>result.issue.invalid>0),
       'both experimental cleanup variants produce invalid two-tone base topology');
     console.log('        TWO_TONE_CLEANUP_PROFILE '+JSON.stringify(report));
   },

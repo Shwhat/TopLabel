@@ -577,6 +577,19 @@ approximately (7.438, 27.201) mm between z=1.5 and z=2 mm. All three
 variants used the direct base mesher, not the slab fallback; restoring the
 original cleanup produced a valid indexed mesh. This is a separate constraint
 on any attempt to preserve shared boundaries.
+Another test-only variant cleaned each element before building its pocket
+and disabled later ring cleaning. The two-tone sample then had valid indexed
+topology for all four parts, but Boolean intersections of the base with the
+two symbol parts were approximately 0.0000949 and 0.0000738 cubic mm; the
+original measured approximately zero. Disabling collinear removal as well
+did not eliminate those intersections. The pre-clean variant is not used in
+production: its changed fit, other designs and accuracy are unverified.
+In the rotated-text sample, a related pre-cleaned construction with later
+ring cleaning and collinear removal disabled reduced the measured
+base/text intersection from 0.0526336 cubic mm to approximately zero after
+the test-only slab union. Its text volume matched the original sample, but
+volume alone does not establish dimensional equivalence or justify applying
+the variant to other shapes.
 
 A separate instrumented label build sampled repeated polygon operations while
 changing text three times. The three builds took 19.4, 16.9 and 12.1 ms, with
