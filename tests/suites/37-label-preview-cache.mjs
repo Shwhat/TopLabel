@@ -284,6 +284,42 @@ export const tests = {
     t.ok(result.reused && result.equal, 'reused model and GPU geometry match fresh printable meshes');
     t.eq([result.layout, result.slot, result.color], ['custom', 1, '#161616']);
   },
+  'part color updates a shared text group without rebuilding': async t => {
+    await t.open();
+    await t.eval(() => {
+      L.arr.rows = [
+        row({ t: 'text', lines: [{ src: 'custom', text: 'First' }], slot: 2 }),
+        row({ t: 'text', lines: [{ src: 'custom', text: 'Second' }], slot: 2 })
+      ];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
+      const original = buildLabel;
+      window.sharedTextBuilds = 0;
+      buildLabel = async (...args) => { window.sharedTextBuilds++; return original(...args); };
+      window.sharedTextBefore = { model: MODEL, meshes: MESHES.slice(), geometries: new Map(previewGeometries) };
+      setPartColor('text', 1);
+    });
+    await t.built();
+    const result = await t.eval(async () => {
+      const builds = window.sharedTextBuilds;
+      const reused = MODEL === window.sharedTextBefore.model && MESHES.every((mesh, i) => mesh === window.sharedTextBefore.meshes[i]) &&
+        [...window.sharedTextBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry);
+      const fresh = partMeshes(await buildLabel(clone(L)));
+      const equal = fresh.length === MESHES.length && fresh.every((mesh, i) => {
+        const other = MESHES[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      return { builds, reused, equal, slots: L.arr.rows.map(row => row.items[0].slot),
+        material: '#' + V3.group.children.find(child => child.userData.key === 'text').material.color.getHexString() };
+    });
+    t.eq(result.builds, 0, 'shared text part color does not regenerate geometry');
+    t.ok(result.reused && result.equal, 'preview and printable geometry match a fresh build');
+    t.eq([result.slots, result.material], [[1, 1], '#161616']);
+  },
   'text filament changes preserve divider backs and rebuild changed grouping': async t => {
     await t.open();
     const result = await t.eval(async () => {
