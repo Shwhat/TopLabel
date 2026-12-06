@@ -589,7 +589,8 @@ export const tests = {
       const label = projectDesign('label');
       label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
       label.symbol.style = 'twotone';
-      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 }),
+        row({ t:'mana', syms:[{ ...newMana('W'), slot:2 }], size:8 })];
       render();
     });
     await t.built();
@@ -613,7 +614,7 @@ export const tests = {
       };
     });
     const report = {};
-    for (const key of ['label-1-base', 'label-1-symbol2', 'label-1-text']) {
+    for (const key of ['label-1-base', 'label-1-symbol2', 'label-1-text', 'label-1-mana_s2']) {
       const samples = {};
       await t.eval(key => { window.assemblyColorBenchmark.key = key; }, key);
       for (const mode of ['cached', 'forced']) {
@@ -628,6 +629,7 @@ export const tests = {
             bench.target = target;
             bench.start = performance.now();
             setPartColor(bench.key, target);
+            bench.key = bench.key.replace(/mana_s\d+$/, `mana_s${target}`);
           }, slot);
           await t.page.waitForFunction(count => window.assemblyColorBenchmark.samples.length >= count, index + 1);
         }

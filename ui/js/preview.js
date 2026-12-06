@@ -103,6 +103,8 @@ function positionPreviewMesh(source, y, z) {
   const cached = PREVIEW_TRANSFORMS.get(source);
   if (cached && cached.y === y && cached.z === z) {
     cached.mesh.slot = source.slot;
+    cached.mesh.key = source.key;
+    cached.mesh.name = source.name;
     return cached.mesh;
   }
   const pos = new Float32Array(source.pos);

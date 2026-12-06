@@ -354,6 +354,12 @@ reuse, versus 258.9, 256.4 and 260.9 ms with forced cache misses. The reused
 path made no assembly builds; the comparison made three. These are not
 physical presentation measurements or general latency guarantees.
 
+For three assigned label mana color actions on a single group, the same proxy
+measured 79.8, 93.8 and 93.3 ms with assembly reuse versus 241.0, 255.7 and
+247.4 ms with forced cache misses. The reused path made no assembly builds;
+the comparison made three. These are local frame opportunities, not physical
+presentation or general latency guarantees.
+
 For a 4 x 4 drawer system with 27 slots and square floor perforations, a
 10 ms repeating timer recorded a maximum 135 ms callback gap before moving
 the tray trim to a worker and 69 ms afterward in single local samples. The

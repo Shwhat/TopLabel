@@ -118,15 +118,24 @@ function drawerSingleTextSlot(label) {
   const slots = [...new Set(items.map(item => item.slot || label.text?.slot))];
   return items.length && slots.length === 1 && Number.isInteger(slots[0]) && slots[0] > 0 ? slots[0] : null;
 }
+function drawerSingleManaSlot(label) {
+  const symbols = (label.arr?.rows || []).flatMap(row => (row.items || [])
+    .filter(item => item.t === 'mana').flatMap(item => item.syms || []));
+  const slots = [...new Set(symbols.map(symbol => symbol.slot))];
+  return symbols.length && slots.length === 1 && Number.isInteger(slots[0]) && slots[0] > 0 ? slots[0] : null;
+}
 function omitDrawerLabelAppearance(label) {
   if (!label) return;
   if (label.base) delete label.base.slot;
   if (label.symbol) { delete label.symbol.slot; delete label.symbol.slot2; }
   const singleTextSlot = drawerSingleTextSlot(label);
+  const singleManaSlot = drawerSingleManaSlot(label);
   for (const row of label.arr?.rows || []) for (const item of row.items || []) {
     if (item.t === 'grid' || (item.t === 'symbol' && !ownSym(item))) {
       delete item.slot; delete item.slot2;
     } else if (item.t === 'text' && singleTextSlot !== null) delete item.slot;
+    else if (item.t === 'mana' && singleManaSlot !== null)
+      for (const symbol of item.syms || []) delete symbol.slot;
   }
   if (singleTextSlot !== null && label.text) delete label.text.slot;
 }
@@ -164,6 +173,13 @@ function applyDrawerSlots(model, d, labels, divider) {
       if (match) {
         const doc = match[1] === 'label' ? labelDocs[Number(match[2]) - 1] : dividerDoc;
         if (!doc) throw new Error('A cached drawer label or divider no longer has a matching design.');
+        const mana = match[3].match(/^mana_s\d+(_b)?$/), manaSlot = mana && drawerSingleManaSlot(doc);
+        if (mana && manaSlot !== null) {
+          part.key = `${match[1]}-${match[2]}-mana_s${manaSlot}${mana[1] || ''}`;
+          part.name = part.name.replace(/^Mana, slot \d+/, `Mana, slot ${manaSlot}`);
+          part.slot = manaSlot;
+          continue;
+        }
         const appearance = drawerLabelAppearanceSlot(doc, match[3]);
         if (appearance) part.slot = appearance.slot;
       }
