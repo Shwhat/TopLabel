@@ -509,6 +509,74 @@ export const tests = {
     t.eq([result.builds, result.slot, result.material], [0, 1, '#161616']);
     t.ok(result.sameModel && result.sameMeshes && result.sameGeometry, 'grid fill color retains preview geometry');
   },
+  'shared mana filament changes preserve printable and engraved identifiers': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      labelPreviewCaches.clear();
+      const doc = newDivider(), signal = new AbortController().signal;
+      doc.div.back.mode = 'flush';
+      doc.arr.rows = [row({ t: 'mana', syms: [{ ...newMana('W'), slot: 2 }, { ...newMana('U'), slot: 2 }], size: 8 })];
+      const initial = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.arr.rows[0].items[0].syms.forEach(symbol => { symbol.slot = 3; });
+      const cached = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const fresh = partMeshes(await buildLabel(doc));
+      const equal = fresh.length === cached.meshes.length && fresh.every((mesh, i) => {
+        const other = cached.meshes[i];
+        return mesh.key === other.key && mesh.name === other.name && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => value === other.pos[j]) && mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      const slots = ['mana_s3', 'mana_s3_b'].map(key => cached.meshes.find(mesh => mesh.key === key)?.slot);
+      doc.arr.rows[0].items[0].syms[1].slot = 1;
+      const split = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const splitFresh = partMeshes(await buildLabel(doc));
+      const splitEqual = splitFresh.length === split.meshes.length && splitFresh.every((mesh, i) => {
+        const other = split.meshes[i];
+        return mesh.key === other.key && mesh.name === other.name && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => value === other.pos[j]) && mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      doc.arr.rows[0].items[0].syms[1].slot = 3;
+      doc.depth.symbol.engrave = true;
+      const engraved = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.arr.rows[0].items[0].syms.forEach(symbol => { symbol.slot = 2; });
+      const engravedCached = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const engravedFresh = await buildLabel(doc);
+      return { reused: cached === initial, equal, slots, splitRebuilt: split !== cached, splitEqual,
+        engravedReused: engravedCached === engraved, engraved: engravedCached.model.engraved,
+        engravedFresh: engravedFresh.engraved };
+    });
+    t.ok(result.reused && result.equal, 'shared mana recoloring preserves exact printable meshes');
+    t.eq(result.slots, [3, 3], 'front and back mana parts receive their new identifiers');
+    t.ok(result.splitRebuilt && result.splitEqual, 'splitting mana groups rebuilds exact printable meshes');
+    t.ok(result.engravedReused, 'engraved mana recoloring reuses geometry');
+    t.eq(result.engraved, result.engravedFresh, 'engraved names, keys and paths match fresh generation');
+  },
+  'mana part color retains geometry and updates picking identity': async t => {
+    await t.open();
+    await t.eval(() => {
+      L.arr.rows = [row({ t: 'mana', syms: [{ ...newMana('W'), slot: 2 }, { ...newMana('U'), slot: 2 }], size: 8 })];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
+      const original = buildLabel;
+      window.manaBuilds = 0;
+      buildLabel = async (...args) => { window.manaBuilds++; return original(...args); };
+      window.manaBefore = { model: MODEL, meshes: MESHES.slice(), geometries: new Map(previewGeometries) };
+      setPartColor('mana_s2', 1);
+    });
+    await t.built();
+    const result = await t.eval(() => ({
+      builds: window.manaBuilds, slots: L.arr.rows[0].items[0].syms.map(symbol => symbol.slot),
+      sameModel: MODEL === window.manaBefore.model,
+      sameMeshes: MESHES.every((mesh, i) => mesh === window.manaBefore.meshes[i]),
+      sameGeometry: [...window.manaBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry),
+      material: '#' + V3.group.children.find(child => child.userData.key === 'mana_s1').material.color.getHexString()
+    }));
+    t.eq([result.builds, result.slots, result.material], [0, [1, 1], '#161616']);
+    t.ok(result.sameModel && result.sameMeshes && result.sameGeometry, 'mana color retains preview geometry and updates its key');
+  },
   'repeated label edits keep preview resources bounded': async t => {
     await t.open();
     const before = await t.eval(() => {

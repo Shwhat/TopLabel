@@ -34,6 +34,11 @@ async function buildPreviewLabel(doc, seq, signal) {
       delete item.slot2;
     }
   }
+  const manaSymbols = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'mana').flatMap(item => item.syms));
+  const firstManaSlot = manaSymbols[0]?.slot;
+  const manaSlot = Number.isInteger(firstManaSlot) && firstManaSlot > 0 &&
+    manaSymbols.every(symbol => symbol.slot === firstManaSlot) ? firstManaSlot : null;
+  if (manaSlot !== null) manaSymbols.forEach(symbol => delete symbol.slot);
   const textItems = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'text'));
   const firstTextSlot = textItems.length ? textItems[0].slot || geometryDoc.text.slot : null;
   const textSlot = textItems.length && textItems.every(item => (item.slot || geometryDoc.text.slot) === firstTextSlot)
@@ -44,12 +49,21 @@ async function buildPreviewLabel(doc, seq, signal) {
   } else if (textItems.every(item => item.slot)) {
     delete geometryDoc.text.slot;
   }
-  const key = JSON.stringify([geometryDoc, shortNames]);
+  const key = JSON.stringify([geometryDoc, shortNames, manaSlot !== null]);
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const cached = labelPreviewCaches.get(doc.kind);
   if (cached && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
     geometryDiagnosticCache('labelPreview', true, 'matching document and assets');
+    const updateMana = part => {
+      const match = manaSlot !== null && part.key.match(/^mana_s\d+(_b)?$/);
+      if (!match) return false;
+      part.key = `mana_s${manaSlot}${match[1] || ''}`;
+      part.name = `Mana, slot ${manaSlot}${match[1] ? ' (back)' : ''}`;
+      if ('slot' in part) part.slot = manaSlot;
+      return true;
+    };
     for (const part of cached.model.parts.concat(cached.meshes)) {
+      if (updateMana(part)) continue;
       if (part.key === 'base') part.slot = doc.base.slot;
       else if (part.key === 'symbol' || part.key === 'symbol_b') part.slot = doc.symbol.slot;
       else if (part.key === 'symbol2' || part.key === 'symbol2_b') part.slot = doc.symbol.slot2;
@@ -61,6 +75,7 @@ async function buildPreviewLabel(doc, seq, signal) {
           part.slot = match[3] ? style.slot2 : style.slot;
         }
       }
+      cached.model.engraved.forEach(updateMana);
     }
     return cached;
   }
@@ -434,6 +449,7 @@ function draw3D() {
       const needsUpdate = material.map !== options.map || material.transparent !== options.transparent;
       material.setValues(options);
       if (needsUpdate) material.needsUpdate = true;
+      mesh.userData.key = m.key;
     } else {
       const child = new THREE.Mesh(ng, new THREE.MeshStandardMaterial(options));
       child.userData.key = m.key;
