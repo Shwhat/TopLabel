@@ -128,6 +128,27 @@ the intersection reported `NoError`. The consequences in slicers and physical
 multi-color prints are unverified and need investigation before changing or
 removing geometry.
 
+In an isolated Bambu Studio 2.9.1.70 CLI test, a control STL sliced with
+official P2S profiles and a Forge standard 3MF passed `--info`. Forge Bambu
+projects for a label and for the original and test-subtracted drawer crashed
+on `--info` with Windows exception `0xc0000005`. Removing either or both
+settings files did not prevent the label import crash. Replacing only the
+label's project settings with the complete settings from the native control
+allowed `--info` to return zero, including when retaining the Forge filament
+colors and types. Selected subsets of native printer, filament or preset
+fields did not. Changing the application marker and removing the Bambu 3MF
+version marker also allowed `--info` to return zero, but is not evidence that
+the project or its filament assignments are imported correctly. The precise
+missing requirement and GUI behavior remain unknown; production exports were
+not changed.
+
+For an attempted slicer comparison, the original and test-subtracted drawer
+copies were given the same native project profile and recentered on the P2S
+bed. A run with two identical PLA profiles stopped making CPU progress and
+was terminated without producing a sliced output. This does not establish
+whether either model slices correctly, whether the test setup is valid, or
+how the slicer resolves the overlap. No physical print was performed.
+
 A test-only subtraction of the fused body from the handle was evaluated for
 six handle styles in one single-drawer configuration, plus a loop without a
 holder and a loop with a rounded front. In those eight samples the candidate
