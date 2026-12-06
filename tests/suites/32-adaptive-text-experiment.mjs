@@ -293,6 +293,36 @@ export const tests = {
       'disabling both cleanup operations substantially reduces this sample overlap');
     console.log('        ROTATED_TEXT_TOPOLOGY_PROFILE '+JSON.stringify(report));
   },
+  'profile two-tone export with experimental cleanup variants': async t => {
+    await t.open(); await t.pickSet('NEO'); await t.prop('symbol.rarity', 'R');
+    await t.prop('symbol.style', 'twotone'); await t.prop('depth.id', 'inlay');
+    const report=await t.eval(async () => {
+      const clean=CL.Clipper.CleanPolygons, results=[];
+      try {
+        for(const variant of ['original','zero-distance','no-clean']) {
+          CL.Clipper.CleanPolygons=variant==='original' ? clean :
+            variant==='zero-distance' ? paths=>clean(paths,0) : paths=>paths;
+          const model=await buildLabel(clone(L)), meshes=partMeshes(model);
+          const base=meshes.find(mesh=>mesh.key==='base'), issue=meshTopology(base);
+          const direct=!!baseSolid(model.parts.find(part=>part.key==='base').solid);
+          const edges=new Map();
+          for(let i=0;i<base.idx.length;i+=3) for(let j=0;j<3;j++) {
+            const a=base.idx[i+j], b=base.idx[i+(j+1)%3], key=a<b?`${a}:${b}`:`${b}:${a}`;
+            edges.set(key,(edges.get(key)||0)+1);
+          }
+          const examples=[...edges].filter(([,count])=>count!==2).slice(0,5).map(([key,count])=>({
+            count,vertices:key.split(':').map(Number).map(index=>Array.from(base.pos.slice(index*3,index*3+3)))
+          }));
+          results.push({variant,direct,issue,examples,warnings:model.warnings});
+        }
+      } finally { CL.Clipper.CleanPolygons=clean; }
+      return results;
+    });
+    t.eq([report[0].issue.invalid,report[0].issue.winding],[0,0],'original two-tone base is valid');
+    t.ok(report.slice(1).every(result=>result.issue.invalid>0),
+      'both experimental cleanup variants produce invalid two-tone base topology');
+    console.log('        TWO_TONE_CLEANUP_PROFILE '+JSON.stringify(report));
+  },
   'profile slab-union candidates across label variants': async t => {
     await t.open();
     const report=await t.eval(async () => {

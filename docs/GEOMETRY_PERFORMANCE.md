@@ -571,7 +571,12 @@ would regress an existing manufacturing export; they do not establish that
 disabling `dropCollinear` alone is safe elsewhere.
 Using `CleanPolygons` with a zero-distance threshold also failed the same
 two-tone export in a temporary run, so merely removing exact duplicate
-vertices did not reproduce the existing behavior.
+vertices did not reproduce the existing behavior. A repeatable test-only
+probe found one four-face vertical base edge in both variants, at
+approximately (7.438, 27.201) mm between z=1.5 and z=2 mm. All three
+variants used the direct base mesher, not the slab fallback; restoring the
+original cleanup produced a valid indexed mesh. This is a separate constraint
+on any attempt to preserve shared boundaries.
 
 A separate instrumented label build sampled repeated polygon operations while
 changing text three times. The three builds took 19.4, 16.9 and 12.1 ms, with
