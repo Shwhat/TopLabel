@@ -163,8 +163,9 @@ still triggers a rebuild.
 An eight-entry least-recently-used text-outline cache also retains unchanged
 font and text layout work when other geometry changes. Subsequent layout and
 extrusion still run; the printable outlines and tessellation are unchanged.
-An independent eight-entry symbol-outline cache retains parsed SVG shapes by
-asset contents and style. Both caches preserve the existing geometry quality.
+An independent eight-entry SVG-outline cache retains parsed symbol and mana
+shapes by asset contents and style. Both caches preserve the existing geometry
+quality.
 
 ```mermaid
 flowchart LR

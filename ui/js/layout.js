@@ -70,17 +70,22 @@ function cachedTextBlock(font, lines, size, align, spacing, fake) {
 }
 
 const symbolShapeCache = new Map();
-function cachedSymbolShape(url, text, style) {
-  const key = JSON.stringify([url, style]), cached = symbolShapeCache.get(key);
+function cachedSvgShape(type, url, text, style) {
+  const key = JSON.stringify([type, url, style]), cached = symbolShapeCache.get(key);
+  const diagnostic = type === 'mana' ? 'manaOutline' : 'symbolOutline';
   if (cached && cached.text === text) {
     symbolShapeCache.delete(key);
     symbolShapeCache.set(key, cached);
-    geometryDiagnosticCache('symbolOutline', true, 'matching asset and style');
+    geometryDiagnosticCache(diagnostic, true, 'matching asset and style');
     return cached.shape;
   }
-  geometryDiagnosticCache('symbolOutline', false, cached ? 'asset changed' : 'asset or style changed');
-  const shape = symbolShapes(text, style), bounds = shape.all.length ? gBounds(shape.all) : null;
-  const result = bounds ? Object.assign(shape, { b: bounds }) : null;
+  geometryDiagnosticCache(diagnostic, false, cached ? 'asset changed' : 'asset or style changed');
+  let result;
+  if (type === 'mana') result = manaShapes(text, style);
+  else {
+    const shape = symbolShapes(text, style), bounds = shape.all.length ? gBounds(shape.all) : null;
+    result = bounds ? Object.assign(shape, { b: bounds }) : null;
+  }
   symbolShapeCache.delete(key);
   symbolShapeCache.set(key, { text, shape: result });
   if (symbolShapeCache.size > 8) symbolShapeCache.delete(symbolShapeCache.keys().next().value);
@@ -206,7 +211,7 @@ async function buildLabel(l) {
   const shapeCache = {};
   const shapesFor = (it, style) => {
     const u = symURL(it); if (!u || !svgText[u]) return null;
-    const k = u + '|' + style; if (!(k in shapeCache)) shapeCache[k] = cachedSymbolShape(u, svgText[u], style);
+    const k = u + '|' + style; if (!(k in shapeCache)) shapeCache[k] = cachedSvgShape('symbol', u, svgText[u], style);
     return shapeCache[k];
   };
   const manaSvg = {};
@@ -224,7 +229,7 @@ async function buildLabel(l) {
     }
   }
   const manaCache = {};
-  const manaShape = (c, style) => { const k = c + ':' + style; if (!(k in manaCache)) manaCache[k] = manaSvg[c] ? manaShapes(manaSvg[c], style) : null; return manaCache[k]; };
+  const manaShape = (c, style) => { const k = c + ':' + style; if (!(k in manaCache)) manaCache[k] = manaSvg[c] ? cachedSvgShape('mana', c, manaSvg[c], style) : null; return manaCache[k]; };
 
   // the rows that have something to show
   const sp = clamp(num(l.text.spacing, 1.15), 0.7, 3), size0 = clamp(num(l.text.size, 7), 0.5, 200), align = l.text.align || 'center';

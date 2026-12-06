@@ -6,7 +6,7 @@
 - Reuse matching label and project-divider templates across drawer rebuilds and refresh them when short names or assets change.
 - Run drawer tray front-wall trimming in a background worker to reduce workspace blocking.
 - Reuse label and divider preview geometry for unchanged documents and base, label-symbol or single-text filament changes.
-- Retain unchanged text and symbol outlines across geometry edits with bounded caches.
+- Retain unchanged text, symbol and mana outlines across geometry edits with bounded caches.
 - Add opt-in developer diagnostics for geometry, selected 2D Boolean operations, caching and rendering.
 
 ## 0.33.1 (unreleased): Drawer preview performance

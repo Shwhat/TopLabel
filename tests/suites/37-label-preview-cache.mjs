@@ -1,4 +1,43 @@
 export const tests = {
+  'unchanged mana outlines survive geometry edits and invalidate on asset or style changes': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = newLabel();
+      doc.arr.rows = [row({ t: 'mana', syms: [newMana('W')], size: 8 })];
+      const originalShapes = manaShapes, originalFetch = fetchText;
+      let builds = 0, changedAsset = false;
+      manaShapes = (...args) => { builds++; return originalShapes(...args); };
+      fetchText = async url => {
+        const text = await originalFetch(url);
+        return changedAsset ? text + '\n<!-- changed asset -->' : text;
+      };
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
+        mesh.key === right[i].key && mesh.slot === right[i].slot &&
+        mesh.pos.length === right[i].pos.length && mesh.idx.length === right[i].idx.length &&
+        mesh.pos.every((value, j) => value === right[i].pos[j]) &&
+        mesh.idx.every((value, j) => value === right[i].idx[j]));
+      try {
+        symbolShapeCache.clear();
+        await buildLabel(doc);
+        doc.size.w += 5;
+        const cached = partMeshes(await buildLabel(doc)), reused = builds;
+        symbolShapeCache.clear();
+        const fresh = partMeshes(await buildLabel(doc)), freshCount = builds;
+        doc.arr.rows[0].items[0].syms[0].style = 'icon';
+        await buildLabel(doc);
+        const styleCount = builds;
+        changedAsset = true;
+        await buildLabel(doc);
+        return { reused, freshCount, styleCount, assetCount: builds, equal: same(cached, fresh) };
+      } finally {
+        manaShapes = originalShapes;
+        fetchText = originalFetch;
+        symbolShapeCache.clear();
+      }
+    });
+    t.eq([result.reused, result.freshCount, result.styleCount, result.assetCount], [1, 2, 3, 4]);
+    t.ok(result.equal, 'cached mana outlines produce identical printable meshes after a width edit');
+  },
   'unchanged symbol outlines survive geometry edits and invalidate on asset or style changes': async t => {
     await t.open();
     const result = await t.eval(async () => {
