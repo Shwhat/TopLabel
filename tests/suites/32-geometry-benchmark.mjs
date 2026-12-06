@@ -209,6 +209,40 @@ export const tests = {
       'text samples produced measurable ring construction and printable meshes');
     console.log('        LABEL_RING_CONSTRUCTION_AUDIT ' + JSON.stringify(report));
   },
+  'label text edits profile repeated polygon operations': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const label = newLabel();
+      label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      const original = clip;
+      const seen = new Map(), report = [];
+      let calls;
+      const profile = (...args) => {
+        const name = args[0] === CL.ClipType.ctUnion ? 'union' :
+          args[0] === CL.ClipType.ctDifference ? 'diff' : 'inter';
+        const keyStart = performance.now(), key = JSON.stringify(args), keyMs = performance.now() - keyStart;
+        const previous = seen.get(name + key);
+        const start = performance.now(), result = original(...args), ms = performance.now() - start;
+        calls.push({ name, repeated:previous !== undefined, keyMs, ms, paths:result.length });
+        seen.set(name + key, true);
+        return result;
+      };
+      try {
+        clip = profile;
+        for (const text of ['Example label', 'Another label', 'Third label']) {
+          calls = [];
+          label.arr.rows[1].items[0].lines[0].text = text;
+          const start = performance.now(), model = await buildLabel(label), ms = performance.now() - start;
+          report.push({ ms, calls, parts:model.parts.length });
+        }
+      } finally { clip = original; }
+      return report;
+    });
+    t.ok(report.every(sample => sample.parts > 0 && sample.calls.length),
+      'text edits generated measurable polygon operations');
+    console.log('        LABEL_POLYGON_REUSE_AUDIT ' + JSON.stringify(report));
+  },
   'label text edits compare scoped ring reuse': async t => {
     await t.open();
     const report = await t.eval(async () => {

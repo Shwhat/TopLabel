@@ -569,6 +569,18 @@ passed all five export tests. Restoring both operations also passed all five
 export tests. These runs demonstrate that globally removing `CleanPolygons`
 would regress an existing manufacturing export; they do not establish that
 disabling `dropCollinear` alone is safe elsewhere.
+Using `CleanPolygons` with a zero-distance threshold also failed the same
+two-tone export in a temporary run, so merely removing exact duplicate
+vertices did not reproduce the existing behavior.
+
+A separate instrumented label build sampled repeated polygon operations while
+changing text three times. The three builds took 19.4, 16.9 and 12.1 ms, with
+19, 8 and 8 `clip` calls. Exact repeated inputs accounted for 0.3, 0.1 and
+0.1 ms of measured Boolean time; serializing all operation arguments took
+1.3, 1.0 and 0.8 ms. The first build also includes asset and shape work. These
+single instrumented samples do not warrant a general value-keyed polygon
+cache, whose keying alone could cost more than the saved work. They do not
+rule out reuse in other designs or stages.
 
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
