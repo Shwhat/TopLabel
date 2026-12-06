@@ -8,10 +8,26 @@ export const tests = {
     });
     await t.built();
     await t.eval(() => {
-      const originalReuse = reuseMatchingLabelMeshes, originalDraw = draw3D;
+      const originalReuse = reuseMatchingLabelMeshes, originalDraw = draw3D,
+        originalPreview = buildPreviewLabel, originalBuild = buildLabel, originalMeshes = partMeshes;
       window.textInputBenchmark = { force:false, start:null, target:null, samples:[] };
       reuseMatchingLabelMeshes = (meshes, previous) => window.textInputBenchmark.force
         ? meshes : originalReuse(meshes, previous);
+      buildPreviewLabel = async (...args) => {
+        const bench = window.textInputBenchmark;
+        if (bench.start !== null) bench.beforePreviewMs = performance.now() - bench.start;
+        return originalPreview(...args);
+      };
+      buildLabel = async (...args) => {
+        const started = performance.now(), model = await originalBuild(...args);
+        if (window.textInputBenchmark.start !== null) window.textInputBenchmark.buildMs = performance.now() - started;
+        return model;
+      };
+      partMeshes = (...args) => {
+        const started = performance.now(), meshes = originalMeshes(...args);
+        if (window.textInputBenchmark.start !== null) window.textInputBenchmark.meshMs = performance.now() - started;
+        return meshes;
+      };
       document.addEventListener('change', event => {
         if (event.target.matches('#rows [data-ri="1"] [data-ii="0"] [data-lf="text"]')) {
           window.textInputBenchmark.start = performance.now();
@@ -20,11 +36,13 @@ export const tests = {
         }
       }, true);
       draw3D = (...args) => {
-        const result = originalDraw(...args), bench = window.textInputBenchmark;
+        const drawStart = performance.now(), result = originalDraw(...args), bench = window.textInputBenchmark;
         if (bench.start !== null && !pendingBuild && L.arr.rows[1].items[0].lines[0].text === bench.target) {
           const start = bench.start, retained = MESHES.find(mesh => mesh.key === 'symbol') === bench.symbol;
+          const stages = { beforePreviewMs:bench.beforePreviewMs, buildMs:bench.buildMs,
+            meshMs:bench.meshMs, drawMs:performance.now() - drawStart };
           bench.start = null;
-          requestAnimationFrame(() => requestAnimationFrame(() => bench.samples.push({ ms:performance.now() - start, retained })));
+          requestAnimationFrame(() => requestAnimationFrame(() => bench.samples.push({ ms:performance.now() - start, retained, stages })));
         }
         return result;
       };

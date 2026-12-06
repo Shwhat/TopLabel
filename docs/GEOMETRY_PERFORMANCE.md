@@ -149,6 +149,16 @@ measures change-to-frame opportunity in headless Chromium, not physical
 presentation or the start of typing, and is not representative-hardware
 validation.
 
+With additional timing wrappers in a later interleaved run, the same reuse
+path took 112.6, 89.5 and 94.5 ms to the second frame opportunity. Time from
+the change event until `buildPreviewLabel` began was 44.3 to 55.3 ms,
+including the existing 40 ms build debounce and UI work. Label generation
+took 8.8 to 13.9 ms, meshing took 21.3 to 25.0 ms, and the final `draw3D`
+call took 0.5 to 0.8 ms. The forced-fresh redraws took 2.4 to 2.6 ms and
+reached the second frame opportunity in 125.9 to 139.6 ms. These timings are
+instrumented and do not separately measure browser presentation or explain
+all time between the measured stages.
+
 In an isolated Bambu Studio 2.9.1.70 CLI test, a control STL sliced with
 official P2S profiles and a Forge standard 3MF passed `--info`. Forge Bambu
 projects for a label and for the original and test-subtracted drawer crashed
