@@ -76,7 +76,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Select separate drawer and housing filament colors, including in color-capable exports. Preview cards show the bundled WUBRG card back (the default) or a plain Generic card.
 - Reuse unchanged drawer geometry when changing drawer filament colors or card preview appearance, and reuse matching trays, shaped fronts and handles after project or embedded label edits. Tray templates also survive row and column count changes.
 - Prepare perforated trays, trim tray fronts and shape fronts and handles in cancellable background workers.
-- Reuse assembly geometry when changing drawer filament colors, assigned label or divider base, symbol and grid colors, and text or mana colors that preserve grouping.
+- Reuse assembly geometry when changing drawer filament colors, assigned label or divider base, symbol and grid colors, text or mana colors that preserve grouping, and unused default text colors.
 - Opt-in browser-console geometry diagnostics report mesh, cache and renderer measurements.
 - Reuse matching label and project-divider templates across drawer rebuilds while keeping each printable placement independent.
 - Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.

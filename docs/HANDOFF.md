@@ -1,6 +1,6 @@
 # ManaWorks Forge handoff
 
-Version 0.33.8 is under development. The geometry performance specification is
+Version 0.33.9 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
@@ -12,6 +12,8 @@ divider back parts, while retaining the model and preview geometry. Grouped text
 and mana part identities and transformed preview identities follow current slots.
 Other label and divider inputs remain part of the key; splitting or merging
 groups rebuilds the assembly.
+The default text slot is also excluded when a row-based design does not use it;
+legacy layouts retain it because normalization may create text rows from it.
 
 ## Drawer preview performance in 0.33.1
 

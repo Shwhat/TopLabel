@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.9 (unreleased): Default text color performance
+
+- Avoid rebuilding assemblies when a default text color is unused by their assigned designs.
+
 ## 0.33.8 (unreleased): Assembly grouped color performance
 
 - Reuse assembly geometry when changing text or mana colors without changing group membership.

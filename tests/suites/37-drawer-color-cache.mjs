@@ -357,6 +357,47 @@ export const tests = {
     t.ok(result.redistributed && result.merged && result.builds === 4,
       'changing membership without merging and merging groups each rebuild the assembly');
   },
+  'unused default text colors do not rebuild assigned designs': async t => {
+    await t.open(); await t.act('newProject');
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers, label = newLabel();
+      Object.assign(d, { columns:1, rows:1, slotCount:1, handle:'none', antiTipGuides:false });
+      label.arr.rows = [];
+      const divider = projectDesign('divider');
+      divider.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'Explicit' }], slot:2 })];
+      d.labels = [{ label }];
+      syncDrawerDepth(d);
+      const original = buildDrawerSystem, signal = new AbortController().signal, seq = BUILD_SEQ;
+      let builds = 0;
+      buildDrawerSystem = async (...args) => { builds++; return original(...args); };
+      try {
+        drawerPreviewCache = null;
+        const first = await buildPreviewDrawer(doc, seq, signal);
+        label.text.slot = 3;
+        divider.text.slot = 4;
+        const reused = await buildPreviewDrawer(doc, seq, signal), afterReuse = builds;
+        label.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'New' }] })];
+        const added = await buildPreviewDrawer(doc, seq, signal);
+        const slot = added.meshes.find(mesh => mesh.key === 'label-1-text')?.slot;
+        delete label.arr.rows;
+        label.arr.kind = 'text';
+        label.text.lines = [{ src:'custom', text:'Legacy' }];
+        const legacy = await buildPreviewDrawer(doc, seq, signal);
+        label.text.slot = 5;
+        const changedLegacy = await buildPreviewDrawer(doc, seq, signal);
+        return { reused:reused === first, afterReuse, added:added !== reused, slot,
+          legacyRebuilt:changedLegacy !== legacy, legacySlot:changedLegacy.meshes.find(mesh => mesh.key === 'label-1-text')?.slot, builds };
+      } finally {
+        buildDrawerSystem = original;
+        drawerPreviewCache = null;
+      }
+    });
+    t.ok(result.reused && result.afterReuse === 1, 'unused defaults do not rebuild');
+    t.ok(result.added, 'adding text invalidates the assembly');
+    t.eq(result.slot, 3, 'new text inherits the current default slot');
+    t.ok(result.legacyRebuilt && result.builds === 4, 'legacy layout colors remain dependencies');
+    t.eq(result.legacySlot, 5, 'legacy text inherits the current default slot');
+  },
   'repeated material and visibility updates release removed resources': async t => {
     await t.open();
     await t.act('newDrawers');

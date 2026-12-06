@@ -134,6 +134,8 @@ function omitDrawerLabelAppearance(label) {
   if (groups.textSlots) {
     for (const item of groups.text) delete item.slot;
     if (label.text) delete label.text.slot;
+  } else if (Array.isArray(label.arr?.rows) && groups.text.every(item => item.slot) && label.text) {
+    delete label.text.slot;
   }
   if (groups.manaSlots) for (const symbol of groups.mana) delete symbol.slot;
   for (const row of label.arr?.rows || []) for (const item of row.items || []) {

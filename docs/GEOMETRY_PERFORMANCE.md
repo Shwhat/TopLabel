@@ -61,6 +61,12 @@ model, not necessarily the immediately previous edit. This does not justify
 adding that comparison-based cache for this case; more complex symbols and
 GPU-buffer savings need separate measurement.
 
+For a row-based assembly label with no text and a divider whose text has an
+explicit slot, changing their unused default text slots caused no assembly
+rebuild in the regression test. Adding text without an explicit slot rebuilt
+the assembly and used the new default. Legacy layouts retain the default in
+the cache key because normalization can create text from it.
+
 These are sums of indexed printable mesh triangles, not unique geometry,
 instanced triangles or GPU submissions. The four-label example includes
 30,136 handle triangles, 23,920 tray triangles, and 40,464 label triangles.
