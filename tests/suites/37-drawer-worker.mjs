@@ -1,9 +1,9 @@
 export const tests = {
-  'worker detailed trays match local geometry with slots, perforations and magnets': async t => {
+  'worker trays match local geometry with slots, perforations and magnets': async t => {
     await t.open();
     const results = await t.eval(async () => {
       const results = [];
-      for (const variant of ['slots', 'magnets', 'no-front', 'circle', 'diamond', 'slot']) {
+      for (const variant of ['slots', 'magnets', 'no-front', 'circle', 'diamond', 'slot', 'simple', 'simple-front']) {
         const doc = drawerDefaults(), d = doc.drawers;
         Object.assign(d, { columns: 1, rows: 1, labelMode: 'none', handle: 'none' });
         if (variant === 'slots') {
@@ -14,14 +14,20 @@ export const tests = {
           d.magnetCount = 2;
         } else if (variant === 'no-front') {
           Object.assign(d, { frontOverlap: false, frontExtraWidth: 0, frontExtraHeight: 0 });
+        } else if (variant.startsWith('simple')) {
+          Object.assign(d, { autoEdges:false, insideRadius:0, outsideRadius:0 });
+          if (variant === 'simple') Object.assign(d, { frontOverlap:false, frontExtraWidth:0, frontExtraHeight:0 });
+          d.perforation.floor = 'square';
+          d.perforation.sides = 'circle';
         } else {
           d.perforation.floor = variant;
           d.perforation.sides = variant;
         }
         syncDrawerDepth(d);
         const dims = drawerDimensions(d), front = d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0;
-        const local = drawerDetailedTray('drawer-1', 'Drawer 1-1', 1, dims.trayW, dims.trayD,
-          dims.trayH, d.wall, d.floor, d.perforation, d);
+        const local = variant.startsWith('simple')
+          ? drawerTray('drawer-1', 'Drawer 1-1', 1, dims.trayW, dims.trayD, dims.trayH, d.wall, d.floor, d.perforation)
+          : drawerDetailedTray('drawer-1', 'Drawer 1-1', 1, dims.trayW, dims.trayD, dims.trayH, d.wall, d.floor, d.perforation, d);
         const expected = front ? await drawerTrimFrontWall(local, dims.trayW, dims.trayH, d.wall) : local;
         const wall = dims.housingWall;
         const ox = wall + d.clearance + (d.frontOverlap ? 0 : d.frontExtraWidth / 2);
@@ -34,12 +40,19 @@ export const tests = {
           positions[i] += ox; positions[i + 1] += oy - dims.frontShift; positions[i + 2] += oz;
         }
         drawerTrayCache = null;
-        const model = await buildDrawerSystem(doc), actual = model.meshes.find(mesh => mesh.role === 'tray');
+        let workerStarted = false;
+        const OriginalWorker = window.Worker;
+        window.Worker = class extends OriginalWorker {
+          postMessage(input) { if (input.traySettings) workerStarted = true; return super.postMessage(input); }
+        };
+        let model;
+        try { model = await buildDrawerSystem(doc); } finally { window.Worker = OriginalWorker; }
+        const actual = model.meshes.find(mesh => mesh.role === 'tray');
         results.push({ variant, equal: actual.pos.length === positions.length && actual.idx.length === expected.idx.length &&
           actual.pos.every((value, i) => value === positions[i]) && actual.idx.every((value, i) => value === expected.idx[i]),
           perforations: actual.perforations, expectedPerforations: expected.perforations,
           skipped: actual.skippedSideHoles, expectedSkipped: expected.skippedSideHoles,
-          topology: meshTopology(actual) });
+          workerStarted, topology: meshTopology(actual) });
       }
       return results;
     });
@@ -48,6 +61,7 @@ export const tests = {
       t.eq([result.perforations, result.skipped], [result.expectedPerforations, result.expectedSkipped],
         `${result.variant}: perforation metadata is unchanged`);
       t.eq([result.topology.invalid, result.topology.winding], [0, 0], `${result.variant}: tray topology remains valid`);
+      t.ok(result.workerStarted, `${result.variant}: tray generation used a worker`);
     }
   },
   'worker tray trimming matches local geometry and reports invalid meshes': async t => {
@@ -112,34 +126,42 @@ export const tests = {
     t.eq(result.error, 'AbortError');
     t.ok(result.terminated > 0, 'cancelled worker is terminated');
   },
-  'cancelled detailed tray construction does not populate the template cache': async t => {
+  'cancelled tray construction does not populate the template cache': async t => {
     await t.open();
-    const result = await t.eval(async () => {
-      const doc = drawerDefaults(), controller = new AbortController(), OriginalWorker = window.Worker;
-      Object.assign(doc.drawers, { slotCount: 12, labelMode: 'none', handle: 'none' });
-      syncDrawerDepth(doc.drawers);
-      drawerTrayCache = null;
-      let terminated = 0, posted = false;
-      window.Worker = class {
-        postMessage(input) { posted = !!input.traySettings; }
-        terminate() { terminated++; }
-      };
-      try {
-        const pending = buildDrawerSystem(doc, {}, null, controller.signal).then(() => '', error => error.name);
-        controller.abort();
-        const error = await pending, cachedAfterAbort = drawerTrayCache !== null;
-        window.Worker = OriginalWorker;
-        const retry = await buildDrawerSystem(doc);
-        return { error, posted, terminated, cachedAfterAbort,
-          retried: retry.meshes.some(mesh => mesh.role === 'tray') && drawerTrayCache !== null };
-      } finally {
-        window.Worker = OriginalWorker;
+    const results = await t.eval(async () => {
+      const results = [], OriginalWorker = window.Worker;
+      for (const variant of ['detailed', 'simple']) {
+        const doc = drawerDefaults(), controller = new AbortController();
+        Object.assign(doc.drawers, { slotCount:variant === 'detailed' ? 12 : 0, labelMode:'none', handle:'none' });
+        if (variant === 'simple') Object.assign(doc.drawers, { autoEdges:false, insideRadius:0, outsideRadius:0,
+          frontOverlap:false, frontExtraWidth:0, frontExtraHeight:0 });
+        syncDrawerDepth(doc.drawers);
         drawerTrayCache = null;
+        let terminated = 0, posted = false;
+        window.Worker = class {
+          postMessage(input) { posted = !!input.traySettings; }
+          terminate() { terminated++; }
+        };
+        try {
+          const pending = buildDrawerSystem(doc, {}, null, controller.signal).then(() => '', error => error.name);
+          controller.abort();
+          const error = await pending, cachedAfterAbort = drawerTrayCache !== null;
+          window.Worker = OriginalWorker;
+          const retry = await buildDrawerSystem(doc);
+          results.push({ variant, error, posted, terminated, cachedAfterAbort,
+            retried: retry.meshes.some(mesh => mesh.role === 'tray') && drawerTrayCache !== null });
+        } finally {
+          window.Worker = OriginalWorker;
+          drawerTrayCache = null;
+        }
       }
+      return results;
     });
-    t.eq(result.error, 'AbortError');
-    t.ok(result.posted && result.terminated > 0, 'the obsolete detailed tray worker is terminated');
-    t.ok(!result.cachedAfterAbort && result.retried, 'cancelled work is not cached and a later build succeeds');
+    for (const result of results) {
+      t.eq(result.error, 'AbortError');
+      t.ok(result.posted && result.terminated > 0, `the obsolete ${result.variant} tray worker is terminated`);
+      t.ok(!result.cachedAfterAbort && result.retried, `${result.variant}: cancelled work is not cached and a later build succeeds`);
+    }
   },
   'embedded label edits reuse only unchanged tray and shaping inputs': async t => {
     await t.open();
@@ -344,13 +366,25 @@ export const tests = {
       const model = await buildDrawerSystem(doc);
       done = true;
       const input = await timer, tray = model.meshes.find(mesh => mesh.role === 'tray');
-      return { samples, input, total:performance.now()-start, perforations:tray.perforations };
+      const total = performance.now()-start;
+      Object.assign(d, { autoEdges:false, insideRadius:0, outsideRadius:0 });
+      drawerTrayCache = null;
+      done = false;
+      const simpleStart = performance.now();
+      const simpleTimer = new Promise(resolve => setTimeout(() => resolve({ delay:performance.now()-simpleStart, pending:!done }), 0));
+      const simpleModel = await buildDrawerSystem(doc);
+      done = true;
+      const simpleInput = await simpleTimer, simpleTray = simpleModel.meshes.find(mesh => mesh.role === 'tray');
+      return { samples, input, total, perforations:tray.perforations, simpleInput,
+        simpleTotal:performance.now()-simpleStart, simplePerforations:simpleTray.perforations };
     });
     t.ok(result.samples.every(sample => sample.floor > 0 && sample.sides > 0), 'both dense patterns contain holes');
     t.ok(result.samples.every(sample => sample.floor === result.samples[0].floor && sample.sides === result.samples[0].sides),
       'repeated preparation produces consistent hole counts');
     t.ok(result.input.pending, 'input timer runs while the dense tray is being built');
     t.eq(result.perforations.floor, result.samples[0].floor, 'worker retains the prepared floor holes');
+    t.ok(result.simpleInput.pending, 'input timer runs while the dense simple tray is being built');
+    t.eq(result.simplePerforations.floor, result.samples[0].floor, 'simple worker retains the prepared floor holes');
     console.log(`        dense perforation preparation ${JSON.stringify(result)}`);
   },
   'large drawer rebuild allows input while geometry is being shaped': async t => {

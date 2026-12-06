@@ -25,8 +25,8 @@ document, short-name, library, upload or asset-load-failure changes. Failed or
 aborted builds do not populate it. Drawer preview caching also includes short
 names so updated text cannot leave a stale assembly.
 Detailed tray construction and front-wall trimming run in a cancellable worker;
-since 0.33.3, detailed-tray perforation outlines also run there using the same
-Clipper operations. Simple tray outlines still run on the main thread. Clipper,
+since 0.33.3, simple and detailed perforated trays also run there using the same
+Clipper operations. Solid simple trays still use the direct path. Clipper,
 Three.js and Manifold sources are separately assembled for both server and
 standalone HTML so the worker can reuse them. The same triangulation and
 Manifold operation are used for printable output.

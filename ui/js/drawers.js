@@ -1192,6 +1192,9 @@ const DRAWER_TRAY_FIELDS = ['width','height','depth','wall','floor','perforation
   'insideRadius','outsideRadius','insideCorner','outsideCorner','insideRim',
   'slotCount','slotMode','slotPositions','slotWidth','slotHeight','slotDepth',
   'magnetCount','magnetDiameter','magnetThickness','magnetTolerance','magnetSkin'];
+function drawerPerforationWorkerHelpers() {
+  return {drawerPatternHoles,dividerHoles,holeShape,num,clamp,region,gRect,gTotalArea,gArea,gXform,gInter,gUnion,clip,gExPolys};
+}
 // projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
 async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null, signal = null) {
   const d = doc.drawers; validateDrawerSystem(d);
@@ -1239,12 +1242,20 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     if (d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall) {
       const helpers={drawerWelder,drawerCornerRing,drawerSlotGap,drawerSlotPositions,drawerMagnetXs,
         drawerMagnetCavity,drawerFaceWithHoles,drawerHoleWalls,triangulate,drawerDetailedTray,drawerMeshIsClosed,drawerTrimFrontWall,
-        drawerDetailedHoles,drawerPatternHoles,dividerHoles,holeShape,num,clamp,region,gRect,gTotalArea,gArea,gXform,gInter,gUnion,clip,gExPolys};
+        drawerDetailedHoles,...drawerPerforationWorkerHelpers()};
       trayTemplate=await drawerGeometryWorker(helpers,async ({traySettings,front})=>{
         const {name,width,depth,height,wall,floor,pattern,drawers}=traySettings;
         const mesh=drawerDetailedTray('drawer-1',name,1,width,depth,height,wall,floor,pattern,drawers);
         return front ? await drawerTrimFrontWall(mesh,width,height,wall) : mesh;
       },{traySettings:{name:trayName,width:trayW,depth:trayD,height:trayH,wall:d.wall,floor:d.floor,pattern:d.perforation,drawers:d},front},signal,true,true);
+    } else if (d.perforation.floor!=='solid' || d.perforation.sides!=='solid') {
+      const helpers={drawerWelder,drawerFaceWithHoles,drawerHoleWalls,triangulate,drawerTray,
+        drawerMeshIsClosed,drawerTrimFrontWall,...drawerPerforationWorkerHelpers()};
+      trayTemplate=await drawerGeometryWorker(helpers,async ({traySettings,front})=>{
+        const {name,width,depth,height,wall,floor,pattern}=traySettings;
+        const mesh=drawerTray('drawer-1',name,1,width,depth,height,wall,floor,pattern);
+        return front ? await drawerTrimFrontWall(mesh,width,height,wall) : mesh;
+      },{traySettings:{name:trayName,width:trayW,depth:trayD,height:trayH,wall:d.wall,floor:d.floor,pattern:d.perforation},front},signal,true,true);
     } else {
       const trayMesh=drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
       trayTemplate=front ? await drawerGeometryWorker({drawerMeshIsClosed,drawerTrimFrontWall},

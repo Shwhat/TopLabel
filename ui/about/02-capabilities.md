@@ -75,7 +75,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Keep several labels and dividers in a project: add, duplicate, rename and delete them, copy in saved designs, and create one label per set, land or watermark that fills the drawers top row first. Choose a project label for each drawer and view it straight on in its slot. Resize every project label and divider for the holder and grooves. Raised symbols and text are excluded from label dimensions and holder-depth checks; unsupported base fits and handle collisions are rejected.
 - Select separate drawer and housing filament colors, including in color-capable exports. Preview cards show the bundled WUBRG card back (the default) or a plain Generic card.
 - Reuse unchanged drawer geometry when changing drawer filament colors or card preview appearance, and reuse matching trays, shaped fronts and handles after project or embedded label edits. Tray templates also survive row and column count changes.
-- Prepare detailed-tray perforations, build trays, trim tray fronts and shape fronts and handles in cancellable background workers.
+- Prepare perforated trays, trim tray fronts and shape fronts and handles in cancellable background workers.
 - Opt-in browser-console geometry diagnostics report mesh, cache and renderer measurements.
 - Reuse matching label and project-divider templates across drawer rebuilds while keeping each printable placement independent.
 - Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.

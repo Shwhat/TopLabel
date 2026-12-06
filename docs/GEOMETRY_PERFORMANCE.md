@@ -185,8 +185,7 @@ new indexed meshes into non-indexed geometry with flat normals. Orbit controls
 request a redraw without rebuilding the model. Drawer shaping already uses a
 cancellable worker; other generation remained on the main thread. Detailed
 tray perforation preparation, construction and front-wall Boolean trim now
-also run in a cancellable worker; simple tray perforation outlines remain
-on the main thread.
+also run in a cancellable worker. Solid simple trays retain the direct path.
 
 ```mermaid
 flowchart LR
@@ -338,8 +337,9 @@ dense no-front build let a zero-delay timer fire after 7.1 ms while still
 building; the complete build took 1,247 ms. The timer is a responsiveness
 proxy, not input-to-paint or physical presentation latency. One subsequent
 4 x 4 sample recorded an 8 ms zero-delay timer, a 33 ms maximum 10 ms timer
-gap and a 2,997 ms total build. These are individual samples, not guarantees.
-Simple tray perforation outlines still run on the main thread.
+gap and a 2,997 ms total build. After also moving simple perforated trays to
+the worker, a dense simple-tray build let the zero-delay timer fire after
+5.2 ms and completed in 1,186 ms. These are individual samples, not guarantees.
 
 For the default label's base-filament selector, three automated interaction
 samples were 66, 68 and 83 ms with geometry reuse, versus 118, 168 and 155 ms
