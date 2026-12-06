@@ -81,6 +81,13 @@ JavaScript object overhead and GPU resources are not included. It helps
 repeated edits but can add overhead on first-time inputs. These samples do not
 establish representative hardware or end-to-end interaction targets.
 
+With a set selected and its name used for text, three document-title edits
+previously rebuilt the label preview in 18.7, 18.5 and 19.0 ms. After excluding
+that unrelated title from the preview key, the corresponding cached calls took
+0.3, 0.0 and 0.1 ms and reused the model. These are isolated headless function
+timings, not user input-to-display latency. The title remains a dependency
+without a selected set, when name and short-name sources can print it.
+
 For three unique text edits, an instrumented audit found two ring-construction
 inputs reused by object identity between label generation and meshing. The
 larger repeated construction took 1.5 to 2.6 ms, excluding input

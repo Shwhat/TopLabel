@@ -1,6 +1,6 @@
 # ManaWorks Forge handoff
 
-Version 0.33.14 is under development. The geometry performance specification is
+Version 0.33.15 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
@@ -61,6 +61,8 @@ printable meshes and still validates their topology.
 Each label or divider model also retains its own weak ring-tree cache between
 contact checking and meshing. Path lengths and coordinates are checked before
 reuse, and the cache becomes collectible with the model.
+Label and divider preview keys omit the document title when a set is selected;
+without a set, name and short-name text sources can use that title.
 Text blocks additionally use an eight-entry bounded outline cache keyed by font,
 text, layout and style. A separate bounded SVG cache checks symbol and mana
 contents and style. Transformed geometry and exports still regenerate.

@@ -64,6 +64,7 @@ function reuseMatchingLabelMeshes(meshes, previous) {
 async function buildPreviewLabel(doc, seq, signal) {
   const shortNames = JSON.stringify(SAVED.presets?.shortNames);
   const geometryDoc = clone(doc);
+  if (geometryDoc.set) delete geometryDoc.name;
   delete geometryDoc.base.slot;
   delete geometryDoc.symbol.slot;
   delete geometryDoc.symbol.slot2;

@@ -360,6 +360,59 @@ export const tests = {
     t.ok(changed.counts.labels > 0 && changed.counts.meshes > 0 && !changed.sameModel, 'dimension changes rebuild the label');
     t.eq(Number(changed.width), width + 1);
   },
+  'label title edits rebuild only when the name supplies text': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = newLabel();
+      doc.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      doc.arr.rows = [row({ t:'text', lines:[{ src:'name' }], slot:2 })];
+      const signal = new AbortController().signal;
+      labelPreviewCaches.clear();
+      try {
+        const first = await buildPreviewLabel(doc, BUILD_SEQ, signal), samples = [];
+        for (const name of ['First title', 'Second title', 'Third title']) {
+          doc.name = name;
+          const started = performance.now(), changed = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+          samples.push({ ms:performance.now() - started, reused:changed.model === first.model });
+        }
+        doc.set = null;
+        const before = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+        doc.name = 'Changed printed name';
+        const after = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+        const fresh = partMeshes(await buildLabel(doc));
+        const equal = fresh.length === after.meshes.length && fresh.every((mesh, i) =>
+          mesh.key === after.meshes[i].key && mesh.slot === after.meshes[i].slot &&
+          mesh.pos.length === after.meshes[i].pos.length && mesh.idx.length === after.meshes[i].idx.length &&
+          mesh.pos.every((value, j) => Object.is(value, after.meshes[i].pos[j])) &&
+          mesh.idx.every((value, j) => value === after.meshes[i].idx[j]));
+        const divider = newDivider();
+        divider.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+        divider.arr.rows = [row({ t:'text', lines:[{ src:'short' }], slot:2 })];
+        divider.div.back.mode = 'flush';
+        const firstDivider = await buildPreviewLabel(divider, BUILD_SEQ, signal);
+        divider.name = 'Different divider title';
+        const renamedDivider = await buildPreviewLabel(divider, BUILD_SEQ, signal);
+        divider.set = null;
+        const beforeDivider = await buildPreviewLabel(divider, BUILD_SEQ, signal);
+        divider.name = 'Changed printed divider name';
+        const afterDivider = await buildPreviewLabel(divider, BUILD_SEQ, signal);
+        const dividerFresh = partMeshes(await buildLabel(divider));
+        const dividerEqual = dividerFresh.length === afterDivider.meshes.length && dividerFresh.every((mesh, i) =>
+          mesh.key === afterDivider.meshes[i].key && mesh.slot === afterDivider.meshes[i].slot &&
+          mesh.pos.length === afterDivider.meshes[i].pos.length && mesh.idx.length === afterDivider.meshes[i].idx.length &&
+          mesh.pos.every((value, j) => Object.is(value, afterDivider.meshes[i].pos[j])) &&
+          mesh.idx.every((value, j) => value === afterDivider.meshes[i].idx[j]));
+        return { samples, rebuilt:before.model !== after.model, equal,
+          dividerReused:firstDivider.model === renamedDivider.model,
+          dividerRebuilt:beforeDivider.model !== afterDivider.model, dividerEqual };
+      } finally { labelPreviewCaches.clear(); }
+    });
+    console.log('        LABEL_TITLE_PROFILE ' + JSON.stringify(result.samples));
+    t.ok(result.samples.every(sample => sample.reused), 'set-based text does not depend on the document title');
+    t.ok(result.rebuilt && result.equal, 'name-sourced text without a set rebuilds and matches fresh output');
+    t.ok(result.dividerReused && result.dividerRebuilt && result.dividerEqual,
+      'backed dividers follow the same dependency for short-name text');
+  },
   'label preview cache invalidates dependencies and retries failures and cancellation': async t => {
     await t.open();
     const result = await t.eval(async () => {
@@ -385,11 +438,11 @@ export const tests = {
         const changed = await buildPreviewLabel(label, BUILD_SEQ, signal);
         LIB = { ...LIB };
         await buildPreviewLabel(label, BUILD_SEQ, signal);
-        label.name = 'Retry';
+        label.size.w += 1;
         fail = true;
         await buildPreviewLabel(label, BUILD_SEQ, signal);
         await buildPreviewLabel(label, BUILD_SEQ, signal);
-        label.name = 'Cancelled';
+        label.size.w += 1;
         const controller = new AbortController();
         abort = controller;
         await buildPreviewLabel(label, BUILD_SEQ, controller.signal);

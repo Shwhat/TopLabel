@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.15 (unreleased): Label title changes
+
+- Avoid rebuilding label and divider geometry when changing a title while a set is selected.
+
 ## 0.33.14 (unreleased): Label ring construction
 
 - Reuse unchanged outline ring trees between label construction and meshing.

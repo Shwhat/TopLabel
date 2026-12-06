@@ -40,6 +40,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Reuse label and divider preview geometry for base, symbol and grid color changes, and text or mana color changes that preserve grouping.
 - Reuse unchanged text, symbol and mana outlines across geometry edits with bounded caches.
 - Reuse unchanged outline ring construction within each label or divider build.
+- Reuse label and divider geometry when changing their title while a set is selected.
 - Reuse matching label and divider part meshes across preview edits with bounded storage.
 - Retain byte-identical label and divider preview buffers after geometry edits.
 - The symbol and the text keep the same depth while Same depth for symbol and text is on, or take their own depths when it is off.
