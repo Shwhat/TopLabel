@@ -416,6 +416,23 @@ GPU completion. On this software-rendered setup the callback cadence did not
 reach the preliminary 60 FPS target for the drawer; representative hardware
 and actual presentation still need measurement.
 
+The same probe was subsequently run on the same host and branch with headless
+Chromium explicitly using ANGLE Direct3D 11 on an NVIDIA GeForce RTX 3080,
+driver 32.0.16.1088. The WebGL renderer was checked before the suite. All
+three label samples in both paths and all three non-indexed drawer samples
+were approximately 60 callbacks per second. Indexed drawer samples were
+48.3, 60.0 and 60.0 callbacks per second; the first had a 133.4 ms maximum
+gap, while the other two had 16.8 ms gaps. CPU paint times ranged from 0.30 to
+0.35 ms for indexed drawer samples. These small headless samples do not
+establish physical presentation FPS or sustained performance.
+
+On the same hardware-backed run, three interleaved text input samples with
+buffer reuse took 263.3, 73.7 and 74.2 ms to a second frame opportunity;
+forced fresh buffers took 74.0, 73.7 and 73.6 ms. The first reuse sample
+included a cache miss and exceeded the preliminary 100 ms response target.
+These are frame-opportunity proxies, not physical input-to-display times.
+The benchmark suite passed all 21 cases with the hardware renderer.
+
 A test-only batching experiment combined opaque holder meshes with the same
 drawer key in a 2 x 2 preview. It reduced draw calls from 84 to 64 while
 retaining 69,644 submitted triangles; a 320 x 192 render had zero mean pixel
