@@ -140,6 +140,15 @@ input-to-paint or physical presentation measurement. It does not show avoided
 symbol generation. The production preview now reuses only meshes whose keys,
 names, slots, vertex bytes and index bytes match; exports remain unchanged.
 
+In a separate interleaved comparison using the custom text control's change
+event, three edits reached a second post-render animation-frame opportunity
+in 114.5, 89.8 and 92.5 ms with symbol buffer reuse, versus 124.3, 144.4 and
+126.5 ms with reuse forced off. Other caches remained enabled in both paths.
+One reuse sample exceeded the preliminary 100 ms input-response target. This
+measures change-to-frame opportunity in headless Chromium, not physical
+presentation or the start of typing, and is not representative-hardware
+validation.
+
 In an isolated Bambu Studio 2.9.1.70 CLI test, a control STL sliced with
 official P2S profiles and a Forge standard 3MF passed `--info`. Forge Bambu
 projects for a label and for the original and test-subtracted drawer crashed

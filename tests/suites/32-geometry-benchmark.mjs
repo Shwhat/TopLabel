@@ -1,4 +1,48 @@
 export const tests = {
+  'label text input reports preview buffer reuse frame opportunities': async t => {
+    await t.open();
+    await t.pickSet('NEO');
+    await t.eval(() => {
+      L.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
+      const originalReuse = reuseMatchingLabelMeshes, originalDraw = draw3D;
+      window.textInputBenchmark = { force:false, start:null, target:null, samples:[] };
+      reuseMatchingLabelMeshes = (meshes, previous) => window.textInputBenchmark.force
+        ? meshes : originalReuse(meshes, previous);
+      document.addEventListener('change', event => {
+        if (event.target.matches('#rows [data-ri="1"] [data-ii="0"] [data-lf="text"]')) {
+          window.textInputBenchmark.start = performance.now();
+          window.textInputBenchmark.target = event.target.value;
+          window.textInputBenchmark.symbol = MESHES.find(mesh => mesh.key === 'symbol');
+        }
+      }, true);
+      draw3D = (...args) => {
+        const result = originalDraw(...args), bench = window.textInputBenchmark;
+        if (bench.start !== null && !pendingBuild && L.arr.rows[1].items[0].lines[0].text === bench.target) {
+          const start = bench.start, retained = MESHES.find(mesh => mesh.key === 'symbol') === bench.symbol;
+          bench.start = null;
+          requestAnimationFrame(() => requestAnimationFrame(() => bench.samples.push({ ms:performance.now() - start, retained })));
+        }
+        return result;
+      };
+    });
+    const report = { reuse:[], fresh:[] };
+    const modes = ['reuse', 'fresh', 'fresh', 'reuse', 'reuse', 'fresh'];
+    for (const [index, mode] of modes.entries()) {
+      await t.eval(force => { window.textInputBenchmark.force = force; }, mode === 'fresh');
+      const input = t.page.locator('#rows [data-ri="1"] [data-ii="0"] [data-lf="text"]');
+      await input.fill(index % 2 ? 'Example label' : 'Another label');
+      await input.press('Tab');
+      await t.page.waitForFunction(count => window.textInputBenchmark.samples.length >= count, index + 1);
+      report[mode].push(await t.eval(index => window.textInputBenchmark.samples[index], index));
+    }
+    t.ok(report.reuse.every(sample => sample.retained) && report.fresh.every(sample => !sample.retained),
+      'text inputs compare retained and fresh symbol buffers');
+    console.log('        LABEL_TEXT_INPUT_REUSE_BENCHMARK ' + JSON.stringify(report));
+  },
   'label text edits profile unchanged preview buffer reuse': async t => {
     await t.open();
     const report = await t.eval(async () => {
