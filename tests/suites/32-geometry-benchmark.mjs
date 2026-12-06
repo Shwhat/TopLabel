@@ -243,6 +243,33 @@ export const tests = {
       'text edits generated measurable polygon operations');
     console.log('        LABEL_POLYGON_REUSE_AUDIT ' + JSON.stringify(report));
   },
+  'repeated divider preview reports buffer use': async t => {
+    await t.open(); await t.act('newDrawers');
+    const report = await t.eval(async () => {
+      const doc=drawerDefaults(), d=doc.drawers, divider=newDivider();
+      Object.assign(d,{columns:2,rows:2,slotCount:1,labelMode:'none',handle:'none'});
+      syncDrawerDepth(d);
+      divider.arr.rows=[row({t:'text',lines:[{src:'custom',text:'Example divider'}],slot:2})];
+      const model=await buildDrawerSystem(doc,{},divider);
+      const previous={doc:VIEW_DOC,model:VIEW_MODEL,meshes:VIEW_MESHES};
+      try {
+        VIEW_DOC=doc; VIEW_MODEL=model; VIEW_MESHES=drawerPreviewMeshes(model,d);
+        const start=performance.now(); draw3D(); const drawMs=performance.now()-start;
+        const parts=V3.group.children.filter(child=>child.userData.key.startsWith('divider-'));
+        const geometries=new Set(parts.map(part=>part.geometry));
+        let bytes=0;
+        for(const geometry of geometries) {
+          for(const attribute of Object.values(geometry.attributes)) bytes+=attribute.array.byteLength;
+          if(geometry.index) bytes+=geometry.index.array.byteLength;
+        }
+        return {parts:parts.length,geometries:geometries.size,bytes,drawMs,
+          printable:model.meshes.filter(mesh=>mesh.role==='divider').length};
+      } finally { VIEW_DOC=previous.doc; VIEW_MODEL=previous.model; VIEW_MESHES=previous.meshes; draw3D(); }
+    });
+    t.ok(report.parts > 0 && report.geometries > 0 && report.bytes > 0 && report.printable > 0,
+      'repeated dividers produce measurable preview and printable meshes');
+    console.log('        DIVIDER_PREVIEW_BUFFER_BENCHMARK ' + JSON.stringify(report));
+  },
   'label text edits compare scoped ring reuse': async t => {
     await t.open();
     const report = await t.eval(async () => {

@@ -600,6 +600,14 @@ single instrumented samples do not warrant a general value-keyed polygon
 cache, whose keying alone could cost more than the saved work. They do not
 rule out reuse in other designs or stages.
 
+A separate 2 x 2 drawer sample with a repeated project divider produced
+12 printable divider parts and 12 distinct preview geometries using
+1,845,024 bytes of preview attributes and indices. The initial `draw3D` call
+took 32.6 ms in one headless sample. Reusing translated divider preview
+buffers is a candidate for further investigation, not an implemented
+optimization; preserve independent printable meshes and verify placement,
+precision, visibility, disposal and fallback rendering before changing it.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose

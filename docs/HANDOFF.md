@@ -13,6 +13,9 @@ with valid indexed topology and reported the new worker timing.
 An earlier Bambu CLI probe overwrote a pre-existing untracked `result.json` in
 the original checkout; no exact backup was found. Preserve its current state.
 Run future slicer probes in a dedicated session-local working directory.
+The next candidate is repeated divider preview geometry: the current 2 x 2
+sample uses 12 separate geometries and 1,845,024 attribute and index bytes.
+No divider-sharing implementation has been made or validated.
 
 Assembly preview keys omit assigned label and divider base, symbol and grid
 slots, and text or mana slots when all groups have valid slots and their membership is unchanged. Cache hits update the
