@@ -114,6 +114,14 @@ latency. Updated printable meshes and warnings matched the forced-fresh build.
 A framed recessed housing with shaped corners still invalidated and matched a
 fresh build after the same magnet adjustment.
 
+With magnet count zero, four successive diameter, thickness, clearance and
+skin edits previously rebuilt a single-drawer assembly in 101.2, 89.9, 89.3
+and 91.0 ms. After excluding inactive magnet dimensions from the preview key,
+the same headless calls reused the model in 0.5, 0.3, 0.2 and 0.2 ms.
+This excludes UI input and display presentation. The printable tray template
+also remains cached. Invalid settings are still rejected, and enabling magnets
+or changing active dimensions rebuilds the affected geometry.
+
 For a row-based assembly label with no text and a divider whose text has an
 explicit slot, changing their unused default text slots caused no assembly
 rebuild in the regression test. Adding text without an explicit slot rebuilt

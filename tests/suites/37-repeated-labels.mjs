@@ -1,4 +1,51 @@
 export const tests = {
+  'inactive magnet dimensions reuse the printable tray template': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers, original = drawerGeometryWorker;
+      Object.assign(d, { columns:1, rows:1, labelMode:'none', handle:'none', magnetCount:0 });
+      syncDrawerDepth(d);
+      let builds = 0;
+      drawerGeometryWorker = async (...args) => {
+        if (args[2].traySettings || args[2].mesh) builds++;
+        return original(...args);
+      };
+      const tray = model => model.meshes.find(mesh => mesh.role === 'tray');
+      try {
+        drawerTrayCache = null;
+        const first = await buildDrawerSystem(doc);
+        for (const [field, value] of [['magnetDiameter',7], ['magnetThickness',2.2],
+          ['magnetTolerance',0.15], ['magnetSkin',0.7]]) {
+          d[field] = value;
+          await buildDrawerSystem(doc);
+        }
+        const afterInactive = builds;
+        d.magnetCount = 1;
+        d.drawerRearWall = d.housingRearWall = d.magnetThickness + 2 * d.magnetTolerance + 2 * d.magnetSkin;
+        syncDrawerDepth(d);
+        const enabled = await buildDrawerSystem(doc), afterEnable = builds;
+        drawerTrayCache = null;
+        const fresh = await buildDrawerSystem(doc), a = tray(enabled), b = tray(fresh);
+        d.magnetDiameter += 1;
+        const beforeActive = builds, active = tray(await buildDrawerSystem(doc));
+        const activeInvalidated = builds === beforeActive + 1;
+        drawerTrayCache = null;
+        const activeFresh = tray(await buildDrawerSystem(doc));
+        return { afterInactive, afterEnable,
+          changed:a.idx.length !== tray(first).idx.length || a.pos.length !== tray(first).pos.length,
+          equal:a.pos.length === b.pos.length && a.idx.length === b.idx.length &&
+            a.pos.every((value, i) => Object.is(value, b.pos[i])) &&
+            a.idx.every((value, i) => value === b.idx[i]),
+          warnings:JSON.stringify(enabled.warnings) === JSON.stringify(fresh.warnings), activeInvalidated,
+          activeEqual:active.pos.length === activeFresh.pos.length && active.idx.length === activeFresh.idx.length &&
+            active.pos.every((value, i) => Object.is(value, activeFresh.pos[i])) &&
+            active.idx.every((value, i) => value === activeFresh.idx[i]) };
+      } finally { drawerGeometryWorker = original; drawerTrayCache = null; }
+    });
+    t.eq([result.afterInactive, result.afterEnable], [1, 2], 'only enabling magnets rebuilds the tray');
+    t.ok(result.changed && result.equal && result.warnings, 'enabled magnet geometry matches a fresh tray');
+    t.ok(result.activeInvalidated && result.activeEqual, 'active magnet dimensions invalidate the tray template');
+  },
   'unchanged tray settings reuse a template without sharing placed meshes': async t => {
     await t.open();
     const result = await t.eval(async () => {

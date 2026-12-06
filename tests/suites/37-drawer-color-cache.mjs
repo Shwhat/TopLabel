@@ -1,4 +1,58 @@
 export const tests = {
+  'inactive magnet dimensions do not rebuild assembly preview': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers, signal = new AbortController().signal;
+      Object.assign(d, { columns:1, rows:1, labelMode:'none', magnetCount:0 });
+      syncDrawerDepth(d);
+      const original = buildDrawerSystem;
+      let builds = 0;
+      buildDrawerSystem = async (...args) => { builds++; return original(...args); };
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) => {
+        const other = right[i];
+        return mesh.key === other.key && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => Object.is(value, other.pos[j])) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      try {
+        drawerPreviewCache = null;
+        const first = await buildPreviewDrawer(doc, BUILD_SEQ, signal), samples = [];
+        for (const [field, value] of [['magnetDiameter',7], ['magnetThickness',2.2],
+          ['magnetTolerance',0.15], ['magnetSkin',0.7]]) {
+          d[field] = value;
+          const started = performance.now(), model = await buildPreviewDrawer(doc, BUILD_SEQ, signal);
+          samples.push({ field, ms:performance.now() - started, reused:model === first });
+        }
+        const afterInactive = builds;
+        d.magnetDiameter = 0;
+        let invalid = false;
+        try { await buildPreviewDrawer(doc, BUILD_SEQ, signal); }
+        catch (error) { invalid = error.message.includes('magnetDiameter'); }
+        d.magnetDiameter = 7;
+        d.magnetCount = 1;
+        d.drawerRearWall = d.housingRearWall = d.magnetThickness + 2 * d.magnetTolerance + 2 * d.magnetSkin;
+        syncDrawerDepth(d);
+        const enabled = await buildPreviewDrawer(doc, BUILD_SEQ, signal), afterEnable = builds;
+        drawerPreviewCache = null;
+        const fresh = await buildPreviewDrawer(doc, BUILD_SEQ, signal);
+        d.magnetDiameter += 1;
+        const beforeActive = builds, active = await buildPreviewDrawer(doc, BUILD_SEQ, signal);
+        const activeInvalidated = builds === beforeActive + 1;
+        drawerPreviewCache = null;
+        const activeFresh = await buildPreviewDrawer(doc, BUILD_SEQ, signal);
+        return { samples, afterInactive, invalid, afterEnable, rebuilt:enabled !== first,
+          equal:same(enabled.meshes, fresh.meshes) && JSON.stringify(enabled.warnings) === JSON.stringify(fresh.warnings),
+          activeInvalidated, activeEqual:same(active.meshes, activeFresh.meshes) &&
+            JSON.stringify(active.warnings) === JSON.stringify(activeFresh.warnings) };
+      } finally { buildDrawerSystem = original; drawerPreviewCache = null; }
+    });
+    console.log('        INACTIVE_MAGNET_PROFILE ' + JSON.stringify(result.samples));
+    t.eq([result.afterInactive, result.afterEnable], [1, 2], 'only enabling magnets rebuilds geometry');
+    t.ok(result.samples.every(sample => sample.reused) && result.invalid && result.rebuilt && result.equal,
+      'inactive settings reuse geometry, still validate, and apply when magnets are enabled');
+    t.ok(result.activeInvalidated && result.activeEqual, 'active magnet dimensions rebuild to fresh geometry');
+  },
   'drawer colors reuse meshes while updating preview and export slots': async t => {
     await t.open();
     await t.act('newDrawers');

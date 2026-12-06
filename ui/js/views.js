@@ -256,6 +256,8 @@ async function buildPreviewDrawer(doc, seq, signal) {
   const geometryDoc = clone(doc);
   for (const field of ['drawerSlot', 'housingSlot', 'handleSlot', 'cardImage', 'sleeveColor',
     'cardOpacity', 'sleeveOpacity', 'toploaderOpacity', 'showMagnets']) delete geometryDoc.drawers[field];
+  if (!geometryDoc.drawers.magnetCount)
+    for (const field of DRAWER_MAGNET_FIELDS) delete geometryDoc.drawers[field];
   const geometryLabels = clone(labels), geometryDivider = divider && clone(divider);
   const embeddedGroups = geometryDoc.drawers.labels.map(selection => selection && omitDrawerLabelAppearance(selection.label));
   const projectGroups = Object.values(geometryLabels).map(omitDrawerLabelAppearance);

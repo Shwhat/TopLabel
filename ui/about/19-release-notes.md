@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.17 (unreleased): Inactive magnet settings
+
+- Avoid rebuilding assemblies and tray templates when changing magnet dimensions with no magnets enabled.
+
 ## 0.33.16 (unreleased): Magnet adjustment performance
 
 - Reuse unaffected front and handle shaping when changing magnet cavities.

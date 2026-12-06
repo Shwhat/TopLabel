@@ -1190,11 +1190,12 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.meshes.push(mesh);
 }
 let drawerTrayCache = null, drawerLabelCache = null, drawerDividerCache = null;
+const DRAWER_MAGNET_FIELDS = ['magnetDiameter','magnetThickness','magnetTolerance','magnetSkin'];
 // Keep these dependencies aligned with drawerTray, drawerDetailedHoles and drawerDetailedTray.
 const DRAWER_TRAY_FIELDS = ['width','height','depth','wall','floor','perforation','drawerRearWall',
   'insideRadius','outsideRadius','insideCorner','outsideCorner','insideRim',
   'slotCount','slotMode','slotPositions','slotWidth','slotHeight','slotDepth',
-  'magnetCount','magnetDiameter','magnetThickness','magnetTolerance','magnetSkin'];
+  'magnetCount',...DRAWER_MAGNET_FIELDS];
 function drawerPerforationWorkerHelpers() {
   return {drawerPatternHoles,dividerHoles,holeShape,num,clamp,region,gRect,gTotalArea,gArea,gXform,gInter,gUnion,clip,gExPolys};
 }
@@ -1232,7 +1233,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   }
   const trayName = 'Drawer 1-1';
   const trayKey = JSON.stringify([trayW,trayD,trayH,front,d.frontOverlap&&d.alignFront,
-    DRAWER_TRAY_FIELDS.map(field=>d[field])]);
+    DRAWER_TRAY_FIELDS.map(field=>!d.magnetCount && DRAWER_MAGNET_FIELDS.includes(field) ? null : d[field])]);
   let trayTemplate = drawerTrayCache?.key === trayKey ? drawerTrayCache.template : null;
   let trayReason=trayTemplate ? 'matching settings' : drawerTrayCache ? 'settings changed' : 'empty cache';
   if(GEOMETRY_DIAGNOSTICS && drawerTrayCache && !trayTemplate) {
