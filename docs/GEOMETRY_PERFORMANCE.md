@@ -528,6 +528,40 @@ G-code, but reports only one filament despite two supplied PLA profiles.
 The standard 3MF workflow therefore does not establish correct multi-color
 assignment or fit. Its first-layer timing field was also anomalous.
 
+A third isolated CLI probe used the experimental base and text in a Bambu
+project with the minimal P2S project settings from a previously sliced
+control, eight explicit PLA profiles and part extruder assignments 1 and 2.
+The output contains 1,287,069 bytes of G-code and reports both filaments as
+used for the object. Its part metadata retains Base and Text on extruders 1
+and 2, respectively, and reports no fixed edges or removed facets. The object
+is reported inside the plate, but the first-layer timing is again an
+implausible negative value. The project settings were substituted for this
+test, so this is not validation of Forge's unmodified Bambu export. It does
+not verify physical fit or other slicers and profiles.
+
+Further Boolean comparisons show why the test-only slab union alone is not
+an acceptable repair. For the rotated-text sample, the input base and text
+slab outlines have zero intersection area at their shared height, but their
+independently cleaned ring trees intersect by 0.1033115 square mm. The union
+of cleaned base slabs intersects the text solid by 0.0526336 cubic mm.
+Disabling only `CleanPolygons` in a test-only probe reduced the intersection
+to 0.0007802 cubic mm; also disabling `dropCollinear` reduced it to
+0.000000875 cubic mm. All these probe inputs passed indexed topology and the
+Manifold operations reported `NoError`. These are one case and do not prove
+the residual overlap is harmless, that removing either cleanup is safe for
+other shapes, or that the remaining discrepancy is solely numerical. The
+production cleanup and export rejection remain unchanged. A repair must
+address shared boundary fidelity as well as closed topology.
+The same test-only no-cleanup construction produced valid indexed slab and
+union meshes in five samples, with reported base/text intersections between
+approximately zero and 0.0000023 cubic mm. Manifold reported a tiny negative
+intersection volume in one sample, so these numbers include numerical noise.
+The rotated base rose from 10,608 to 16,730 triangles, and the chamfered
+sample from 31,872 to 50,162. The latter union and extraction plus text
+intersection took 2,294.8 ms in one headless run. These figures do not
+establish acceptable error bounds, justify a global cleanup change or cover
+arbitrary designs and export paths.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose

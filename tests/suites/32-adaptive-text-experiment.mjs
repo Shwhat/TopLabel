@@ -152,6 +152,53 @@ export const tests = {
         faces:faces.map(face=>Array.from(mesh.idx.slice(face*3,face*3+3)).map(coordinates))
       }));
       const base=model.parts.find(part=>part.key==='base'), slabs=base.slabs;
+      const textPart=model.parts.find(part=>part.key==='text');
+      const cleanedPaths=paths=>{
+        const cleaned=[];
+        const visit=outer=>{
+          cleaned.push(outer.ring.map(([x,y])=>({X:Math.round(x*GU),Y:Math.round(y*GU)})));
+          for(const hole of outer.holes) {
+            cleaned.push(hole.ring.map(([x,y])=>({X:Math.round(x*GU),Y:Math.round(y*GU)})));
+            hole.outers.forEach(visit);
+          }
+        };
+        ringTree(paths).forEach(visit);
+        return cleaned;
+      };
+      const slabIntersections=[];
+      if(textPart) for(const a of slabs) for(const b of textPart.slabs) {
+        const height=Math.min(a.z1,b.z1)-Math.max(a.z0,b.z0);
+        if(height>0) slabIntersections.push({z0:Math.max(a.z0,b.z0),z1:Math.min(a.z1,b.z1),
+          originalArea:gTotalArea(gInter(a.paths,b.paths)),
+          cleanedArea:gTotalArea(gInter(cleanedPaths(a.paths),cleanedPaths(b.paths)))});
+      }
+      const cleaningVariants=[];
+      for(const variant of ['unchanged','no-clean','no-collinear-drop','neither']) {
+        const clean=CL.Clipper.CleanPolygons, drop=dropCollinear;
+        if(variant==='no-clean' || variant==='neither') CL.Clipper.CleanPolygons=paths=>paths;
+        if(variant==='no-collinear-drop' || variant==='neither') dropCollinear=ring=>ring;
+        let pieces, textPiece;
+        try {
+          const makeMesh=partSlabs=>{
+            const builder=welder();
+            partSlabs.forEach(slab=>slabSolid(builder,slab));
+            const result={pos:new Float32Array(builder.pos),idx:new Uint32Array(builder.idx)};
+            return {mesh:result,topology:meshTopology(result,true)};
+          };
+          pieces=slabs.map(slab=>makeMesh([slab]));
+          textPiece=makeMesh(textPart.slabs);
+        } finally { CL.Clipper.CleanPolygons=clean; dropCollinear=drop; }
+        const result={variant,topology:pieces.map(piece=>piece.topology),textTopology:textPiece.topology};
+        if([...pieces,textPiece].every(piece=>!piece.topology.invalid && !piece.topology.winding)) {
+          const engine=await drawerManifold(), solids=pieces.map(piece=>drawerMeshToSolid(engine,piece.mesh));
+          const textSolid=drawerMeshToSolid(engine,textPiece.mesh), combined=engine.Manifold.union(solids);
+          const overlap=combined.intersect(textSolid);
+          try { result.fit={status:[...solids.map(solid=>solid.status()),combined.status(),textSolid.status(),overlap.status()],
+            overlap:overlap.volume(),textVolume:textSolid.volume(),baseVolume:combined.volume()}; }
+          finally { overlap.delete(); combined.delete(); textSolid.delete(); solids.forEach(solid=>solid.delete()); }
+        }
+        cleaningVariants.push(result);
+      }
       const inner=gOffset(base.solid.outline,-0.05,CL.JoinType.jtMiter);
       const outsideSafeInset=base.solid.pockets.map(pocket=>gTotalArea(gDiff(pocket.paths,inner)));
       const originalOffset=gOffset;
@@ -177,6 +224,18 @@ export const tests = {
             const expectedMesh={}; drawerSolidToMesh(expectedMesh,expected);
             unionProbe={ms:performance.now()-started,status:expected.status(),volume:expected.volume(),
               topology:meshTopology(expectedMesh),triangles:expectedMesh.idx.length/3};
+            const textMesh=meshes.find(part=>part.key==='text');
+            if(textMesh) {
+              const textTopology=meshTopology(textMesh);
+              unionProbe.textTopology=textTopology;
+              if(!textTopology.invalid && !textTopology.winding) {
+                const textSolid=drawerMeshToSolid(engine,textMesh), overlap=expected.intersect(textSolid);
+                try {
+                  unionProbe.textFit={status:[textSolid.status(),overlap.status()],
+                    textVolume:textSolid.volume(),overlapVolume:overlap.volume()};
+                } finally { overlap.delete(); textSolid.delete(); }
+              }
+            }
             const missing=expected.subtract(solid), added=solid.subtract(expected);
             try { solidDifference={status:[expected.status(),missing.status(),added.status()],missing:missing.volume(),added:added.volume()}; }
             finally { missing.delete(); added.delete(); expected.delete(); solids.forEach(item=>item.delete()); }
@@ -220,12 +279,18 @@ export const tests = {
       return {invalid,warnings:model.warnings,fallback,
         slabs:slabs.map(slab=>({z0:slab.z0,z1:slab.z1,area:gTotalArea(slab.paths)})),
         commonArea:gTotalArea(gInter(slabs[0].paths,slabs[1].paths)),
-        outsideSafeInset,permissiveTopology,permissiveStatus,permissiveVolume,solidDifference,unionProbe,
+        outsideSafeInset,slabIntersections,cleaningVariants,permissiveTopology,permissiveStatus,permissiveVolume,solidDifference,unionProbe,
         candidateTopology,unmatchedCounts,unmatchedExamples,candidateStatus,candidateVolume,
         expectedVolume:slabs.reduce((sum,slab)=>sum+gTotalArea(slab.paths)*(slab.z1-slab.z0),0)};
     });
     t.ok(report.invalid.length>0,'the baseline topology failure is reproducible');
     t.ok(report.fallback && report.commonArea>0,'fallback independently extrudes overlapping adjacent slab faces');
+    t.ok(report.slabIntersections.some(sample=>sample.originalArea===0 && sample.cleanedArea>0.01),
+      'independent cleanup introduces overlap in originally disjoint slab outlines');
+    t.ok(report.cleaningVariants.every(sample=>sample.fit && sample.fit.status.every(status=>status==='NoError')),
+      'each cleanup variant produces valid solids for this sample');
+    t.ok(report.cleaningVariants[0].fit.overlap>0.01 && report.cleaningVariants[3].fit.overlap<0.00001,
+      'disabling both cleanup operations substantially reduces this sample overlap');
     console.log('        ROTATED_TEXT_TOPOLOGY_PROFILE '+JSON.stringify(report));
   },
   'profile slab-union candidates across label variants': async t => {
@@ -256,6 +321,31 @@ export const tests = {
               inputVolume:solids.reduce((sum,solid)=>sum+solid.volume(),0),
               topology:meshTopology(mesh),triangles:mesh.idx.length/3};
           } finally { combined.delete(); solids.forEach(solid=>solid.delete()); }
+        }
+        const clean=CL.Clipper.CleanPolygons, drop=dropCollinear;
+        let rawPieces, rawText;
+        try {
+          CL.Clipper.CleanPolygons=paths=>paths; dropCollinear=ring=>ring;
+          const makeMesh=partSlabs=>{
+            const builder=welder(); partSlabs.forEach(slab=>slabSolid(builder,slab));
+            const mesh={pos:new Float32Array(builder.pos),idx:new Uint32Array(builder.idx)};
+            return {mesh,topology:meshTopology(mesh,true)};
+          };
+          rawPieces=base.slabs.map(slab=>makeMesh([slab]));
+          const text=model.parts.find(part=>part.key==='text');
+          rawText=text ? makeMesh(text.slabs) : null;
+        } finally { CL.Clipper.CleanPolygons=clean; dropCollinear=drop; }
+        result.raw={topology:rawPieces.map(piece=>piece.topology),textTopology:rawText?.topology};
+        if(rawText && [...rawPieces,rawText].every(piece=>!piece.topology.invalid && !piece.topology.winding)) {
+          const started=performance.now(), solids=rawPieces.map(piece=>drawerMeshToSolid(engine,piece.mesh));
+          const combined=engine.Manifold.union(solids), textSolid=drawerMeshToSolid(engine,rawText.mesh);
+          const overlap=combined.intersect(textSolid), mesh={};
+          try {
+            drawerSolidToMesh(mesh,combined);
+            result.raw.union={ms:performance.now()-started,status:[...solids.map(solid=>solid.status()),
+              combined.status(),textSolid.status(),overlap.status()],overlap:overlap.volume(),
+              topology:meshTopology(mesh),triangles:mesh.idx.length/3};
+          } finally { overlap.delete(); textSolid.delete(); combined.delete(); solids.forEach(solid=>solid.delete()); }
         }
         results.push(result);
       }
