@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.10 (unreleased): Layout metadata performance
+
+- Avoid rebuilding assemblies when only the name or preset identity of an assigned row-based layout changes.
+
 ## 0.33.9 (unreleased): Default text color performance
 
 - Avoid rebuilding assemblies when a default text color is unused by their assigned designs.

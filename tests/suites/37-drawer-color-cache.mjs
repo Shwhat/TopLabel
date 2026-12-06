@@ -357,7 +357,7 @@ export const tests = {
     t.ok(result.redistributed && result.merged && result.builds === 4,
       'changing membership without merging and merging groups each rebuild the assembly');
   },
-  'unused default text colors do not rebuild assigned designs': async t => {
+  'unused text defaults and layout metadata do not rebuild assigned designs': async t => {
     await t.open(); await t.act('newProject');
     const result = await t.eval(async () => {
       const doc = drawerDefaults(), d = doc.drawers, label = newLabel();
@@ -374,6 +374,8 @@ export const tests = {
         drawerPreviewCache = null;
         const first = await buildPreviewDrawer(doc, seq, signal);
         label.text.slot = 3;
+        label.arr.id = 'custom';
+        label.arr.name = 'Renamed layout';
         divider.text.slot = 4;
         const reused = await buildPreviewDrawer(doc, seq, signal), afterReuse = builds;
         label.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'New' }] })];
@@ -392,7 +394,7 @@ export const tests = {
         drawerPreviewCache = null;
       }
     });
-    t.ok(result.reused && result.afterReuse === 1, 'unused defaults do not rebuild');
+    t.ok(result.reused && result.afterReuse === 1, 'unused defaults and layout metadata do not rebuild');
     t.ok(result.added, 'adding text invalidates the assembly');
     t.eq(result.slot, 3, 'new text inherits the current default slot');
     t.ok(result.legacyRebuilt && result.builds === 4, 'legacy layout colors remain dependencies');

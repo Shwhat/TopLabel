@@ -128,6 +128,7 @@ function omitDrawerLabelAppearance(label) {
   if (!label) return null;
   if (label.base) delete label.base.slot;
   if (label.symbol) { delete label.symbol.slot; delete label.symbol.slot2; }
+  if (Array.isArray(label.arr?.rows)) { delete label.arr.id; delete label.arr.name; }
   const groups = drawerLabelColorGroups(label);
   const text = groups.textSlots && groups.text.map(item => groups.textSlots.indexOf(item.slot || label.text?.slot));
   const mana = groups.manaSlots && groups.mana.map(symbol => groups.manaSlots.indexOf(symbol.slot));

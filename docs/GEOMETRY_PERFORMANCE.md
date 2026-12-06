@@ -64,8 +64,9 @@ GPU-buffer savings need separate measurement.
 For a row-based assembly label with no text and a divider whose text has an
 explicit slot, changing their unused default text slots caused no assembly
 rebuild in the regression test. Adding text without an explicit slot rebuilt
-the assembly and used the new default. Legacy layouts retain the default in
-the cache key because normalization can create text from it.
+the assembly and used the new default. Changing the row-based layout name and
+preset identity also retained the assembly. Legacy layouts retain these fields
+and the default in the cache key because normalization uses them.
 
 These are sums of indexed printable mesh triangles, not unique geometry,
 instanced triangles or GPU submissions. The four-label example includes
