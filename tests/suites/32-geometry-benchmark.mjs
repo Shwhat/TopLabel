@@ -1,4 +1,58 @@
 export const tests = {
+  'solid overlap audit reports cross-component intersections': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const engine = await drawerManifold();
+      const scan = meshes => {
+        const components = meshes.map((mesh, index) => {
+          const solid = drawerMeshToSolid(engine, mesh);
+          return { mesh, index, bounds: meshBounds([mesh]), solid, status: solid.status() };
+        });
+        const pairs = [];
+        try {
+          for (let i = 0; i < components.length; i++) for (let j = i + 1; j < components.length; j++) {
+            const a = components[i], b = components[j];
+            if (!['x', 'y', 'z'].every(axis => Math.min(a.bounds[axis + '1'], b.bounds[axis + '1']) >
+                Math.max(a.bounds[axis + '0'], b.bounds[axis + '0']))) continue;
+            if (a.status !== 'NoError' || b.status !== 'NoError') {
+              pairs.push({ a: a.mesh.key, ai: a.index, b: b.mesh.key, bi: b.index, statuses: [a.status, b.status], volume: null });
+              continue;
+            }
+            const intersection = a.solid.intersect(b.solid);
+            try {
+              const status = intersection.status();
+              pairs.push({ a: a.mesh.key, ai: a.index, b: b.mesh.key, bi: b.index,
+                status, volume: status === 'NoError' ? intersection.volume() : null });
+            } finally { intersection.delete(); }
+          }
+          return { statuses: components.map(c => ({ key: c.mesh.key, status: c.status })), pairs };
+        } finally { components.forEach(component => component.solid.delete()); }
+      };
+      const control = scan([
+        drawerBox('a', 'A', 1, 0, 0, 0, 10, 10, 10),
+        drawerBox('b', 'B', 1, 5, 0, 0, 15, 10, 10),
+        drawerBox('c', 'C', 1, 20, 0, 0, 30, 10, 10)
+      ]);
+      const label = newLabel();
+      label.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'Example label' }], slot: 2 })];
+      const doc = drawerDefaults();
+      Object.assign(doc.drawers, { columns: 2, rows: 2, handleSlot: 2,
+        labels: Array.from({ length: 4 }, () => ({ label: clone(label) })) });
+      syncDrawerDepth(doc.drawers);
+      const model = await buildDrawerSystem(doc);
+      const group = await drawerFuseGroup({ name: 'Drawer assembly 1-1',
+        meshes: model.meshes.filter(mesh => mesh.assemblyKey === 'drawer-1') });
+      return { control, repeated: scan(model.meshes), exported: {
+        slots: group.meshes.map(mesh => ({ key: mesh.key, slot: mesh.slot })),
+        ...scan(group.meshes)
+      } };
+    });
+    t.eq(report.control.pairs.length, 1, 'disjoint bounding boxes are excluded');
+    t.near(report.control.pairs[0].volume, 500, 1e-5, 'overlapping control solids report their intersection volume');
+    t.ok(report.repeated.pairs.length > 0, 'the repeated project has candidate component pairs');
+    console.log('        CROSS_COMPONENT_OVERLAP_AUDIT ' + JSON.stringify(report.repeated));
+    console.log('        FUSED_EXPORT_OVERLAP_AUDIT ' + JSON.stringify(report.exported));
+  },
   'mesh audit reports exact duplicate vertices and faces': async t => {
     await t.open();
     const report = await t.eval(async () => {

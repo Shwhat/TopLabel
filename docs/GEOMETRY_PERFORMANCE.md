@@ -70,6 +70,23 @@ detect partially overlapping coplanar faces, faces shared between components,
 or overlapping volumes. It is repeatable with `32-geometry-benchmark` and
 does not establish that removing these faces preserves indexed topology.
 
+A separate Manifold intersection audit of the same 2 x 2 repeated-label
+configuration found 44 component pairs with overlapping bounding boxes; all
+45 source solids and all intersections reported `NoError`. Thirty-six pairs
+had positive intersection volume above 1e-7 cubic mm: 12 front/holder,
+20 holder/holder and four handle/holder pairs. Each handle/holder intersection
+was about 6.70 cubic mm. The four label base/text intersections were within
+1.2e-14 cubic mm of zero, and four housing/tray intersections had zero volume.
+The control boxes overlapped by exactly 500 cubic mm. Bounding-box filtering
+does not detect coincident faces with no volume, and pair volumes cannot be
+summed as a total because intersections can overlap each other. The drawer
+export unions tray, front and holder solids, while handles remain separate;
+with the handle assigned to slot 2 and the body to slot 1, the fused export
+body and separate handle still intersected by 6.703 cubic mm. Both solids and
+the intersection reported `NoError`. The consequences in slicers and physical
+multi-color prints are unverified and need investigation before changing or
+removing geometry.
+
 An experimental exact-Float32-position weld on that 2 x 2 output collapsed
 878 handle faces and eight housing faces. The four welded handles and housing
 had zero invalid indexed edges and zero winding errors in `meshTopology`.
