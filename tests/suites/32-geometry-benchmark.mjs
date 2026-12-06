@@ -1,4 +1,181 @@
 export const tests = {
+  'profile isolated geometry worker startup': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const samples = [];
+      for (let i = 0; i < 5; i++) {
+        const start = performance.now();
+        await drawerGeometryWorker({}, async () => true, {}, null);
+        const empty = performance.now() - start;
+        const initialized = performance.now();
+        await drawerGeometryWorker({}, async () => { await drawerManifold(); return true; }, {}, null);
+        samples.push({ empty, initialized:performance.now() - initialized });
+      }
+      return samples;
+    });
+    console.log('        WORKER_STARTUP_PROBE ' + JSON.stringify(report));
+    t.ok(report.every(sample => Number.isFinite(sample.empty) && Number.isFinite(sample.initialized)),
+      'worker startup and engine initialization timings are available');
+  },
+  'profile handle shaping engine calls': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const engine = await drawerManifold(), originalShape = drawerShapeEdges;
+      const timing = {}, restored = [];
+      let shapeMs = 0;
+      const instrument = (object, method, label) => {
+        const original = object[method];
+        if (typeof original !== 'function') throw new Error(`Missing engine operation ${label}.`);
+        object[method] = function(...args) {
+          const started = performance.now();
+          try { return original.apply(this, args); }
+          finally {
+            const entry = timing[label] || (timing[label] = { calls:0, ms:0 });
+            entry.calls++;
+            entry.ms += performance.now() - started;
+          }
+        };
+        restored.push(() => { object[method] = original; });
+      };
+      const doc = drawerDefaults();
+      Object.assign(doc.drawers, { columns:1, rows:1, labelMode:'none', handle:'loop', autoEdges:false,
+        frontEdge:'square', frontCornerRadius:0, handleFillet:2 });
+      syncDrawerDepth(doc.drawers);
+      const sampleSolid = engine.Manifold.cube([1, 1, 1]), sampleSection = sampleSolid.slice(0.5);
+      const solidPrototype = Object.getPrototypeOf(sampleSolid), sectionPrototype = Object.getPrototypeOf(sampleSection);
+      sampleSection.delete(); sampleSolid.delete();
+      try {
+        drawerShapeEdges = async (model, d, dims, shapes) => {
+          try {
+            for (const method of ['hull', 'union']) instrument(engine.Manifold, method, `Manifold.${method}`);
+            for (const method of ['slice', 'rotate', 'intersect', 'add', 'getMesh', 'status'])
+              instrument(solidPrototype, method, `solid.${method}`);
+            for (const method of ['decompose', 'hull', 'offset', 'toPolygons'])
+              instrument(sectionPrototype, method, `section.${method}`);
+            const started = performance.now();
+            try { await drawerShapeEdgesLocal(model, d, dims, shapes); }
+            finally { shapeMs = performance.now() - started; }
+          } finally { restored.splice(0).reverse().forEach(restore => restore()); }
+        };
+        const started = performance.now(), model = await buildDrawerSystem(doc);
+        return { totalMs:performance.now() - started, shapeMs, timing,
+          triangles:meshStats(model.meshes).tris };
+      } finally {
+        drawerShapeEdges = originalShape;
+        restored.reverse().forEach(restore => restore());
+      }
+    });
+    console.log('        SHAPING_ENGINE_CALLS ' + JSON.stringify(report));
+    t.ok(report.triangles > 0 && report.timing['solid.getMesh']?.calls > 0,
+      'the sample generated meshes and measured engine evaluation');
+  },
+  'compare grouped handle fillet union': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const engine = await drawerManifold(), originalShape = drawerShapeEdges, originalUnion = engine.Manifold.union;
+      const doc = drawerDefaults(), samples = [];
+      Object.assign(doc.drawers, { columns:1, rows:1, labelMode:'none', handle:'loop', autoEdges:false,
+        frontEdge:'square', frontCornerRadius:0, handleFillet:2 });
+      syncDrawerDepth(doc.drawers);
+      const run = async grouped => {
+        let shapeMs = 0, groupCount = 0;
+        drawerShapeEdges = async (model, d, dims, shapes) => {
+          if (grouped) engine.Manifold.union = solids => {
+            if (solids.length < 4) return originalUnion(solids);
+            groupCount++;
+            const left = originalUnion(solids.filter((_, i) => i % 2 === 0));
+            const right = originalUnion(solids.filter((_, i) => i % 2 === 1));
+            try { return originalUnion([left, right]); }
+            finally { left.delete(); right.delete(); }
+          };
+          const started = performance.now();
+          try { await drawerShapeEdgesLocal(model, d, dims, shapes); }
+          finally { shapeMs = performance.now() - started; engine.Manifold.union = originalUnion; }
+        };
+        const model = await buildDrawerSystem(doc);
+        return { mesh:model.meshes.find(mesh => mesh.key === 'handle-1'), shapeMs, groupCount };
+      };
+      try {
+        for (let i = 0; i < 3; i++) {
+          let baseline, grouped;
+          if (i % 2) { grouped = await run(true); baseline = await run(false); }
+          else { baseline = await run(false); grouped = await run(true); }
+          const a = drawerMeshToSolid(engine, baseline.mesh), b = drawerMeshToSolid(engine, grouped.mesh);
+          const missing = a.subtract(b), added = b.subtract(a);
+          try {
+            const same = baseline.mesh.pos.length === grouped.mesh.pos.length &&
+              baseline.mesh.idx.length === grouped.mesh.idx.length &&
+              baseline.mesh.pos.every((value, j) => Object.is(value, grouped.mesh.pos[j])) &&
+              baseline.mesh.idx.every((value, j) => value === grouped.mesh.idx[j]);
+            samples.push({ baselineMs:baseline.shapeMs, groupedMs:grouped.shapeMs, groups:grouped.groupCount,
+              same, baselineTriangles:baseline.mesh.idx.length / 3, groupedTriangles:grouped.mesh.idx.length / 3,
+              topology:[meshTopology(baseline.mesh), meshTopology(grouped.mesh)],
+              status:[a.status(), b.status(), missing.status(), added.status()],
+              missing:missing.volume(), added:added.volume() });
+          } finally { missing.delete(); added.delete(); a.delete(); b.delete(); }
+        }
+      } finally { drawerShapeEdges = originalShape; engine.Manifold.union = originalUnion; }
+      return samples;
+    });
+    console.log('        GROUPED_FILLET_UNION_EXPERIMENT ' + JSON.stringify(report));
+    t.ok(report.every(sample => sample.groups === 1), 'each candidate grouped the handle fillet layers');
+  },
+  'compare whole-foot fillet hulls': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const e = await drawerManifold(), M = e.Manifold, originalShape = drawerShapeEdges;
+      const doc = drawerDefaults();
+      Object.assign(doc.drawers, { columns:1, rows:1, labelMode:'none', handle:'loop', autoEdges:false,
+        frontEdge:'square', frontCornerRadius:0, handleFillet:2 });
+      syncDrawerDepth(doc.drawers);
+      const run = async candidate => {
+        let shapeMs = 0;
+        drawerShapeEdges = async (model, d, dims, shapes) => {
+          const started = performance.now();
+          if (!candidate) { await drawerShapeEdgesLocal(model, d, dims, shapes); shapeMs = performance.now() - started; return; }
+          const s = shapes[0], fillet = d.handleFillet, temp = [], keep = item => { temp.push(item); return item; };
+          try {
+            const flat = drawerFrontRing(s, s.edge);
+            const clip = keep(M.hull([...flat.map(([x,z]) => [x,s.yf-fillet-1,z]), ...flat.map(([x,z]) => [x,s.yf+0.05,z])]));
+            const mesh = model.meshes.find(item => item.key === 'handle-1');
+            const solid = keep(drawerMeshToSolid(e, mesh)), turned = keep(solid.rotate([90,0,0])), sections = [];
+            for (let k = 0; k <= 16; k++) {
+              const t = fillet * k / 16, offset = fillet - Math.sqrt(Math.max(0, fillet * fillet - (fillet - t) ** 2));
+              const section = keep(turned.slice(s.yf - t)), rings = [];
+              for (const part of section.decompose()) {
+                keep(part);
+                if (part.area() < 1e-6) continue;
+                const hull = keep(part.hull()), outline = offset > 1e-6 ? keep(hull.offset(offset, 'Round', 2, 48)) : hull;
+                rings.push(outline.toPolygons()[0].map(([x,y]) => [x,s.yf-t,-y]));
+              }
+              rings.sort((a,b) => a.reduce((sum,p) => sum+p[0], 0) / a.length - b.reduce((sum,p) => sum+p[0], 0) / b.length);
+              sections.push(rings);
+            }
+            if (sections.some(rings => rings.length !== sections[0].length)) throw new Error('Fillet section counts differ.');
+            const feet = sections[0].map((first, i) => keep(M.hull(
+              first.map(([x,y,z]) => [x,y+0.05,z]).concat(...sections.map(rings => rings[i])))));
+            drawerSolidToMesh(mesh, keep(solid.add(keep(keep(M.union(feet)).intersect(clip)))));
+          } finally { temp.reverse().forEach(item => item.delete()); shapeMs = performance.now() - started; }
+        };
+        const model = await buildDrawerSystem(doc);
+        return { mesh:model.meshes.find(mesh => mesh.key === 'handle-1'), shapeMs };
+      };
+      try {
+        const baseline = await run(false), candidate = await run(true);
+        const a = drawerMeshToSolid(e, baseline.mesh), b = drawerMeshToSolid(e, candidate.mesh);
+        const missing = a.subtract(b), added = b.subtract(a);
+        try {
+          return { baselineMs:baseline.shapeMs, candidateMs:candidate.shapeMs,
+            baselineTriangles:baseline.mesh.idx.length / 3, candidateTriangles:candidate.mesh.idx.length / 3,
+            topology:[meshTopology(baseline.mesh), meshTopology(candidate.mesh)],
+            status:[a.status(), b.status(), missing.status(), added.status()],
+            missing:missing.volume(), added:added.volume() };
+        } finally { missing.delete(); added.delete(); a.delete(); b.delete(); }
+      } finally { drawerShapeEdges = originalShape; }
+    });
+    console.log('        WHOLE_FOOT_HULL_EXPERIMENT ' + JSON.stringify(report));
+    t.ok(report.status.every(status => status === 'NoError'), 'the sampled solids support a difference comparison');
+  },
   'label text edits profile repeated ring construction': async t => {
     await t.open();
     const report = await t.eval(async () => {

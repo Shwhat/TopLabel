@@ -130,6 +130,31 @@ These stages do not include every operation, and worker time includes more
 than Boolean computation. The worker's handle fillet uses 16 sampled layers
 and 48-segment round offsets, followed by hulls and Boolean unions.
 
+On the same headless host, five isolated worker starts took 7.7 to 9.2 ms
+without engine initialization and 12.6 to 14.0 ms including initialization.
+This is not process-cold startup and excludes real geometry and message payloads.
+A local main-thread profile of one square-front drawer with a 2 mm loop
+fillet took 203.8 ms in shaping: 35 hull calls took 16.4 ms in total and
+the single `getMesh` call took 174.2 ms. Manifold evaluates operations lazily,
+so `getMesh` includes evaluation and mesh extraction; it is not a pure
+Boolean duration. The profile does not time the production worker itself.
+
+An alternating test-only comparison grouped the two loop feet's 34 fillet
+layers before the final union. Three original shaping samples took 202.5,
+175.2 and 175.6 ms versus 179.4, 176.8 and 178.1 ms with grouping. The
+sampled handle arrays were byte-identical, indexed topology was valid and
+the measured Boolean differences were zero. There is no consistent speedup
+in these samples, so production keeps the original union. Other handles and
+dimensions were not tested by this experiment.
+
+A separate test-only shortcut replaced the individual layer hulls with one
+convex hull per handle foot. In one loop sample it cut shaping from 201.9 to
+19.0 ms and triangles from 7,642 to 2,638, but the result added 45.022 cubic
+mm and removed 0.0000015 cubic mm relative to the original. Both indexed
+meshes and the Manifold difference operations reported valid status. The
+large extra volume changes the intended fillet, so this shortcut is rejected
+and is not used in production.
+
 An indexed-face scan of that build found no duplicate faces with identical
 vertex indices. It counted eight housing faces and 880 handle faces with
 cross-product magnitude below `1e-10` square mm, a near-zero-area test on
