@@ -771,7 +771,7 @@ export const tests = {
           const offset = position.toArray();
           for (let i=0;i<p.count;i++) for (let axis=0;axis<3;axis++) {
             maxVertexDifference = Math.max(maxVertexDifference,
-              Math.abs(Math.fround(p.array[i*3+axis]+offset[axis])-mesh.pos[i*3+axis]));
+              Math.abs(Math.fround(p.array[i*3+axis]+Math.fround(offset[axis]))-mesh.pos[i*3+axis]));
           }
           const separate = new THREE.BufferGeometry();
           separate.setAttribute('position', new THREE.BufferAttribute(mesh.pos, 3));
@@ -802,7 +802,9 @@ export const tests = {
     });
     t.eq(report.trays, 4, 'four tray previews');
     t.eq(report.sharedGeometries, 1, 'four tray previews share one geometry');
-    t.ok(report.maxVertexDifference <= 0.0001 && report.changedHits === 0, 'shared previews retain their sampled positions and picking');
+    t.ok(report.maxVertexDifference <= 0.0001 && report.changedHits === 0 &&
+      report.maxHitDistanceDifference <= 0.0001 && report.meanPixelDifference < 0.1,
+      'shared previews retain their sampled positions, picking and pixels');
     console.log('        SHARED_TRAY_PREVIEW_EXPERIMENT ' + JSON.stringify(report));
   },
   'tray preview sharing reports scene reconstruction cost': async t => {
@@ -829,6 +831,102 @@ export const tests = {
     t.ok(Object.values(report).every(samples => samples.length === 6 && samples.every(value => value >= 0)),
       'both preview representations report six reconstruction samples');
     console.log('        SHARED_TRAY_RECONSTRUCTION_PROFILE ' + JSON.stringify(report));
+  },
+  'repeated label preview experiment measures translated buffer sharing': async t => {
+    await t.open();
+    await t.act('newDrawers');
+    const report = await t.eval(async () => {
+      const previous = { doc:VIEW_DOC, model:VIEW_MODEL, meshes:VIEW_MESHES,
+        position:V3.camera.position.clone(), target:V3.controls.target.clone(), fitted:V3.fitted };
+      const label = newLabel();
+      label.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns:2, rows:2, labels:Array.from({ length:4 }, () => ({ label:clone(label) })) });
+      syncDrawerDepth(d);
+      const model = await buildDrawerSystem(doc), renderer = V3.renderer;
+      const target = new THREE.WebGLRenderTarget(320,192), oldTarget = renderer.getRenderTarget(), original = [], created = [];
+      const sample = () => {
+        V3.scene.updateMatrixWorld(true);
+        const pixels = new Uint8Array(320*192*4), hits = [], ray = new THREE.Raycaster();
+        renderer.setRenderTarget(target); renderer.render(V3.scene,V3.camera);
+        renderer.readRenderTargetPixels(target,0,0,320,192,pixels);
+        for(let y=0;y<13;y++) for(let x=0;x<21;x++) {
+          ray.setFromCamera(new THREE.Vector2((x+0.5)*2/21-1,1-(y+0.5)*2/13),V3.camera);
+          const hit=ray.intersectObjects(V3.group.children,false)[0];
+          hits.push(hit ? { key:hit.object.userData.key, distance:hit.distance } : null);
+        }
+        return { pixels,hits,calls:renderer.info.render.calls };
+      };
+      try {
+        VIEW_DOC=doc; VIEW_MODEL=model; VIEW_MESHES=drawerPreviewMeshes(model,d);
+        draw3D(); fit3D();
+        const after=sample(), groups=new Map();
+        for(const child of V3.group.children) {
+          if(child.userData.previewSource?.role!=='label') continue;
+          const key=child.userData.key.replace(/^label-\d+-/,'');
+          if(!groups.has(key)) groups.set(key,[]);
+          groups.get(key).push(child);
+        }
+        let maxVertexDifference=0, bytesBefore=0, bytesAfter=0;
+        const bytes=geometry=>Object.values(geometry.attributes).reduce((sum,attribute)=>sum+attribute.array.byteLength,0)
+          +(geometry.index?.array.byteLength||0);
+        for(const children of groups.values()) {
+          bytesAfter += [...new Set(children.map(child => child.geometry))].reduce((sum,geometry)=>sum+bytes(geometry),0);
+          for(const child of children) {
+            const geometry=child.geometry, pos=geometry.getAttribute('position'), mesh=child.userData.previewMesh;
+            original.push({child,geometry,position:child.position.clone()});
+            const offset=child.position.toArray();
+            for(let i=0;i<pos.count;i++) for(let axis=0;axis<3;axis++)
+              maxVertexDifference=Math.max(maxVertexDifference,
+                Math.abs(Math.fround(pos.array[i*3+axis]+Math.fround(offset[axis]))-mesh.pos[i*3+axis]));
+            const separate=new THREE.BufferGeometry();
+            separate.setAttribute('position',new THREE.BufferAttribute(mesh.pos,3));
+            separate.setIndex(new THREE.BufferAttribute(mesh.idx,1));
+            bytesBefore+=bytes(separate); created.push(separate);
+            child.geometry=separate; child.position.set(0,0,0);
+          }
+        }
+        const before=sample();
+        let pixelDifference=0, changedHits=0, maxHitDistanceDifference=0;
+        for(let i=0;i<before.pixels.length;i++) pixelDifference+=Math.abs(before.pixels[i]-after.pixels[i]);
+        for(let i=0;i<before.hits.length;i++) {
+          const a=before.hits[i], b=after.hits[i];
+          if(a?.key!==b?.key) changedHits++;
+          else if(a&&b) maxHitDistanceDifference=Math.max(maxHitDistanceDifference,Math.abs(a.distance-b.distance));
+        }
+        const sharedGeometries=[...groups.values()].map(children=>new Set(children.map(child=>
+          original.find(item=>item.child===child).geometry)).size);
+        const sharing=sharedPreviewGeometry, view=VIEW_MESHES, reconstruction={separate:[],shared:[]};
+        renderer.setRenderTarget(oldTarget);
+        try {
+          for(let i=0;i<6;i++) for(const mode of i%2 ? ['shared','separate'] : ['separate','shared']) {
+            VIEW_MESHES=view.map(mesh=>({...mesh}));
+            sharedPreviewGeometry=mode==='shared'?sharing:mesh=>
+              (mesh.previewSource || mesh).role==='label' ? null : sharing(mesh);
+            const started=performance.now(); draw3D();
+            reconstruction[mode].push(performance.now()-started);
+          }
+        } finally {
+          sharedPreviewGeometry=sharing; VIEW_MESHES=view;
+        }
+        return { groups:[...groups.values()].map(children=>children.length),
+          sharedGeometries,maxVertexDifference,reconstruction,
+          changedHits,maxHitDistanceDifference,meanPixelDifference:pixelDifference/before.pixels.length,
+          callsBefore:before.calls,callsAfter:after.calls,bytesBefore,bytesAfter };
+      } finally {
+        original.forEach(({child,geometry,position})=>{child.geometry=geometry;child.position.copy(position);});
+        created.forEach(geometry=>geometry.dispose());
+        VIEW_DOC=previous.doc; VIEW_MODEL=previous.model; VIEW_MESHES=previous.meshes;
+        V3.camera.position.copy(previous.position); V3.controls.target.copy(previous.target); V3.fitted=previous.fitted;
+        renderer.setRenderTarget(oldTarget); target.dispose(); draw3D();
+      }
+    });
+    t.eq(report.groups, [4,4], 'four copies of both label parts are measured');
+    t.eq(report.sharedGeometries, [1,1], 'each repeated label part shares its geometry');
+    t.ok(report.maxVertexDifference <= 0.0001 && report.changedHits === 0 &&
+      report.maxHitDistanceDifference <= 0.0001 && report.meanPixelDifference < 0.1,
+      'sampled coordinates, picking and pixels are retained');
+    console.log('        SHARED_LABEL_PREVIEW_EXPERIMENT ' + JSON.stringify(report));
   },
   'holder batching experiment reports preview fidelity and draw calls': async t => {
     await t.open();

@@ -1,4 +1,75 @@
 export const tests = {
+  'repeated label previews share only matching geometry and remain independently positioned': async t => {
+    await t.open(); await t.act('newDrawers');
+    const result = await t.eval(async () => {
+      const label = newLabel();
+      label.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      const different = clone(label);
+      different.arr.rows[0].items[0].lines[0].text = 'Different label';
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns:3, rows:1,
+        labels:[{label:clone(label)},{label:clone(label)},{label:different}] });
+      syncDrawerDepth(d);
+      const model = await buildDrawerSystem(doc), original = { doc:VIEW_DOC,model:VIEW_MODEL,meshes:VIEW_MESHES,
+        preview:clone(PROJECT.preview) };
+      try {
+        VIEW_DOC=doc; VIEW_MODEL=model; VIEW_MESHES=drawerPreviewMeshes(model,d); draw3D();
+        const child = key => V3.group.children.find(item => item.userData.key === key);
+        const first=child('label-1-text'), second=child('label-2-text'), third=child('label-3-text');
+        const source=model.meshes.filter(mesh=>mesh.role==='label'), before=crc32(stlBinary(source));
+        const shared=first.geometry===second.geometry, distinct=second.geometry!==third.geometry;
+        const independent=source.every((mesh,i)=>source.every((other,j)=>i===j||
+          (mesh.pos!==other.pos && mesh.idx!==other.idx)));
+        const old=VIEW_MESHES.find(mesh=>mesh.key==='label-2-text');
+        const moved=positionPreviewMesh(old.previewSource,old.previewOffset[1]-30,old.previewOffset[2]);
+        VIEW_MESHES=VIEW_MESHES.map(mesh=>mesh===old?moved:mesh);
+        moved.slot=3; draw3D();
+        const updated=child('label-2-text'), positions=updated.geometry.getAttribute('position').array;
+        const offset=updated.position.toArray();
+        let difference=0;
+        for(let i=0;i<positions.length;i++)
+          difference=Math.max(difference,Math.abs(Math.fround(positions[i]+Math.fround(offset[i%3]))-moved.pos[i]));
+        PROJECT.preview.drawers['1-1']={opening:{unit:'percent',value:25}};
+        refreshPreviewPlacement();
+        const placed=child('label-1-text'), placedMesh=VIEW_MESHES.find(mesh=>mesh.key==='label-1-text');
+        const placedPos=placed.geometry.getAttribute('position').array, placedOffset=placed.position.toArray();
+        let placementDifference=0;
+        for(let i=0;i<placedPos.length;i++)
+          placementDifference=Math.max(placementDifference,Math.abs(Math.fround(placedPos[i]+Math.fround(placedOffset[i%3]))-placedMesh.pos[i]));
+        const sharedGeometry=placed.geometry;
+        let disposed=0;
+        sharedGeometry.addEventListener('dispose',()=>disposed++);
+        LAYERS_OFF.add('label-1-text'); draw3D();
+        const retained=child('label-2-text').geometry===sharedGeometry && disposed===0;
+        LAYERS_OFF.add('label-2-text'); draw3D();
+        const released=disposed===1;
+        LAYERS_OFF.delete('label-1-text'); LAYERS_OFF.delete('label-2-text'); draw3D();
+        const supports=supportsIndexedPreview;
+        let fallback;
+        try {
+          supportsIndexedPreview=()=>false; draw3D();
+          fallback=child('label-1-text').geometry===child('label-2-text').geometry &&
+            !child('label-1-text').geometry.index && !!child('label-1-text').geometry.getAttribute('normal');
+        } finally {
+          supportsIndexedPreview=supports; draw3D();
+        }
+        return { shared,distinct,independent,difference,
+          stillShared:first.geometry===updated.geometry,
+          differentMaterial:first.material.color.getHex()!==updated.material.color.getHex(),
+          placementDifference,retained,released,fallback,
+          sameExport:before===crc32(stlBinary(source)) };
+      } finally {
+        PROJECT.preview=original.preview;
+        VIEW_DOC=original.doc; VIEW_MODEL=original.model; VIEW_MESHES=original.meshes; draw3D();
+      }
+    });
+    t.ok(result.shared && result.distinct && result.independent, 'only matching label parts share preview geometry');
+    t.ok(result.stillShared && result.difference <= 0.0001 && result.differentMaterial,
+      'position and material remain independent');
+    t.ok(result.placementDifference <= 0.0001 && result.retained && result.released && result.fallback,
+      'preview placement stays accurate, the last visible user releases geometry, and the fallback shares safely');
+    t.ok(result.sameExport, 'preview changes do not modify printable meshes');
+  },
   'inactive magnet dimensions reuse the printable tray template': async t => {
     await t.open();
     const result = await t.eval(async () => {

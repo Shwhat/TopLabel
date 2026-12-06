@@ -1228,7 +1228,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
         drawerDividerCache = { key, library, uploads, failures, meshes: dividerMeshes };
     }
   }
-  const shapes=[], knobMounts=[], labelMeshes=new Map(), edge=drawerFrontEdge(d);
+  const shapes=[], knobMounts=[], labelMeshes=new Map(), labelPreviewTemplates=new Map(), edge=drawerFrontEdge(d);
   if (d.housing === 'single') {
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
@@ -1377,7 +1377,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     const saved=selection && (selection.label || (projectLabels||{})[selection.labelId]);
     if(selection && !saved) model.warnings.push(`The label chosen for drawer ${suffix} is no longer in the project. Choose another label.`);
     if(d.labelMode!=='none'){
-      let labelW=d.labelWidth,labelH=d.labelHeight,labelDoc=null,meshes=[];
+      let labelW=d.labelWidth,labelH=d.labelHeight,labelDoc=null,meshes=[],meshSources=[];
       if(saved){
         labelDoc=normalizeLabel(clone(saved));
         if (drawerToploaderLocked(d)) fitDocumentToDrawer(labelDoc,d,!!labelDoc.drawerFitReference);
@@ -1400,6 +1400,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
           if(library===LIB && uploads===UPLOADS && failures===assetLoadFailures &&
               key===JSON.stringify([labelDoc,SAVED.presets?.shortNames])) labelMeshes.set(key,template);
         }
+        meshSources=template;
         meshes=template.map(m=>({...m,pos:m.pos.slice(),idx:m.idx.slice()}));
         labelW=Number(labelDoc.size.w); labelH=Number(labelDoc.size.h);
       }
@@ -1429,7 +1430,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
         throw new Error(`The label or holder and handle overlap on drawer ${suffix}. Move or resize one of them.`);
       }
       if(saved&&meshes.length){
-        for(const m of meshes){
+        for(const [index,m] of meshes.entries()){
           const pos=m.pos;
           for(let k=0;k<pos.length;k+=3){
             const x=pos[k],y=pos[k+1],z=pos[k+2], raised=Math.max(0,z-labelDoc.size.t);
@@ -1439,6 +1440,15 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
           m.key=`label-${i+1}-${m.key}`;m.name=`${m.name} ${suffix}`;
           m.assemblyKey=`label-${i+1}`;
           m.assemblyName=`Removable label ${suffix}`;
+          if (m.pos.length >= 3 && m.idx.length) {
+            let template=labelPreviewTemplates.get(meshSources[index]);
+            if (!template) {
+              template={pos:m.pos,idx:m.idx};
+              labelPreviewTemplates.set(meshSources[index],template);
+            }
+            const offset=[m.pos[0]-template.pos[0],m.pos[1]-template.pos[1],m.pos[2]-template.pos[2]];
+            DRAWER_PREVIEW_TEMPLATES.set(m,{template,pos:m.pos,idx:m.idx,offset});
+          }
           drawerAddPart(model,m,1,'label');
         }
         if(d.labelMode==='holder') addDrawerLabelHolder(model,i+1,suffix,centerX-availW/2,labelCenterZ-availH/2,availW,availH,frontY,slotDepth,holderLip,holderGap,Math.min(0.2,d.wall/2),d.holderLipWidth,insetHolder?{x0:frontX0,x1:frontX1,z0:frontZ0,backY:oy-holderBack}:null);

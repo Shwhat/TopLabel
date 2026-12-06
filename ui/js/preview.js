@@ -163,14 +163,18 @@ function refreshPreviewPlacement() {
   for (const child of V3.group.children) {
     const mesh = meshes.get(child.userData.previewSource);
     if (!mesh) continue;
-    if (child.userData.previewShared && !sharedPreviewGeometry(mesh)) {
-      draw3D();
-      return;
+    if (child.userData.previewShared) {
+      const shared = sharedPreviewGeometry(mesh);
+      if (!shared) {
+        draw3D();
+        return;
+      }
+      child.position.fromArray(shared.offset);
+      continue;
     }
     const offset = mesh.previewOffset || [0, 0, 0];
     const original = child.userData.previewOffset;
-    const base = child.userData.previewBasePosition;
-    child.position.set(base[0] + offset[0] - original[0], base[1] + offset[1] - original[1], base[2] + offset[2] - original[2]);
+    child.position.set(offset[0] - original[0], offset[1] - original[1], offset[2] - original[2]);
   }
   paint3D();
 }

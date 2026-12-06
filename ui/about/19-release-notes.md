@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.19 (unreleased): Repeated label preview buffers
+
+- Share preview geometry for matching labels assigned to multiple drawers without changing printable parts.
+
 ## 0.33.18 (unreleased): Repeated tray preview buffers
 
 - Share preview geometry between matching drawer trays while keeping their positions, visibility and printable meshes independent.

@@ -29,7 +29,7 @@ export const tests = {
         const mesh = VIEW_MESHES.find(item => (item.previewSource || item) === child.userData.previewSource);
         const positions = child.geometry.getAttribute("position").array, offset = child.position.toArray();
         for (let i=0;i<positions.length;i++)
-          maxDifference = Math.max(maxDifference, Math.abs(Math.fround(positions[i]+offset[i%3])-mesh.pos[i]));
+          maxDifference = Math.max(maxDifference, Math.abs(Math.fround(positions[i]+Math.fround(offset[i%3]))-mesh.pos[i]));
       }
       return { maxDifference, same:trays.every(child => child.geometry === sharedTrayGeometry),
         source:crc32(stlBinary(VIEW_MODEL.meshes)) };
@@ -61,6 +61,14 @@ export const tests = {
       }
     });
     t.ok(Object.values(invalidation).every(Boolean), "changed mesh arrays and out-of-tolerance positions do not share the template");
+    const gpuRounding = await t.eval(() => {
+      const x=-113.65045166015625, offset=2247.0177360729517;
+      const template={pos:new Float32Array([x,0,0]),idx:new Uint32Array([0,0,0])};
+      const source={pos:new Float32Array([x+offset,0,0]),idx:template.idx.slice()};
+      DRAWER_PREVIEW_TEMPLATES.set(source,{template,pos:source.pos,idx:source.idx,offset:[offset,0,0]});
+      return sharedPreviewGeometry(source) === null;
+    });
+    t.ok(gpuRounding, "float32 matrix rounding beyond the position bound disables sharing");
     const lifecycle = await t.eval(() => {
       const trays = () => V3.group.children.filter(child => child.userData.previewSource?.role === "tray");
       const geometry = trays()[0].geometry, keys = trays().map(child => child.userData.key);

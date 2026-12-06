@@ -568,7 +568,7 @@ function sharedPreviewGeometry(mesh) {
   const previewOffset = mesh.previewOffset || [0,0,0];
   const offset = shared.offset.map((value, axis) => value + previewOffset[axis]);
   for (let i=0;i<mesh.pos.length;i++) {
-    if (Math.abs(Math.fround(shared.template.pos[i] + offset[i%3]) - mesh.pos[i]) > 0.0001) return null;
+    if (Math.abs(Math.fround(shared.template.pos[i] + Math.fround(offset[i%3])) - mesh.pos[i]) > 0.0001) return null;
   }
   const result = { template:shared.template, offset, pos:mesh.pos };
   SHARED_PREVIEW_GEOMETRIES.set(mesh, result);
@@ -646,18 +646,16 @@ function draw3D() {
       if (needsUpdate) material.needsUpdate = true;
       mesh.userData.key = m.key;
       mesh.geometry = ng;
-      mesh.userData.previewBasePosition = shared ? shared.offset : [0,0,0];
       mesh.userData.previewShared = !!shared;
-      mesh.position.fromArray(mesh.userData.previewBasePosition);
+      mesh.position.fromArray(shared ? shared.offset : [0,0,0]);
     } else {
       const child = new THREE.Mesh(ng, new THREE.MeshStandardMaterial(options));
       child.userData.key = m.key;
       child.userData.previewMesh = m;
       child.userData.previewSource = m.previewSource || m;
       child.userData.previewOffset = m.previewOffset || [0,0,0];
-      child.userData.previewBasePosition = shared ? shared.offset : [0,0,0];
       child.userData.previewShared = !!shared;
-      child.position.fromArray(child.userData.previewBasePosition);
+      child.position.fromArray(shared ? shared.offset : [0,0,0]);
       V3.group.add(child);
     }
   }

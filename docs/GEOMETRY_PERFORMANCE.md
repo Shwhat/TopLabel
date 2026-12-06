@@ -128,7 +128,9 @@ those preview attributes, a 75 percent reduction. Printable mesh arrays remain
 independent and are not included in this saving; GPU allocation is not directly
 measured. Each tray keeps its own transform, material and visibility. A preview
 is eligible only when its source arrays are unchanged and the transformed
-coordinates match within 0.0001 mm; preview placement rechecks this bound.
+model-space coordinates match within 0.0001 mm after float32 transform-offset
+rounding; preview placement rechecks this bound. This is not a bound on
+subsequent view and projection arithmetic.
 Modified trays, such as a purchased knob mount cut into the tray, fall back
 to independent geometry. The renderer disposes shared geometry after its last
 visible user and preserves the non-indexed fallback.
@@ -149,6 +151,25 @@ matched the SwiftShader sample. Six alternating scene-reconstruction samples
 took 21.4, 19.9, 20.4, 19.1, 20.1 and 19.6 ms with separate geometry versus
 22.0, 19.9, 18.4, 18.0, 18.2 and 18.1 ms with sharing. These samples include
 the whole scene and do not measure display presentation or GPU memory.
+
+For a 2 x 2 assembly with four identical text labels, sharing each of the
+two repeated label-part preview geometries reduced their position and index
+attribute totals from 729,024 to 182,256 bytes. Printable arrays remain
+independent. In the 320 x 192 comparison, mean absolute channel difference
+was 0.000016 on a 0 to 255 scale, all 273 sampled picked part keys matched,
+and the largest sampled hit-distance difference was 0.000004 mm. Draw calls
+remained 89. Six alternating full-scene reconstruction samples took 32.0,
+39.7, 39.4, 39.0, 39.3 and 39.0 ms with independent label preview geometry,
+versus 39.9, 39.0, 40.1, 39.2, 38.8 and 39.1 ms with sharing. These are
+SwiftShader headless samples, not input-to-display or GPU-memory measurements;
+they show no consistent reconstruction speedup.
+
+On the RTX 3080 through Direct3D 11, the repeated-label sample retained the
+same attribute totals and picked part keys. Mean pixel-channel difference was
+0.011 on a 0 to 255 scale, and the maximum sampled hit-distance difference was
+0.000004 mm. Six reconstruction samples took 18.7 to 20.9 ms with independent
+label geometry and 18.3 to 20.3 ms with sharing. These are headless samples,
+not display-presentation or GPU-memory measurements.
 
 For a row-based assembly label with no text and a divider whose text has an
 explicit slot, changing their unused default text slots caused no assembly
