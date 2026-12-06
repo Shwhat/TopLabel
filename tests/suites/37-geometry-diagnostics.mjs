@@ -22,6 +22,14 @@ export const tests = {
     t.ok(changed.caches.labelPreview.misses > 0, 'geometry changes report a cache miss');
     t.ok(changed.timings.labelGenerationAndMeshing.count > 0 && changed.timings.labelGenerationAndMeshing.lastMs >= 0,
       'label generation and meshing are timed');
+    const booleans = await t.eval(() => {
+      window.forgeGeometryDiagnostics.reset();
+      const a = gRect(20, 20), b = gRect(10, 10);
+      gUnion(a); gDiff(a, b); gInter(a, b);
+      return window.forgeGeometryDiagnostics.snapshot().timings;
+    });
+    for (const operation of ['polygonUnion', 'polygonDifference', 'polygonIntersection'])
+      t.ok(booleans[operation].count === 1 && booleans[operation].lastMs >= 0, `${operation} is measured independently`);
     await t.act('newDrawers');
     const drawer = await t.eval(() => window.forgeGeometryDiagnostics.snapshot());
     t.ok(drawer.timings.trayTrimWorker.count > 0 && drawer.timings.shapeWorker.count > 0, 'worker stages are timed');

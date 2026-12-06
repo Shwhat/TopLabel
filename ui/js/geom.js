@@ -4,10 +4,15 @@ const GU = 1000; // units per millimetre
 const CL = ClipperLib;
 
 function clip(type, subj, clipPaths, fill = CL.PolyFillType.pftNonZero) {
+  const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const c = new CL.Clipper(); const out = new CL.Paths();
   if (subj && subj.length) c.AddPaths(subj, CL.PolyType.ptSubject, true);
   if (clipPaths && clipPaths.length) c.AddPaths(clipPaths, CL.PolyType.ptClip, true);
   c.Execute(type, out, fill, fill);
+  if (GEOMETRY_DIAGNOSTICS) {
+    const operation = type === CL.ClipType.ctUnion ? 'polygonUnion' : type === CL.ClipType.ctDifference ? 'polygonDifference' : 'polygonIntersection';
+    geometryDiagnosticDuration(operation, started);
+  }
   return out;
 }
 const gUnion = (a, fill) => clip(CL.ClipType.ctUnion, a, null, fill);

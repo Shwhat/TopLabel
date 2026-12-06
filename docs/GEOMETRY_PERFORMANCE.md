@@ -220,13 +220,15 @@ Open the application with `?geometryDiagnostics=1`, then call
 `window.forgeGeometryDiagnostics.snapshot()` in the browser console.
 `reset()` clears the counters. The snapshot reports printable triangle and
 vertex totals and per-mesh counts, cache hits and misses with broad causes,
-generation and worker elapsed times, last-frame submissions and draw calls,
+generation and worker elapsed times, 2D polygon union, difference and
+intersection timings through `clip`, last-frame submissions and draw calls,
 renderer resources, and render CPU time. Buffer byte counts are estimates;
 the browser does not expose actual GPU memory, and JavaScript heap size is
 available only in browsers that expose it. The recent paint-rate estimate is
 based on consecutive application paints, not display FPS, and is unavailable
 when the event-driven renderer is idle. Worker times include startup and
-messaging rather than isolating Boolean operations. Diagnostics are disabled
+messaging rather than isolating 3D Boolean operations. Polygon timing excludes
+direct Clipper calls, offsets and stroke operations. Diagnostics are disabled
 unless explicitly requested.
 
 Remaining work includes the rest of the dependency graph, distinct preview
