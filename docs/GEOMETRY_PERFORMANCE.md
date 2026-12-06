@@ -437,6 +437,10 @@ indexed drawer rotation samples were all approximately 60 callbacks per
 second, and text input reuse samples were 88.5, 72.5 and 74.3 ms, then
 91.3, 74.8 and 74.1 ms. The earlier 263.3 ms outlier remains unexplained;
 these few samples do not establish a worst-case bound.
+The 66 focused preview, worker and cache tests also passed on this renderer.
+Indexed versus non-indexed label, drawer and textured-card comparisons had
+mean absolute channel differences below 0.00003 out of 255 and matching
+sampled raycasts; this is not a comprehensive device compatibility test.
 
 A test-only batching experiment combined opaque holder meshes with the same
 drawer key in a 2 x 2 preview. It reduced draw calls from 84 to 64 while
