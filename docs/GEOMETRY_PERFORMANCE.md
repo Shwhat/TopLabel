@@ -174,8 +174,8 @@ template is also retained across drawer builds; document, short-name and
 asset changes invalidate it, while placed meshes remain independent. Other
 components are still rebuilt. Standalone label and divider previews retain
 one model and mesh set each. An unchanged document, a base, symbol or grid
-filament change, or a filament change shared by all text items or all mana
-symbols reuses that geometry. Changes that split or merge text or mana
+filament change, a filament change shared by all text items, or a mana color
+change that preserves its grouping reuses that geometry. Changes that split or merge text or mana
 filament groups still trigger a rebuild, as do mana color changes when existing
 warnings name the old slot.
 An eight-entry least-recently-used text-outline cache also retains unchanged

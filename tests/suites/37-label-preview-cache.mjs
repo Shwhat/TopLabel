@@ -536,6 +536,17 @@ export const tests = {
           mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
           mesh.pos.every((value, j) => value === other.pos[j]) && mesh.idx.every((value, j) => value === other.idx[j]);
       });
+      doc.arr.rows[0].items[0].syms[0].slot = 1;
+      doc.arr.rows[0].items[0].syms[1].slot = 3;
+      const swapped = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const swappedFresh = partMeshes(await buildLabel(doc));
+      const swappedEqual = swappedFresh.length === swapped.meshes.length && swappedFresh.every((mesh, i) => {
+        const other = swapped.meshes[i];
+        return mesh.key === other.key && mesh.name === other.name && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => value === other.pos[j]) && mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      doc.arr.rows[0].items[0].syms[0].slot = 3;
       doc.arr.rows[0].items[0].syms[1].slot = 3;
       doc.depth.symbol.engrave = true;
       const engraved = await buildPreviewLabel(doc, BUILD_SEQ, signal);
@@ -543,19 +554,21 @@ export const tests = {
       const engravedCached = await buildPreviewLabel(doc, BUILD_SEQ, signal);
       const engravedFresh = await buildLabel(doc);
       return { reused: cached === initial, equal, slots, splitRebuilt: split !== cached, splitEqual,
+        swappedReused: swapped === split, swappedEqual,
         engravedReused: engravedCached === engraved, engraved: engravedCached.model.engraved,
         engravedFresh: engravedFresh.engraved };
     });
     t.ok(result.reused && result.equal, 'shared mana recoloring preserves exact printable meshes');
     t.eq(result.slots, [3, 3], 'front and back mana parts receive their new identifiers');
     t.ok(result.splitRebuilt && result.splitEqual, 'splitting mana groups rebuilds exact printable meshes');
+    t.ok(result.swappedReused && result.swappedEqual, 'recoloring distinct mana groups reuses exact printable meshes');
     t.ok(result.engravedReused, 'engraved mana recoloring reuses geometry');
     t.eq(result.engraved, result.engravedFresh, 'engraved names, keys and paths match fresh generation');
   },
   'mana part color retains geometry and updates picking identity': async t => {
     await t.open();
     await t.eval(() => {
-      L.arr.rows = [row({ t: 'mana', syms: [{ ...newMana('W'), slot: 2 }, { ...newMana('U'), slot: 2 }], size: 8 })];
+      L.arr.rows = [row({ t: 'mana', syms: [{ ...newMana('W'), slot: 2 }, { ...newMana('U'), slot: 3 }], size: 8 })];
       render();
     });
     await t.built();
@@ -574,7 +587,7 @@ export const tests = {
       sameGeometry: [...window.manaBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry),
       material: '#' + V3.group.children.find(child => child.userData.key === 'mana_s1').material.color.getHexString()
     }));
-    t.eq([result.builds, result.slots, result.material], [0, [1, 1], '#161616']);
+    t.eq([result.builds, result.slots, result.material], [0, [1, 3], '#161616']);
     t.ok(result.sameModel && result.sameMeshes && result.sameGeometry, 'mana color retains preview geometry and updates its key');
   },
   'mana filament changes rebuild warnings that name the old slot': async t => {

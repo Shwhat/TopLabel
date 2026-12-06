@@ -35,10 +35,10 @@ async function buildPreviewLabel(doc, seq, signal) {
     }
   }
   const manaSymbols = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'mana').flatMap(item => item.syms));
-  const firstManaSlot = manaSymbols[0]?.slot;
-  const manaSlot = Number.isInteger(firstManaSlot) && firstManaSlot > 0 &&
-    manaSymbols.every(symbol => symbol.slot === firstManaSlot) ? firstManaSlot : null;
-  if (manaSlot !== null) manaSymbols.forEach(symbol => delete symbol.slot);
+  const manaSlots = [...new Set(manaSymbols.map(symbol => symbol.slot))];
+  const manaGroups = manaSlots.length && manaSlots.every(slot => Number.isInteger(slot) && slot > 0)
+    ? manaSymbols.map(symbol => manaSlots.indexOf(symbol.slot)) : null;
+  if (manaGroups) manaSymbols.forEach(symbol => delete symbol.slot);
   const textItems = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'text'));
   const firstTextSlot = textItems.length ? textItems[0].slot || geometryDoc.text.slot : null;
   const textSlot = textItems.length && textItems.every(item => (item.slot || geometryDoc.text.slot) === firstTextSlot)
@@ -49,19 +49,22 @@ async function buildPreviewLabel(doc, seq, signal) {
   } else if (textItems.every(item => item.slot)) {
     delete geometryDoc.text.slot;
   }
-  const key = JSON.stringify([geometryDoc, shortNames, manaSlot !== null]);
+  const key = JSON.stringify([geometryDoc, shortNames, manaGroups]);
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const cached = labelPreviewCaches.get(doc.kind);
-  const manaWarningChanged = cached && cached.manaSlot !== manaSlot &&
+  const manaWarningChanged = cached && JSON.stringify(cached.manaSlots) !== JSON.stringify(manaSlots) &&
     cached.model.warnings.some(warning => warning.includes('Mana, slot '));
   if (cached && !manaWarningChanged && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
     geometryDiagnosticCache('labelPreview', true, 'matching document and assets');
     const updateMana = part => {
-      const match = manaSlot !== null && part.key.match(/^mana_s\d+(_b)?$/);
+      const match = manaGroups && part.key.match(/^mana_s(\d+)(_b)?$/);
       if (!match) return false;
-      part.key = `mana_s${manaSlot}${match[1] || ''}`;
-      part.name = `Mana, slot ${manaSlot}${match[1] ? ' (back)' : ''}`;
-      if ('slot' in part) part.slot = manaSlot;
+      const group = cached.manaSlots.indexOf(Number(match[1]));
+      if (group < 0) throw new Error('A cached mana part does not match its filament group.');
+      const slot = manaSlots[group];
+      part.key = `mana_s${slot}${match[2] || ''}`;
+      part.name = `Mana, slot ${slot}${match[2] ? ' (back)' : ''}`;
+      if ('slot' in part) part.slot = slot;
       return true;
     };
     for (const part of cached.model.parts.concat(cached.meshes)) {
@@ -77,15 +80,16 @@ async function buildPreviewLabel(doc, seq, signal) {
           part.slot = match[3] ? style.slot2 : style.slot;
         }
       }
-      cached.model.engraved.forEach(updateMana);
     }
+    cached.model.engraved.forEach(updateMana);
+    cached.manaSlots = manaSlots;
     return cached;
   }
   geometryDiagnosticCache('labelPreview', false, cached ? 'document or assets changed' : 'empty cache');
   const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const model = await buildLabel(doc), meshes = partMeshes(model);
   geometryDiagnosticDuration('labelGenerationAndMeshing', started);
-  const result = { key, library, uploads, failures, manaSlot, model, meshes };
+  const result = { key, library, uploads, failures, manaSlots, model, meshes };
   if (!signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&
       failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
     labelPreviewCaches.set(doc.kind, result);
