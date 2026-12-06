@@ -521,6 +521,12 @@ a 200 x 60 mm object bounding box. Its reported first-layer time is an
 implausible negative value, so that metadata is not reliable. This does not
 validate the separate text part, color alignment, other profiles, GUI import
 or physical printing; the production export is still rejected.
+In a second isolated CLI probe, a standard 3MF containing the experimental
+base and text in distinct material slots was centered for the same P2S
+profile. The sliced archive contains both objects and 1,486,989 bytes of
+G-code, but reports only one filament despite two supplied PLA profiles.
+The standard 3MF workflow therefore does not establish correct multi-color
+assignment or fit. Its first-layer timing field was also anomalous.
 
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
