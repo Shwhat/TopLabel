@@ -589,7 +589,7 @@ export const tests = {
       const label = projectDesign('label');
       label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
       label.symbol.style = 'twotone';
-      label.arr.rows = [row(symItem())];
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
       render();
     });
     await t.built();
@@ -613,7 +613,7 @@ export const tests = {
       };
     });
     const report = {};
-    for (const key of ['label-1-base', 'label-1-symbol2']) {
+    for (const key of ['label-1-base', 'label-1-symbol2', 'label-1-text']) {
       const samples = {};
       await t.eval(key => { window.assemblyColorBenchmark.key = key; }, key);
       for (const mode of ['cached', 'forced']) {

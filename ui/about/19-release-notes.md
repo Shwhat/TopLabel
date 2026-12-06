@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.6 (unreleased): Assembly text color performance
+
+- Reuse assembly geometry when changing a single text color group in assigned labels or dividers.
+
 ## 0.33.5 (unreleased): Assembly symbol color performance
 
 - Reuse assembly geometry when changing assigned label or divider symbol and grid filament colors.

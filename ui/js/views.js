@@ -113,21 +113,32 @@ async function buildPreviewLabel(doc, seq, signal) {
     labelPreviewCaches.set(doc.kind, result);
   return result;
 }
+function drawerSingleTextSlot(label) {
+  const items = (label.arr?.rows || []).flatMap(row => (row.items || []).filter(item => item.t === 'text'));
+  const slots = [...new Set(items.map(item => item.slot || label.text?.slot))];
+  return items.length && slots.length === 1 && Number.isInteger(slots[0]) && slots[0] > 0 ? slots[0] : null;
+}
 function omitDrawerLabelAppearance(label) {
   if (!label) return;
   if (label.base) delete label.base.slot;
   if (label.symbol) { delete label.symbol.slot; delete label.symbol.slot2; }
+  const singleTextSlot = drawerSingleTextSlot(label);
   for (const row of label.arr?.rows || []) for (const item of row.items || []) {
     if (item.t === 'grid' || (item.t === 'symbol' && !ownSym(item))) {
       delete item.slot; delete item.slot2;
-    }
+    } else if (item.t === 'text' && singleTextSlot !== null) delete item.slot;
   }
+  if (singleTextSlot !== null && label.text) delete label.text.slot;
 }
 function drawerLabelAppearanceSlot(label, key) {
   key = key.replace(/_b$/, '');
   if (key === 'base') return { slot:label.base.slot };
   if (key === 'symbol') return { slot:label.symbol.slot };
   if (key === 'symbol2') return { slot:label.symbol.slot2 };
+  if (key === 'text') {
+    const slot = drawerSingleTextSlot(label);
+    return slot === null ? null : { slot };
+  }
   const match = key.match(/^(?:sym|grid)_(\d+)_(\d+)(_2)?$/);
   if (!match) return null;
   const item = label.arr.rows[Number(match[1])]?.items[Number(match[2])];

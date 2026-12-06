@@ -101,8 +101,9 @@ export const tests = {
       const label = projectDesign('label'), divider = projectDesign('divider');
       label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
       label.symbol.style = 'twotone';
-      label.arr.rows = [row(symItem())];
-      divider.arr.rows = [row({ t:'grid', codes:['NEO'], cols:1, rarity:'C', style:'twotone', slot:2, slot2:3 })];
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Label' }], slot:2 })];
+      divider.arr.rows = [row({ t:'grid', codes:['NEO'], cols:1, rarity:'C', style:'twotone', slot:2, slot2:3 }),
+        row({ t:'text', lines:[{ src:'custom', text:'Divider' }], slot:2 })];
       render();
     });
     await t.built();
@@ -112,8 +113,8 @@ export const tests = {
       buildDrawerSystem = async (...args) => { window.assemblyColorBuilds++; return original(...args); };
       window.assemblyColorBefore = { model:MODEL, meshes:MODEL.meshes.slice(), geometries:new Map(previewGeometries) };
     });
-    for (const [key, slot] of [['label-1-base', 7], ['label-1-symbol2', 4],
-      ['divider-1-grid_0_0_2', 5], ['divider-1-base', 4]]) {
+    for (const [key, slot] of [['label-1-base', 7], ['label-1-symbol2', 4], ['label-1-text', 3],
+      ['divider-1-grid_0_0_2', 5], ['divider-1-text', 3], ['divider-1-base', 4]]) {
       await t.eval(key => openPartMenu(key, 200, 200), key);
       await t.page.click(`#dropdown [data-part-slot="${slot}"]`); await t.built();
       const result = await t.eval(key => ({
@@ -182,6 +183,60 @@ export const tests = {
     t.eq(result.slots, [[3,3], [4,4], [5,5], [6,6], [2,2], [5,5], [6,6], [7,7], [6,6], [7,7]]);
     t.ok(result.sameMeshes && result.equal, 'reused front and back meshes match a fresh printable build');
     t.ok(result.changed && result.builds === 3, 'a symbol style change rebuilds the assembly');
+  },
+  'assembly single text groups reuse geometry but splitting or merging rebuilds': async t => {
+    await t.open(); await t.act('newProject');
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers, label = newLabel();
+      Object.assign(d, { columns:1, rows:1, slotCount:1, handle:'none', antiTipGuides:false });
+      label.arr.rows = [
+        row({ t:'text', lines:[{ src:'custom', text:'First' }] }),
+        row({ t:'text', lines:[{ src:'custom', text:'Second' }], slot:2 })
+      ];
+      const divider = projectDesign('divider');
+      divider.div.back.mode = 'flush';
+      divider.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'Divider' }], slot:2 })];
+      d.labels = [{ label }];
+      syncDrawerDepth(d);
+      const original = buildDrawerSystem, signal = new AbortController().signal, seq = BUILD_SEQ;
+      let builds = 0;
+      buildDrawerSystem = async (...args) => { builds++; return original(...args); };
+      try {
+        drawerPreviewCache = null;
+        const first = await buildPreviewDrawer(doc, seq, signal), meshes = first.meshes.slice();
+        label.text.slot = 3;
+        label.arr.rows[1].items[0].slot = 3;
+        divider.arr.rows[0].items[0].slot = 4;
+        const reused = await buildPreviewDrawer(doc, seq, signal), afterReuse = builds;
+        const keys = ['label-1-text', 'divider-1-text', 'divider-1-text_b'];
+        const slots = keys.map(key => [reused.meshes.find(mesh => mesh.key === key)?.slot,
+          reused.parts.find(part => part.key === key)?.slot]);
+        const sameMeshes = first === reused && meshes.every((mesh, i) => reused.meshes[i] === mesh);
+        drawerPreviewCache = null; drawerLabelCache = null; drawerDividerCache = null;
+        const fresh = await buildPreviewDrawer(doc, seq, signal);
+        const equal = reused.meshes.length === fresh.meshes.length && reused.meshes.every((mesh, i) => {
+          const other = fresh.meshes[i];
+          return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+            mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+            mesh.idx.every((value, j) => value === other.idx[j]);
+        });
+        label.arr.rows[1].items[0].slot = 5;
+        const split = await buildPreviewDrawer(doc, seq, signal);
+        const splitCount = builds;
+        label.arr.rows[1].items[0].slot = 3;
+        const merged = await buildPreviewDrawer(doc, seq, signal);
+        return { afterReuse, slots, sameMeshes, equal, split:split !== fresh, splitCount,
+          splitPart:split.meshes.some(mesh => mesh.key === 'label-1-text_s5'), merged:merged !== split, builds };
+      } finally {
+        buildDrawerSystem = original;
+        drawerPreviewCache = null;
+      }
+    });
+    t.eq(result.afterReuse, 1, 'single text color changes do not rebuild');
+    t.eq(result.slots, [[3,3], [4,4], [4,4]], 'text slots update on printable front and back parts');
+    t.ok(result.sameMeshes && result.equal, 'reused text meshes match a fresh printable build');
+    t.ok(result.split && result.splitPart && result.splitCount === 3 && result.merged && result.builds === 4,
+      'splitting and merging groups each rebuild the assembly');
   },
   'repeated material and visibility updates release removed resources': async t => {
     await t.open();

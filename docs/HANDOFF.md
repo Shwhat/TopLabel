@@ -1,15 +1,16 @@
 # ManaWorks Forge handoff
 
-Version 0.33.5 is under development. The geometry performance specification is
+Version 0.33.6 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
 
 Assembly preview keys omit assigned label and divider base, symbol and grid
-slots, since those slots do not affect their geometry. Cache hits update the
+slots, and text slots when all text items share one valid slot. Cache hits update the
 matching printable mesh and part slots per drawer, including two-tone and
-divider back parts, while retaining the model and preview geometry. Grouped
-text and mana slots and other label and divider inputs remain part of the key.
+divider back parts, while retaining the model and preview geometry. Multiple
+text groups, mana slots and other label and divider inputs remain part of the key;
+splitting or merging text groups rebuilds the assembly.
 
 ## Drawer preview performance in 0.33.1
 

@@ -1,6 +1,6 @@
 {
   "name": "toplabel",
-  "version": "0.33.5",
+  "version": "0.33.6",
   "private": true,
   "description": "Design printable card storage, labels, dividers and drawers, and generate engineering drawings",
   "type": "module",
