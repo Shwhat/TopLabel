@@ -497,6 +497,17 @@ do not establish an acceptable dimensional bound. Neither prototype is used
 in production; preserve the export rejection until a general, validated repair
 handles boundary matching and manufacturing accuracy.
 
+A test-only Manifold union of individually closed slab meshes retained the
+sum of their volumes and produced valid indexed topology in five samples:
+three clipped labels, a backed divider and a chamfered label. Local union
+and mesh-extraction times were 63.2, 27.6, 25.6, 236.0 and 1,277.9 ms,
+respectively, excluding slab construction and engine startup. The chamfered
+sample's existing direct path already worked, so it should not be routed
+through this expensive fallback. These are isolated samples, not proof for
+arbitrary designs, exports or slicers. A viable implementation would need
+to avoid blocking the main thread, validate each input and result, preserve
+warnings and cancellation, and establish manufacturing equivalence.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose

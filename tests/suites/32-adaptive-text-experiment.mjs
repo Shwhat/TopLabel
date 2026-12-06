@@ -160,7 +160,7 @@ export const tests = {
       try { permissive=baseSolid(base.solid); } finally { gOffset=originalOffset; }
       const permissiveMesh=permissive && {pos:new Float32Array(permissive.pos),idx:new Uint32Array(permissive.idx)};
       const permissiveTopology=permissiveMesh && meshTopology(permissiveMesh,true);
-      let permissiveStatus='not attempted: invalid topology', permissiveVolume=null, solidDifference=null;
+      let permissiveStatus='not attempted: invalid topology', permissiveVolume=null, solidDifference=null, unionProbe=null;
       if(permissiveTopology && !permissiveTopology.invalid && !permissiveTopology.winding) {
         const engine=await drawerManifold(), solid=drawerMeshToSolid(engine,permissiveMesh);
         try {
@@ -171,10 +171,14 @@ export const tests = {
           });
           const topology=pieces.map(piece=>meshTopology(piece,true));
           if(topology.every(issue=>!issue.invalid && !issue.winding)) {
+            const started=performance.now();
             const solids=pieces.map(piece=>drawerMeshToSolid(engine,piece));
-            const expected=engine.Manifold.union(solids), missing=expected.subtract(solid), added=solid.subtract(expected);
-            try { solidDifference={status:[expected.status(),missing.status(),added.status()],
-              missing:missing.volume(),added:added.volume()}; }
+            const expected=engine.Manifold.union(solids);
+            const expectedMesh={}; drawerSolidToMesh(expectedMesh,expected);
+            unionProbe={ms:performance.now()-started,status:expected.status(),volume:expected.volume(),
+              topology:meshTopology(expectedMesh),triangles:expectedMesh.idx.length/3};
+            const missing=expected.subtract(solid), added=solid.subtract(expected);
+            try { solidDifference={status:[expected.status(),missing.status(),added.status()],missing:missing.volume(),added:added.volume()}; }
             finally { missing.delete(); added.delete(); expected.delete(); solids.forEach(item=>item.delete()); }
           } else solidDifference={topology};
         }
@@ -216,12 +220,48 @@ export const tests = {
       return {invalid,warnings:model.warnings,fallback,
         slabs:slabs.map(slab=>({z0:slab.z0,z1:slab.z1,area:gTotalArea(slab.paths)})),
         commonArea:gTotalArea(gInter(slabs[0].paths,slabs[1].paths)),
-        outsideSafeInset,permissiveTopology,permissiveStatus,permissiveVolume,solidDifference,
+        outsideSafeInset,permissiveTopology,permissiveStatus,permissiveVolume,solidDifference,unionProbe,
         candidateTopology,unmatchedCounts,unmatchedExamples,candidateStatus,candidateVolume,
         expectedVolume:slabs.reduce((sum,slab)=>sum+gTotalArea(slab.paths)*(slab.z1-slab.z0),0)};
     });
     t.ok(report.invalid.length>0,'the baseline topology failure is reproducible');
     t.ok(report.fallback && report.commonArea>0,'fallback independently extrudes overlapping adjacent slab faces');
     console.log('        ROTATED_TEXT_TOPOLOGY_PROFILE '+JSON.stringify(report));
+  },
+  'profile slab-union candidates across label variants': async t => {
+    await t.open();
+    const report=await t.eval(async () => {
+      const engine=await drawerManifold(), results=[];
+      for(const variant of ['rotated','corner','small','divider-back','chamfer']) {
+        const label=variant==='divider-back'?newDivider():newLabel();
+        Object.assign(label.size,{w:variant==='small'?40:200,h:variant==='small'?20:60});
+        Object.assign(label.text,{font:'patrick-hand',size:7,italic:true,bold:true});
+        label.arr.rows=[row({t:'text',lines:[{src:'custom',text:'Example label 2026'}],slot:2,
+          scale:250,rot:variant==='corner'?45:23})];
+        if(variant==='divider-back') Object.assign(label.div.back,{mode:'flush',sink:0.5});
+        if(variant==='chamfer') Object.assign(label.size,{edge:'chamfer',edgeR:1});
+        const model=await buildLabel(label), base=model.parts.find(part=>part.key==='base');
+        const direct=!!baseSolid(base.solid), pieces=base.slabs.map(slab=>{
+          const builder=welder(); slabSolid(builder,slab);
+          const mesh={pos:new Float32Array(builder.pos),idx:new Uint32Array(builder.idx)};
+          return {mesh,topology:meshTopology(mesh,true)};
+        });
+        const result={variant,direct,slabs:pieces.length,topology:pieces.map(piece=>piece.topology)};
+        if(pieces.every(piece=>!piece.topology.invalid && !piece.topology.winding)) {
+          const started=performance.now(), solids=pieces.map(piece=>drawerMeshToSolid(engine,piece.mesh));
+          const combined=engine.Manifold.union(solids), mesh={};
+          try {
+            drawerSolidToMesh(mesh,combined);
+            result.union={ms:performance.now()-started,status:combined.status(),volume:combined.volume(),
+              inputVolume:solids.reduce((sum,solid)=>sum+solid.volume(),0),
+              topology:meshTopology(mesh),triangles:mesh.idx.length/3};
+          } finally { combined.delete(); solids.forEach(solid=>solid.delete()); }
+        }
+        results.push(result);
+      }
+      return results;
+    });
+    t.ok(report.every(sample=>sample.slabs>0),'each variant generated slabs to inspect');
+    console.log('        SLAB_UNION_VARIANT_PROFILE '+JSON.stringify(report));
   }
 };
