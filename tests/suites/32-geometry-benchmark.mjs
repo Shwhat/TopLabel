@@ -102,6 +102,27 @@ export const tests = {
     t.eq(samples.forcedBuilds, { builds: 3, meshBuilds: 3 }, 'comparison regenerates label geometry');
     console.log('        LABEL_APPEARANCE_BENCHMARK ' + JSON.stringify(samples));
   },
+  'text label reports 2D Boolean timings': async t => {
+    await t.open('?geometryDiagnostics=1');
+    const samples = await t.eval(async () => {
+      const label = newLabel();
+      label.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'Example label' }], slot: 2 })];
+      await buildLabel(label);
+      const samples = [];
+      for (let i = 0; i < 3; i++) {
+        window.forgeGeometryDiagnostics.reset();
+        const start = performance.now(), meshes = partMeshes(await buildLabel(label));
+        const elapsedMs = performance.now() - start;
+        const timings = window.forgeGeometryDiagnostics.snapshot().timings;
+        samples.push({ elapsedMs, triangles: meshes.reduce((n, mesh) => n + mesh.idx.length / 3, 0),
+          union: timings.polygonUnion, difference: timings.polygonDifference });
+      }
+      return samples;
+    });
+    t.ok(samples.every(sample => sample.triangles > 0 && sample.union?.count > 0 && sample.difference?.count > 0),
+      'text geometry exercises the measured polygon operations');
+    console.log('        POLYGON_TIMING_BENCHMARK ' + JSON.stringify(samples));
+  },
   'exact-position weld experiment reports handle solid equivalence': async t => {
     await t.open();
     const results = await t.eval(async () => {

@@ -231,6 +231,13 @@ messaging rather than isolating 3D Boolean operations. Polygon timing excludes
 direct Clipper calls, offsets and stroke operations. Diagnostics are disabled
 unless explicitly requested.
 
+On the baseline machine and viewport described above, the warmed "Example
+label" benchmark at revision `ed0b805` produced 10,116 triangles in 35.2,
+35.3 and 32.9 ms with diagnostics enabled. Five measured unions took 7.5, 8.6
+and 7.8 ms total; two differences took 2.8, 3.1 and 3.3 ms total. These
+instrumented local samples are not a before/after comparison and exclude
+other geometry work. Run `npm test -- 32-geometry-benchmark` to repeat them.
+
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage
 profiling and optimization, more detailed diagnostics, comprehensive repeatable benchmarks,
