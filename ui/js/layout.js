@@ -69,6 +69,24 @@ function cachedTextBlock(font, lines, size, align, spacing, fake) {
   return block;
 }
 
+const symbolShapeCache = new Map();
+function cachedSymbolShape(url, text, style) {
+  const key = JSON.stringify([url, style]), cached = symbolShapeCache.get(key);
+  if (cached && cached.text === text) {
+    symbolShapeCache.delete(key);
+    symbolShapeCache.set(key, cached);
+    geometryDiagnosticCache('symbolOutline', true, 'matching asset and style');
+    return cached.shape;
+  }
+  geometryDiagnosticCache('symbolOutline', false, cached ? 'asset changed' : 'asset or style changed');
+  const shape = symbolShapes(text, style), bounds = shape.all.length ? gBounds(shape.all) : null;
+  const result = bounds ? Object.assign(shape, { b: bounds }) : null;
+  symbolShapeCache.delete(key);
+  symbolShapeCache.set(key, { text, shape: result });
+  if (symbolShapeCache.size > 8) symbolShapeCache.delete(symbolShapeCache.keys().next().value);
+  return result;
+}
+
 const region = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
 
 // the area the content is arranged in: the label minus its margin, or on a divider the solid top band minus the margin
@@ -188,7 +206,7 @@ async function buildLabel(l) {
   const shapeCache = {};
   const shapesFor = (it, style) => {
     const u = symURL(it); if (!u || !svgText[u]) return null;
-    const k = u + '|' + style; if (!(k in shapeCache)) { const sh = symbolShapes(svgText[u], style); const b = sh.all.length ? gBounds(sh.all) : null; shapeCache[k] = b ? Object.assign(sh, { b }) : null; }
+    const k = u + '|' + style; if (!(k in shapeCache)) shapeCache[k] = cachedSymbolShape(u, svgText[u], style);
     return shapeCache[k];
   };
   const manaSvg = {};

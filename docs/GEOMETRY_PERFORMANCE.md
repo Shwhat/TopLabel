@@ -163,6 +163,8 @@ still triggers a rebuild.
 An eight-entry least-recently-used text-outline cache also retains unchanged
 font and text layout work when other geometry changes. Subsequent layout and
 extrusion still run; the printable outlines and tessellation are unchanged.
+An independent eight-entry symbol-outline cache retains parsed SVG shapes by
+asset contents and style. Both caches preserve the existing geometry quality.
 
 ```mermaid
 flowchart LR
@@ -257,6 +259,11 @@ text outlines took 31.4, 32.3 and 28.0 ms versus 32.1, 31.8 and 30.1 ms with
 the outline cache cleared. Both paths produced 10,116 triangles. The small
 timing difference is inconclusive; the cached path avoided all three text
 block generations, but fitting, Boolean work and meshing still run.
+
+For three equivalent NEO two-tone SVG label width edits, a local run took 9.0,
+8.1 and 8.1 ms with cached symbol outlines versus 13.5, 10.4 and 10.2 ms
+with the cache cleared. Corresponding triangle counts matched at 2,380, 2,416
+and 2,436. These are three direct-build samples, not end-to-end UI latency.
 
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage

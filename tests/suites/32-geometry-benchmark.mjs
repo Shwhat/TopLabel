@@ -157,6 +157,41 @@ export const tests = {
     t.eq([report.cachedBuilds, report.forcedBuilds], [0, 3], 'only the forced path regenerates text outlines');
     console.log('        TEXT_OUTLINE_BENCHMARK ' + JSON.stringify(report));
   },
+  'label width updates report SVG outline reuse costs': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const doc = newLabel();
+      doc.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      doc.arr.rows = [row(symItem())];
+      doc.symbol.style = 'twotone';
+      const original = symbolShapes;
+      let builds = 0;
+      symbolShapes = (...args) => { builds++; return original(...args); };
+      try {
+        symbolShapeCache.clear();
+        await buildLabel(doc);
+        const samples = {}, width = doc.size.w;
+        for (const mode of ['cached', 'forced']) {
+          doc.size.w = width;
+          samples[mode] = [];
+          const before = builds;
+          for (let i = 0; i < 3; i++) {
+            doc.size.w += 1;
+            if (mode === 'forced') symbolShapeCache.clear();
+            const start = performance.now(), meshes = partMeshes(await buildLabel(doc));
+            samples[mode].push({ ms: performance.now() - start, triangles: meshStats(meshes).tris });
+          }
+          samples[mode + 'Builds'] = builds - before;
+        }
+        return samples;
+      } finally {
+        symbolShapes = original;
+        symbolShapeCache.clear();
+      }
+    });
+    t.eq([report.cachedBuilds, report.forcedBuilds], [0, 3], 'only the forced path regenerates SVG outlines');
+    console.log('        SVG_OUTLINE_BENCHMARK ' + JSON.stringify(report));
+  },
   'label color input reports post-render frame opportunities': async t => {
     await t.open();
     await t.eval(() => {
