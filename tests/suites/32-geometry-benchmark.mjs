@@ -259,6 +259,74 @@ export const tests = {
     'each scene and representation reports three frame callback samples');
     console.log('        PREVIEW_ROTATION_FRAME_BENCHMARK ' + JSON.stringify({ label, drawer }));
   },
+  'holder batching experiment reports preview fidelity and draw calls': async t => {
+    await t.open();
+    await t.act('newDrawers');
+    await t.prop('drawers.rows', 2);
+    const report = await t.eval(async () => {
+      const renderer = V3.renderer, originalChildren = V3.group.children.slice(), created = [];
+      const target = new THREE.WebGLRenderTarget(320, 192), oldTarget = renderer.getRenderTarget();
+      const render = () => {
+        const pixels = new Uint8Array(320 * 192 * 4);
+        renderer.setRenderTarget(target); renderer.render(V3.scene, V3.camera);
+        renderer.readRenderTargetPixels(target, 0, 0, 320, 192, pixels);
+        return { pixels, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      };
+      const frames = () => new Promise(resolve => {
+        const times = [];
+        const tick = time => {
+          paint3D(); times.push(time);
+          if (times.length < 32) requestAnimationFrame(tick);
+          else resolve(1000 * (times.length - 3) / (times[times.length - 1] - times[2]));
+        };
+        requestAnimationFrame(tick);
+      });
+      try {
+        const before = render(); renderer.setRenderTarget(oldTarget);
+        const fpsBefore = await frames();
+        const groups = new Map();
+        for (const mesh of originalChildren) {
+          if (mesh.userData.previewSource?.role !== 'holder' || mesh.material.opacity !== 1 ||
+              mesh.material.map || !mesh.geometry.index) continue;
+          const key = mesh.userData.key;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(mesh);
+        }
+        for (const meshes of groups.values()) {
+          if (meshes.length < 2) continue;
+          const positions = [], indices = [];
+          for (const mesh of meshes) {
+            const p = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index, offset = positions.length / 3;
+            for (let i = 0; i < p.count; i++) positions.push(p.getX(i), p.getY(i), p.getZ(i));
+            for (let i = 0; i < ix.count; i++) indices.push(ix.getX(i) + offset);
+          }
+          const geometry = new THREE.BufferGeometry();
+          geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(indices), 1));
+          const merged = new THREE.Mesh(geometry, meshes[0].material);
+          merged.userData = { ...meshes[0].userData };
+          merged.position.copy(meshes[0].position);
+          meshes.forEach(mesh => V3.group.remove(mesh));
+          V3.group.add(merged); created.push(merged);
+        }
+        const after = render(); renderer.setRenderTarget(oldTarget);
+        const fpsAfter = await frames();
+        let difference = 0;
+        for (let i = 0; i < before.pixels.length; i++) difference += Math.abs(before.pixels[i] - after.pixels[i]);
+        return { beforeCalls: before.calls, afterCalls: after.calls, beforeTriangles: before.triangles,
+          afterTriangles: after.triangles, groups: created.length, meanPixelDifference: difference / before.pixels.length,
+          callbackFpsBefore: fpsBefore, callbackFpsAfter: fpsAfter };
+      } finally {
+        created.forEach(mesh => { V3.group.remove(mesh); mesh.geometry.dispose(); });
+        for (const mesh of V3.group.children.slice()) V3.group.remove(mesh);
+        originalChildren.forEach(mesh => V3.group.add(mesh));
+        renderer.setRenderTarget(oldTarget); target.dispose(); paint3D();
+      }
+    });
+    t.ok(report.groups > 0 && report.afterCalls < report.beforeCalls, 'holder batching reduces draw calls in the sample');
+    t.eq(report.afterTriangles, report.beforeTriangles, 'the experiment retains every submitted triangle');
+    console.log('        HOLDER_BATCHING_EXPERIMENT ' + JSON.stringify(report));
+  },
   'drawer appearance update reports rebuild cost': async t => {
     await t.open();
     await t.act('newDrawers');

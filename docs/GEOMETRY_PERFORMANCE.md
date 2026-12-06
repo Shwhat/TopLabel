@@ -245,6 +245,14 @@ are not physical presentation FPS, and CPU timing does not measure asynchronous
 GPU completion. On this software-rendered setup the callback cadence did not
 reach the preliminary 60 FPS target for the drawer; representative hardware
 and actual presentation still need measurement.
+
+A test-only batching experiment combined opaque holder meshes with the same
+drawer key in a 2 x 2 preview. It reduced draw calls from 84 to 64 while
+retaining 69,644 submitted triangles; a 320 x 192 render had zero mean pixel
+difference. In one 30-callback sample before and after, both runs received
+about 26 callbacks per second on SwiftShader. This does not demonstrate a
+frame-rate improvement and does not validate picking, transparency, independent
+visibility or animated placement. It is not used in production.
 An eight-entry least-recently-used text-outline cache also retains unchanged
 font and text layout work when other geometry changes. Subsequent layout and
 extrusion still run; the printable outlines and tessellation are unchanged.
