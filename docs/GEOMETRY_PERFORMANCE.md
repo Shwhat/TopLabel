@@ -328,6 +328,11 @@ took 11.8 ms on the main thread, the construction and trim worker took
 179.5 ms including startup and messaging, and the maximum 10 ms timer gap was
 36 ms. This single sample does not cover denser patterns or establish a
 worst-case input latency.
+For a valid dense square pattern on the default-size drawer, with 901 floor
+and 795 side holes, three direct main-thread preparation samples took 92.0,
+72.5 and 69.8 ms. This measures only the outline preparation, not the full
+build or presentation, and is not a worst-case bound. Its Clipper operations
+and geometry helpers currently run before the worker starts.
 
 For the default label's base-filament selector, three automated interaction
 samples were 66, 68 and 83 ms with geometry reuse, versus 118, 168 and 155 ms

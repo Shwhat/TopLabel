@@ -306,6 +306,26 @@ export const tests = {
     t.eq(result.cancelled,'AbortError');
     t.eq(result.failure,'worker test failure');
   },
+  'dense perforation preparation reports main-thread cost': async t => {
+    await t.open();
+    const result = await t.eval(() => {
+      const d = drawerDefaults().drawers;
+      Object.assign(d.perforation, { floor:'square', sides:'square', w:2.5, h:2.5, cx:4, cy:4, stagger:false });
+      syncDrawerDepth(d);
+      validateDrawerSystem(d);
+      const dims = drawerDimensions(d), samples = [];
+      for (let i=0; i<3; i++) {
+        const start = performance.now();
+        const holes = drawerDetailedHoles(dims.trayW,dims.trayD,dims.trayH,d.wall,d.floor,d.perforation,d);
+        samples.push({ ms:performance.now()-start, floor:holes.floor.length, sides:holes.sides.length });
+      }
+      return samples;
+    });
+    t.ok(result.every(sample => sample.floor > 0 && sample.sides > 0), 'both dense patterns contain holes');
+    t.ok(result.every(sample => sample.floor === result[0].floor && sample.sides === result[0].sides),
+      'repeated preparation produces consistent hole counts');
+    console.log(`        dense perforation preparation ${JSON.stringify(result)}`);
+  },
   'large drawer rebuild allows input while geometry is being shaped': async t => {
     await t.open();
     const result=await t.eval(async () => {
