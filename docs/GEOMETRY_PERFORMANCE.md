@@ -51,6 +51,16 @@ distribution. The earlier benchmark allowed the preceding 2 x 2 scenario to
 warm the repeated-label shape cache; its timing should not be read as an
 initial build.
 
+For three sample text edits on a label with a NEO symbol, a test-only comparison
+of serialized per-part solid and slab inputs found the symbol unchanged in all
+three. Two edits changed both base and text inputs; the middle edit returned
+to the original inputs. Comparison took 1.1 to 1.3 ms per sample, while
+meshing the unchanged 592-triangle symbol alone took 0.8 to 1.0 ms. Meshing
+the whole label took 22.7 to 27.7 ms. The comparison was against the first
+model, not necessarily the immediately previous edit. This does not justify
+adding that comparison-based cache for this case; more complex symbols and
+GPU-buffer savings need separate measurement.
+
 These are sums of indexed printable mesh triangles, not unique geometry,
 instanced triangles or GPU submissions. The four-label example includes
 30,136 handle triangles, 23,920 tray triangles, and 40,464 label triangles.

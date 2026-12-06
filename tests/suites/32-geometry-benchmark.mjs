@@ -1,4 +1,35 @@
 export const tests = {
+  'label text edits report unchanged part meshing opportunities': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const label = newLabel();
+      label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      const first = await buildLabel(label);
+      const samples = [];
+      for (const text of ['Another label', 'Example label', 'Another label']) {
+        label.arr.rows[1].items[0].lines[0].text = text;
+        const start = performance.now(), model = await buildLabel(label), built = performance.now();
+        const before = performance.now();
+        const prior = new Map(first.parts.map(part => [part.key, JSON.stringify([part.solid, part.slabs])]));
+        const candidates = model.parts.map(part => ({ key:part.key,
+          same:prior.get(part.key) === JSON.stringify([part.solid, part.slabs]) }));
+        const compared = performance.now();
+        partMeshes(model);
+        const meshMs = performance.now() - compared;
+        const partTimes = model.parts.map(part => {
+          const started = performance.now(), meshes = partMeshes({ parts:[part], warnings:[] });
+          return { key:part.key, ms:performance.now() - started, triangles:meshStats(meshes).tris };
+        });
+        samples.push({ buildMs:built - start, comparisonMs:compared - before,
+          meshMs, candidates, partTimes });
+      }
+      return samples;
+    });
+    t.ok(report.every(sample => sample.candidates.some(part => part.key === 'symbol' && part.same)),
+      'the sampled text edits leave the symbol mesh inputs unchanged');
+    console.log('        LABEL_PART_REUSE_AUDIT ' + JSON.stringify(report));
+  },
   'solid overlap audit reports cross-component intersections': async t => {
     await t.open();
     const report = await t.eval(async () => {
