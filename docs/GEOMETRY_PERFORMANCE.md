@@ -87,6 +87,21 @@ the intersection reported `NoError`. The consequences in slicers and physical
 multi-color prints are unverified and need investigation before changing or
 removing geometry.
 
+A test-only subtraction of the fused body from the handle was evaluated for
+six handle styles in one single-drawer configuration, plus a loop without a
+holder and a loop with a rounded front. In those eight samples the candidate
+handles remained single connected solids with zero indexed topology errors,
+the remaining intersection volume was zero, and Manifold reported zero
+volume in both directions when comparing the original and candidate unions.
+For the default loop, the 6.703 cubic mm intersection was with the label
+holder lower stop; without the holder the same volume intersected the front
+plate. The loop candidate had 6,972 triangles versus 7,602 originally.
+One local run of the experiment, including several validation Booleans, took
+about 240 to 500 ms per case on the main thread. This is not a production
+change: other sizes, exports, slicer interpretation and physical fit have not
+been validated, and assigning intersecting material to the body changes the
+individual handle solid even when the combined union is unchanged.
+
 An experimental exact-Float32-position weld on that 2 x 2 output collapsed
 878 handle faces and eight housing faces. The four welded handles and housing
 had zero invalid indexed edges and zero winding errors in `meshTopology`.

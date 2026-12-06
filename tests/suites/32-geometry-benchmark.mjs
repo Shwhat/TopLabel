@@ -53,6 +53,55 @@ export const tests = {
     console.log('        CROSS_COMPONENT_OVERLAP_AUDIT ' + JSON.stringify(report.repeated));
     console.log('        FUSED_EXPORT_OVERLAP_AUDIT ' + JSON.stringify(report.exported));
   },
+  'handle overlap subtraction experiment reports topology and union differences': async t => {
+    await t.open();
+    const results = await t.eval(async () => {
+      const engine = await drawerManifold(), results = [];
+      const cases = ['loop', 'square', 'angled', 'bar', 'knob', 'recessed'].map(style => ({ style, variant: 'default' }));
+      cases.push({ style: 'loop', variant: 'no-holder' }, { style: 'loop', variant: 'rounded-front' });
+      for (const { style, variant } of cases) {
+        const doc = drawerDefaults(), d = doc.drawers;
+        Object.assign(d, { columns: 1, rows: 1, handle: style, handleSlot: 2, pullOut: 0 });
+        if (variant === 'no-holder') d.labelMode = 'none';
+        if (variant === 'rounded-front') d.frontEdge = 'round';
+        applyDrawerAutoEdges(d);
+        syncDrawerDepth(d);
+        const model = await buildDrawerSystem(doc);
+        const groupMeshes = model.meshes.filter(mesh => mesh.assemblyKey === 'drawer-1');
+        const group = await drawerFuseGroup({ name: 'Drawer assembly 1-1', meshes: groupMeshes });
+        const body = group.meshes.find(mesh => mesh.role === 'tray');
+        const handle = group.meshes.find(mesh => mesh.role === 'handle');
+        const solids = [], keep = solid => { solids.push(solid); return solid; };
+        try {
+          const started = performance.now();
+          const a = keep(drawerMeshToSolid(engine, body)), b = keep(drawerMeshToSolid(engine, handle));
+          const overlap = keep(a.intersect(b)), removed = keep(b.subtract(a));
+          const raw = removed.getMesh();
+          const candidate = { ...handle, pos: new Float32Array(raw.vertProperties), idx: new Uint32Array(raw.triVerts) };
+          const c = keep(drawerMeshToSolid(engine, candidate)), remaining = keep(a.intersect(c));
+          const originalUnion = keep(a.add(b)), candidateUnion = keep(a.add(c));
+          const missing = keep(originalUnion.subtract(candidateUnion)), added = keep(candidateUnion.subtract(originalUnion));
+          const components = c.decompose();
+          const connected = components.filter(component => component.volume() > 0).length;
+          components.forEach(component => component.delete());
+          const sources = [];
+          if (style === 'loop' && variant !== 'rounded-front') for (const mesh of groupMeshes.filter(mesh =>
+            ['tray', 'front', 'holder'].includes(mesh.role))) {
+            const source = keep(drawerMeshToSolid(engine, mesh)), piece = keep(source.intersect(b));
+            sources.push({ name: mesh.name, role: mesh.role, status: piece.status(), volume: piece.volume() });
+          }
+          results.push({ style, variant, originalStatus: [a.status(), b.status()], candidateStatus: c.status(),
+            overlap: overlap.volume(), remaining: remaining.volume(), missing: missing.volume(), added: added.volume(),
+            differenceStatus: [remaining.status(), missing.status(), added.status()],
+            topology: meshTopology(candidate), connected, sources, elapsedMs: performance.now() - started,
+            originalTriangles: handle.idx.length / 3, candidateTriangles: candidate.idx.length / 3 });
+        } finally { solids.reverse().forEach(solid => solid.delete()); }
+      }
+      return results;
+    });
+    t.eq(results.length, 8, 'every handle style and two variants were examined');
+    console.log('        HANDLE_OVERLAP_SUBTRACTION_EXPERIMENT ' + JSON.stringify(results));
+  },
   'mesh audit reports exact duplicate vertices and faces': async t => {
     await t.open();
     const report = await t.eval(async () => {
