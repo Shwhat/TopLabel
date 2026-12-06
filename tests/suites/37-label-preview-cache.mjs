@@ -577,6 +577,23 @@ export const tests = {
     t.eq([result.builds, result.slots, result.material], [0, [1, 1], '#161616']);
     t.ok(result.sameModel && result.sameMeshes && result.sameGeometry, 'mana color retains preview geometry and updates its key');
   },
+  'mana filament changes rebuild warnings that name the old slot': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      labelPreviewCaches.clear();
+      const doc = newLabel(), signal = new AbortController().signal;
+      doc.arr.rows = [row({ t: 'mana', syms: [{ ...newMana('W'), slot: 2 }], size: 8 })];
+      Object.assign(doc.depth.symbol, { raise: 0, sink: 0, engrave: false });
+      const initial = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.arr.rows[0].items[0].syms[0].slot = 3;
+      const changed = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const fresh = await buildLabel(doc);
+      return { rebuilt: changed !== initial, warnings: changed.model.warnings, expected: fresh.warnings };
+    });
+    t.ok(result.rebuilt, 'named warnings prevent stale reuse');
+    t.eq(result.warnings, result.expected, 'warnings use the new mana slot');
+    t.ok(result.warnings.some(warning => warning.includes('Mana, slot 3')), 'the fixture exercises a slot-specific warning');
+  },
   'repeated label edits keep preview resources bounded': async t => {
     await t.open();
     const before = await t.eval(() => {

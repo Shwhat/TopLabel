@@ -52,7 +52,9 @@ async function buildPreviewLabel(doc, seq, signal) {
   const key = JSON.stringify([geometryDoc, shortNames, manaSlot !== null]);
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const cached = labelPreviewCaches.get(doc.kind);
-  if (cached && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
+  const manaWarningChanged = cached && cached.manaSlot !== manaSlot &&
+    cached.model.warnings.some(warning => warning.includes('Mana, slot '));
+  if (cached && !manaWarningChanged && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
     geometryDiagnosticCache('labelPreview', true, 'matching document and assets');
     const updateMana = part => {
       const match = manaSlot !== null && part.key.match(/^mana_s\d+(_b)?$/);
@@ -83,7 +85,7 @@ async function buildPreviewLabel(doc, seq, signal) {
   const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const model = await buildLabel(doc), meshes = partMeshes(model);
   geometryDiagnosticDuration('labelGenerationAndMeshing', started);
-  const result = { key, library, uploads, failures, model, meshes };
+  const result = { key, library, uploads, failures, manaSlot, model, meshes };
   if (!signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&
       failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
     labelPreviewCaches.set(doc.kind, result);
