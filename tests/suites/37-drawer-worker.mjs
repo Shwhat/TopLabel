@@ -3,7 +3,7 @@ export const tests = {
     await t.open();
     const results = await t.eval(async () => {
       const results = [];
-      for (const variant of ['slots', 'magnets', 'no-front']) {
+      for (const variant of ['slots', 'magnets', 'no-front', 'circle', 'diamond', 'slot']) {
         const doc = drawerDefaults(), d = doc.drawers;
         Object.assign(d, { columns: 1, rows: 1, labelMode: 'none', handle: 'none' });
         if (variant === 'slots') {
@@ -12,8 +12,11 @@ export const tests = {
           d.perforation.sides = 'square';
         } else if (variant === 'magnets') {
           d.magnetCount = 2;
-        } else {
+        } else if (variant === 'no-front') {
           Object.assign(d, { frontOverlap: false, frontExtraWidth: 0, frontExtraHeight: 0 });
+        } else {
+          d.perforation.floor = variant;
+          d.perforation.sides = variant;
         }
         syncDrawerDepth(d);
         const dims = drawerDimensions(d), front = d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0;
@@ -73,6 +76,19 @@ export const tests = {
     });
     t.ok(result.equal, 'worker output is identical to the original trim');
     t.ok(result.failure.includes('not a closed mesh'), 'worker propagates invalid input errors');
+  },
+  'missing worker polygon library is reported': async t => {
+    await t.open();
+    const failure = await t.eval(async () => {
+      const source = document.getElementById('clipper-source'), parent = source.parentNode, next = source.nextSibling;
+      source.remove();
+      try {
+        return await drawerGeometryWorker({}, () => null, {}, null, true, true).then(() => '', error => error.message);
+      } finally {
+        parent.insertBefore(source, next);
+      }
+    });
+    t.ok(failure.includes('could not load its polygon library'), 'missing Clipper is surfaced explicitly');
   },
   'tray worker cancellation terminates the obsolete build': async t => {
     await t.open();
@@ -308,8 +324,10 @@ export const tests = {
   },
   'dense perforation preparation reports main-thread cost': async t => {
     await t.open();
-    const result = await t.eval(() => {
-      const d = drawerDefaults().drawers;
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns:1, rows:1, labelMode:'none', handle:'none',
+        frontOverlap:false, frontExtraWidth:0, frontExtraHeight:0 });
       Object.assign(d.perforation, { floor:'square', sides:'square', w:2.5, h:2.5, cx:4, cy:4, stagger:false });
       syncDrawerDepth(d);
       validateDrawerSystem(d);
@@ -319,11 +337,20 @@ export const tests = {
         const holes = drawerDetailedHoles(dims.trayW,dims.trayD,dims.trayH,d.wall,d.floor,d.perforation,d);
         samples.push({ ms:performance.now()-start, floor:holes.floor.length, sides:holes.sides.length });
       }
-      return samples;
+      drawerTrayCache = null;
+      let done = false;
+      const start = performance.now();
+      const timer = new Promise(resolve => setTimeout(() => resolve({ delay:performance.now()-start, pending:!done }), 0));
+      const model = await buildDrawerSystem(doc);
+      done = true;
+      const input = await timer, tray = model.meshes.find(mesh => mesh.role === 'tray');
+      return { samples, input, total:performance.now()-start, perforations:tray.perforations };
     });
-    t.ok(result.every(sample => sample.floor > 0 && sample.sides > 0), 'both dense patterns contain holes');
-    t.ok(result.every(sample => sample.floor === result[0].floor && sample.sides === result[0].sides),
+    t.ok(result.samples.every(sample => sample.floor > 0 && sample.sides > 0), 'both dense patterns contain holes');
+    t.ok(result.samples.every(sample => sample.floor === result.samples[0].floor && sample.sides === result.samples[0].sides),
       'repeated preparation produces consistent hole counts');
+    t.ok(result.input.pending, 'input timer runs while the dense tray is being built');
+    t.eq(result.perforations.floor, result.samples[0].floor, 'worker retains the prepared floor holes');
     console.log(`        dense perforation preparation ${JSON.stringify(result)}`);
   },
   'large drawer rebuild allows input while geometry is being shaped': async t => {
@@ -336,10 +363,9 @@ export const tests = {
       d.perforation.floor='square'; d.perforation.sides='solid';
       syncDrawerDepth(d);
       let done=false;
-      const worker=drawerGeometryWorker, housing=drawerHousing, curved=drawerCurvedPull, shape=drawerShapeEdges, holes=drawerDetailedHoles;
-      const durations={perforationPreparation:0,trayWorker:0,trim:0,housing:0,handles:0,beforeWorker:0};
+      const worker=drawerGeometryWorker, housing=drawerHousing, curved=drawerCurvedPull, shape=drawerShapeEdges;
+      const durations={trayWorker:0,trim:0,housing:0,handles:0,beforeWorker:0};
       drawerGeometryWorker=async (...args)=>{ const start=performance.now(); try { return await worker(...args); } finally { if (args[2].traySettings) durations.trayWorker+=performance.now()-start; else if (args[2].mesh) durations.trim+=performance.now()-start; } };
-      drawerDetailedHoles=(...args)=>{ const start=performance.now(); try { return holes(...args); } finally { durations.perforationPreparation+=performance.now()-start; } };
       drawerHousing=(...args)=>{ const start=performance.now(); try { return housing(...args); } finally { durations.housing+=performance.now()-start; } };
       drawerCurvedPull=(...args)=>{ const start=performance.now(); try { return curved(...args); } finally { durations.handles+=performance.now()-start; } };
       const start=performance.now();
@@ -354,7 +380,7 @@ export const tests = {
         return {...await timer,input:await input,total:performance.now()-start,maxGap,durations};
       } finally {
         clearInterval(interval);
-        drawerGeometryWorker=worker; drawerHousing=housing; drawerCurvedPull=curved; drawerShapeEdges=shape; drawerDetailedHoles=holes;
+        drawerGeometryWorker=worker; drawerHousing=housing; drawerCurvedPull=curved; drawerShapeEdges=shape;
       }
     });
     t.ok(result.pending,'input timer ran before the build finished');

@@ -124,6 +124,16 @@ export const tests = {
     });
     for (const operation of ['polygonUnion', 'polygonDifference', 'polygonIntersection'])
       t.ok(booleans[operation].count === 1 && booleans[operation].lastMs >= 0, `${operation} is measured independently`);
+    const workerPolygons = await t.eval(async () => {
+      window.forgeGeometryDiagnostics.reset();
+      drawerTrayCache = null;
+      const doc = drawerDefaults();
+      Object.assign(doc.drawers, { columns:1, rows:1, labelMode:'none', handle:'none' });
+      await buildDrawerSystem(doc);
+      return window.forgeGeometryDiagnostics.snapshot().timings;
+    });
+    t.ok(workerPolygons.polygonIntersection.count > 0 && workerPolygons.polygonUnion.count > 0,
+      'polygon timings from the tray worker are included in diagnostics');
     await t.act('newDrawers');
     const drawer = await t.eval(() => window.forgeGeometryDiagnostics.snapshot());
     t.ok(drawer.timings.trayConstructionWorker.count > 0 && drawer.timings.shapeWorker.count > 0, 'worker stages are timed');

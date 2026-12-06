@@ -1,6 +1,6 @@
 # ManaWorks Forge handoff
 
-Version 0.33.2 is under development. The geometry performance specification is
+Version 0.33.3 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
@@ -25,8 +25,11 @@ document, short-name, library, upload or asset-load-failure changes. Failed or
 aborted builds do not populate it. Drawer preview caching also includes short
 names so updated text cannot leave a stale assembly.
 Detailed tray construction and front-wall trimming run in a cancellable worker;
-perforation outlines are prepared on the main thread. The same triangulation
-and Manifold operation are used for printable output.
+since 0.33.3, detailed-tray perforation outlines also run there using the same
+Clipper operations. Simple tray outlines still run on the main thread. Clipper,
+Three.js and Manifold sources are separately assembled for both server and
+standalone HTML so the worker can reuse them. The same triangulation and
+Manifold operation are used for printable output.
 The preview retains indexed mesh buffers and uses flat shading when WebGL2
 or both required WebGL1 extensions are available. The previous non-indexed
 normal-buffer path remains the fallback; manufacturing meshes are unchanged.

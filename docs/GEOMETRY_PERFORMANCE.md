@@ -184,8 +184,9 @@ event-driven, but `draw3D` reconstructs scene meshes and materials and turns
 new indexed meshes into non-indexed geometry with flat normals. Orbit controls
 request a redraw without rebuilding the model. Drawer shaping already uses a
 cancellable worker; other generation remained on the main thread. Detailed
-tray construction and the tray front-wall Boolean trim now also run in a
-cancellable worker; perforation outlines are still prepared on the main thread.
+tray perforation preparation, construction and front-wall Boolean trim now
+also run in a cancellable worker; simple tray perforation outlines remain
+on the main thread.
 
 ```mermaid
 flowchart LR
@@ -331,8 +332,14 @@ worst-case input latency.
 For a valid dense square pattern on the default-size drawer, with 901 floor
 and 795 side holes, three direct main-thread preparation samples took 92.0,
 72.5 and 69.8 ms. This measures only the outline preparation, not the full
-build or presentation, and is not a worst-case bound. Its Clipper operations
-and geometry helpers currently run before the worker starts.
+build or presentation, and is not a worst-case bound. After moving the same
+Clipper operations and helpers into the detailed-tray worker, a comparable
+dense no-front build let a zero-delay timer fire after 7.1 ms while still
+building; the complete build took 1,247 ms. The timer is a responsiveness
+proxy, not input-to-paint or physical presentation latency. One subsequent
+4 x 4 sample recorded an 8 ms zero-delay timer, a 33 ms maximum 10 ms timer
+gap and a 2,997 ms total build. These are individual samples, not guarantees.
+Simple tray perforation outlines still run on the main thread.
 
 For the default label's base-filament selector, three automated interaction
 samples were 66, 68 and 83 ms with geometry reuse, versus 118, 168 and 155 ms

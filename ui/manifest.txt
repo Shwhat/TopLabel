@@ -1,4 +1,4 @@
-# Script load order. Three.js and the geometry engine are inlined separately before the other scripts.
+# Script load order. Three.js, Manifold and Clipper are inlined separately before the other scripts.
 # app.js must stay last: it starts the application.
 vendor/three.min.js
 vendor/OrbitControls.js

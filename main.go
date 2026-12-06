@@ -121,7 +121,7 @@ func assemble() string {
 		if n == "" || strings.HasPrefix(n, "#") {
 			continue
 		}
-		if n == "vendor/manifold.js" || n == "vendor/three.min.js" {
+		if n == "vendor/manifold.js" || n == "vendor/three.min.js" || n == "vendor/clipper.js" {
 			continue
 		}
 		js.WriteString(read(n))
@@ -132,9 +132,11 @@ func assemble() string {
 	code := strings.ReplaceAll(strings.ReplaceAll(scripts, "</script", "<\\/script"), "<script", "<\\x73cript")
 	three := strings.ReplaceAll(strings.ReplaceAll(read("vendor/three.min.js"), "</script", "<\\/script"), "<script", "<\\x73cript")
 	manifold := strings.ReplaceAll(strings.ReplaceAll(read("vendor/manifold.js"), "</script", "<\\/script"), "<script", "<\\x73cript")
+	clipper := strings.ReplaceAll(strings.ReplaceAll(read("vendor/clipper.js"), "</script", "<\\/script"), "<script", "<\\x73cript")
 	page := strings.Replace(read("index.html"), "/*CSS*/", read("style.css"), 1)
 	page = strings.Replace(page, "/*THREE*/", three, 1)
 	page = strings.Replace(page, "/*MANIFOLD*/", manifold, 1)
+	page = strings.Replace(page, "/*CLIPPER*/", clipper, 1)
 	return strings.Replace(page, "/*JS*/", code, 1)
 }
 

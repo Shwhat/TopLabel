@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.3 (unreleased): Detailed tray responsiveness
+
+- Prepare detailed-tray perforation outlines in the cancellable geometry worker using the existing polygon operations.
+
 ## 0.33.2 (unreleased): Drawer label performance
 
 - Reuse unchanged tray and shaped-front geometry after edits to embedded drawer labels.
