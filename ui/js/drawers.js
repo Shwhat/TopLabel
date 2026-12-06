@@ -1155,7 +1155,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.parts.push({ key: mesh.key, name: mesh.name, slot: mesh.slot, quantity, role });
   model.meshes.push(mesh);
 }
-let drawerTrayCache = null, drawerLabelCache = null;
+let drawerTrayCache = null, drawerLabelCache = null, drawerDividerCache = null;
 // projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
 async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null, signal = null) {
   const d = doc.drawers; validateDrawerSystem(d);
@@ -1167,7 +1167,23 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   const front = d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0, frontThickness = front ? d.frontThickness : 0;
   const openW = dims.openW, openH = dims.openH;
   const wall = dims.housingWall, grid = d.columns * d.rows;
-  const dividerMeshes=projectDivider && d.slotCount ? partMeshes(await buildLabel(normalizeLabel(clone(projectDivider)))) : [];
+  let dividerMeshes = [];
+  if (projectDivider && d.slotCount) {
+    const dividerDoc = normalizeLabel(clone(projectDivider));
+    const key = JSON.stringify([dividerDoc, SAVED.presets?.shortNames]);
+    const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
+    if (drawerDividerCache && drawerDividerCache.key === key && drawerDividerCache.library === library &&
+        drawerDividerCache.uploads === uploads && drawerDividerCache.failures === failures) {
+      geometryDiagnosticCache('drawerDivider', true, 'matching document and assets');
+      dividerMeshes = drawerDividerCache.meshes;
+    } else {
+      geometryDiagnosticCache('drawerDivider', false, drawerDividerCache ? 'document or assets changed' : 'empty cache');
+      dividerMeshes = partMeshes(await buildLabel(dividerDoc));
+      if (!signal?.aborted && library === LIB && uploads === UPLOADS && failures === assetLoadFailures &&
+          key === JSON.stringify([dividerDoc, SAVED.presets?.shortNames]))
+        drawerDividerCache = { key, library, uploads, failures, meshes: dividerMeshes };
+    }
+  }
   const shapes=[], knobMounts=[], labelMeshes=new Map(), edge=drawerFrontEdge(d);
   if (d.housing === 'single') {
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');

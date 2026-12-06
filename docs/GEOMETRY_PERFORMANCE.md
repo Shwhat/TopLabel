@@ -152,7 +152,9 @@ a project-label edit. One separately cached tray template skips tray
 generation and front-wall trimming when the drawer settings other than label
 assignments, row and column counts and pull-out position match and the tray
 dimensions match.
-Placed trays still have independent arrays. Other
+Placed trays still have independent arrays. One unchanged project-divider
+template is also retained across drawer builds; document, short-name and
+asset changes invalidate it, while placed meshes remain independent. Other
 components are still rebuilt. Standalone label and divider previews retain
 one model and mesh set each. An unchanged document, a base or label-symbol
 filament change, or a single text item's filament change reuses that geometry.

@@ -24,6 +24,8 @@ aborted builds do not populate it. Drawer preview caching also includes short
 names so updated text cannot leave a stale assembly.
 Tray front-wall trimming runs in a cancellable worker; the same Manifold
 operation and geometry are used for printable output.
+One project-divider template is retained across drawer builds and invalidated
+by document, short-name or asset changes. Placed meshes remain independent.
 Label and divider previews retain separate model and mesh caches. Unchanged
 designs and base, label-symbol or single-text filament changes reuse those
 meshes, while other slot changes still rebuild because slots can affect grouping.

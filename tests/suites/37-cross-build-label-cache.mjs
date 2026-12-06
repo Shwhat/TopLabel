@@ -1,4 +1,93 @@
 export const tests = {
+  'unchanged project dividers reuse printable meshes across drawer builds': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns: 2, rows: 1, slotCount: 1, labelMode: 'none', handle: 'none' });
+      syncDrawerDepth(d);
+      const divider = newDivider();
+      divider.set = clone(LIB.sets[0]);
+      divider.arr.rows = [row({ t: 'text', lines: [{ src: 'short' }], slot: 2 })];
+      const original = buildLabel, library = LIB, uploads = UPLOADS, names = SAVED.presets.shortNames;
+      let builds = 0;
+      buildLabel = async (...args) => { builds++; return original(...args); };
+      const dividers = model => model.meshes.filter(mesh => mesh.role === 'divider');
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
+        mesh.key === right[i].key && mesh.slot === right[i].slot &&
+        mesh.pos.length === right[i].pos.length && mesh.idx.length === right[i].idx.length &&
+        mesh.pos.every((value, j) => value === right[i].pos[j]) &&
+        mesh.idx.every((value, j) => value === right[i].idx[j]));
+      try {
+        drawerDividerCache = null;
+        SAVED.presets.shortNames = { [divider.set.code]: 'First' };
+        const first = await buildDrawerSystem(doc, {}, divider);
+        d.width += 1;
+        const second = await buildDrawerSystem(doc, {}, divider);
+        const reused = builds;
+        drawerDividerCache = null;
+        const fresh = await buildDrawerSystem(doc, {}, divider);
+        const freshCount = builds;
+        SAVED.presets.shortNames[divider.set.code] = 'Changed short name';
+        const changed = await buildDrawerSystem(doc, {}, divider);
+        const changedCount = builds;
+        divider.arr.rows[0].items[0].lines[0] = { src: 'custom', text: 'Different' };
+        await buildDrawerSystem(doc, {}, divider);
+        const documentCount = builds;
+        UPLOADS = UPLOADS.slice();
+        await buildDrawerSystem(doc, {}, divider);
+        const uploadsCount = builds;
+        LIB = { ...LIB };
+        await buildDrawerSystem(doc, {}, divider);
+        return { reused, freshCount, changedCount, documentCount, uploadsCount, libraryCount: builds,
+          equal: same(dividers(second), dividers(fresh)), changed: !same(dividers(second), dividers(changed)),
+          independent: dividers(first).every((mesh, i) => mesh.pos !== dividers(second)[i].pos && mesh.idx !== dividers(second)[i].idx) };
+      } finally {
+        buildLabel = original;
+        LIB = library;
+        UPLOADS = uploads;
+        SAVED.presets.shortNames = names;
+        drawerDividerCache = null;
+      }
+    });
+    t.eq([result.reused, result.freshCount, result.changedCount, result.documentCount, result.uploadsCount, result.libraryCount], [1, 2, 3, 4, 5, 6],
+      'drawer changes reuse dividers while document, short names and asset changes invalidate them');
+    t.ok(result.equal && result.changed && result.independent, 'reused divider placements match fresh independent printable meshes');
+  },
+  'failed and aborted divider builds are not retained': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns: 1, rows: 1, slotCount: 1, labelMode: 'none', handle: 'none' });
+      syncDrawerDepth(d);
+      const divider = newDivider(), original = buildLabel, controller = new AbortController();
+      let builds = 0, fail = true, abort = false;
+      buildLabel = async (...args) => {
+        builds++;
+        const model = await original(...args);
+        if (fail) { assetLoadFailures++; fail = false; }
+        if (abort) { controller.abort(); abort = false; }
+        return model;
+      };
+      try {
+        drawerDividerCache = null;
+        await buildDrawerSystem(doc, {}, divider);
+        await buildDrawerSystem(doc, {}, divider);
+        const afterFailure = builds;
+        drawerDividerCache = null;
+        abort = true;
+        let cancelled = false;
+        try { await buildDrawerSystem(doc, {}, divider, controller.signal); }
+        catch (error) { if (error.name !== 'AbortError') throw error; cancelled = true; }
+        await buildDrawerSystem(doc, {}, divider);
+        return { afterFailure, afterAbort: builds, cancelled };
+      } finally {
+        buildLabel = original;
+        drawerDividerCache = null;
+      }
+    });
+    t.eq([result.afterFailure, result.afterAbort], [2, 4], 'failed and cancelled divider generation is retried');
+    t.ok(result.cancelled, 'the cancelled drawer build is rejected');
+  },
   'unchanged labels reuse meshes across drawer builds and invalidate on changes': async t => {
     await t.open();
     const result = await t.eval(async () => {

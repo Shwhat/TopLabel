@@ -76,7 +76,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Reuse unchanged drawer geometry when changing drawer filament colors or card preview appearance, and reuse matching trays, shaped fronts and handles after project or embedded label edits. Tray templates also survive row and column count changes.
 - Trim drawer tray fronts and shape fronts and handles in cancellable background workers.
 - Opt-in browser-console geometry diagnostics report mesh, cache and renderer measurements.
-- Reuse a matching label template across drawer rebuilds while keeping each printable placement independent.
+- Reuse matching label and project-divider templates across drawer rebuilds while keeping each printable placement independent.
 - Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.
 - Set printer width, depth, height and plate margin. Warning mode identifies oversized parts on all three axes. Automatic split mode divides oversized tray and housing solids into closed pieces, verifies each piece fits, and gives flat-face adhesive assembly guidance. It refuses cuts through a tray's usable cavity and refuses to split labels, handles, holders and connectors.
 
