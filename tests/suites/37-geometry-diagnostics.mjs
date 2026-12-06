@@ -128,5 +128,31 @@ export const tests = {
     const drawer = await t.eval(() => window.forgeGeometryDiagnostics.snapshot());
     t.ok(drawer.timings.trayConstructionWorker.count > 0 && drawer.timings.shapeWorker.count > 0, 'worker stages are timed');
     t.ok(drawer.caches.tray.misses > 0 && drawer.caches.drawerPreview.misses > 0, 'drawer cache misses are counted');
+    const reasons = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns: 1, rows: 1, labelMode: 'none' });
+      syncDrawerDepth(d);
+      drawerTrayCache = null; drawerShapeCache = null;
+      await buildDrawerSystem(doc);
+      d.slotWidth += 0.1;
+      await buildDrawerSystem(doc);
+      const tray = window.forgeGeometryDiagnostics.snapshot().caches.tray.lastReason;
+      d.handleFillet *= 0.75;
+      await buildDrawerSystem(doc);
+      const shaping = window.forgeGeometryDiagnostics.snapshot().caches.shaping.lastReason;
+      const original = drawerShapeEdges;
+      try {
+        drawerShapeEdges = async (model, ...args) => {
+          const handle = model.meshes.find(mesh => mesh.role === 'handle');
+          for (let i = 0; i < handle.pos.length; i += 3) handle.pos[i] += 0.1;
+          return original(model, ...args);
+        };
+        await buildDrawerSystem(doc);
+        return { tray, shaping, mesh: window.forgeGeometryDiagnostics.snapshot().caches.shaping.lastReason };
+      } finally { drawerShapeEdges = original; }
+    });
+    t.ok(reasons.tray.includes('slotWidth'), 'tray misses identify the changed dependency');
+    t.ok(reasons.shaping.includes('handleFillet'), 'shaping misses identify the changed dependency');
+    t.ok(reasons.mesh.includes('input meshes'), 'shaping misses identify changed input geometry');
   }
 };

@@ -683,6 +683,9 @@ let drawerShapeCache = null;
 // Keep these dependencies aligned with drawerShapeEdgesLocal and drawerFrontBounds.
 const DRAWER_SHAPING_FIELDS = ['handle','handleFillet','frontOverlap','alignFront','recessFront','recessFrame',
   'frontGap','frontThickness','columns','rows','connectors','connectorClearance','frameWidth','clearance'];
+function drawerChangedInputs(previous, current, names) {
+  return names.filter((_,i)=>JSON.stringify(previous[i])!==JSON.stringify(current[i]));
+}
 function sameDrawerShapeMeshes(a,b) {
   return a.length===b.length && a.every((mesh,i)=>{
     const other=b[i];
@@ -738,7 +741,15 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
     model.warnings.push(...drawerShapeCache.warnings);
     return;
   }
-  geometryDiagnosticCache('shaping', false, drawerShapeCache ? 'settings or input meshes changed' : 'empty cache');
+  let reason=drawerShapeCache ? 'settings or input meshes changed' : 'empty cache';
+  if(GEOMETRY_DIAGNOSTICS && drawerShapeCache) {
+    const previous=JSON.parse(drawerShapeCache.key), current=JSON.parse(key);
+    const changes=drawerChangedInputs(previous[0],current[0],DRAWER_SHAPING_FIELDS);
+    changes.push(...drawerChangedInputs(previous.slice(1),current.slice(1),['dimensions','shape descriptors']));
+    if(!sameDrawerShapeMeshes(selected,drawerShapeCache.input)) changes.push('input meshes');
+    reason='changed: '+changes.join(', ');
+  }
+  geometryDiagnosticCache('shaping', false, reason);
   const helpers={hasPrintedDrawerHandle,drawerFrontRing,drawerFrontEnvelope,drawerMeshToSolid,drawerSolidToMesh,drawerFrontBounds,drawerShapeEdgesLocal};
   const result=await drawerGeometryWorker(helpers,async ({meshes,d,dims,shapes})=>{
     const model={meshes,warnings:[]};
@@ -1204,7 +1215,13 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   const trayKey = JSON.stringify([trayW,trayD,trayH,front,d.frontOverlap&&d.alignFront,
     DRAWER_TRAY_FIELDS.map(field=>d[field])]);
   let trayTemplate = drawerTrayCache?.key === trayKey ? drawerTrayCache.template : null;
-  geometryDiagnosticCache('tray', !!trayTemplate, trayTemplate ? 'matching settings' : drawerTrayCache ? 'settings changed' : 'empty cache');
+  let trayReason=trayTemplate ? 'matching settings' : drawerTrayCache ? 'settings changed' : 'empty cache';
+  if(GEOMETRY_DIAGNOSTICS && drawerTrayCache && !trayTemplate) {
+    const previous=JSON.parse(drawerTrayCache.key), current=JSON.parse(trayKey);
+    const names=['trayWidth','trayDepth','trayHeight','frontTrim','squareFront',...DRAWER_TRAY_FIELDS];
+    trayReason='changed: '+drawerChangedInputs(previous.slice(0,5).concat(previous[5]),current.slice(0,5).concat(current[5]),names).join(', ');
+  }
+  geometryDiagnosticCache('tray', !!trayTemplate, trayReason);
   if (!trayTemplate) {
     if (d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall) {
       const holes=drawerDetailedHoles(trayW,trayD,trayH,d.wall,d.floor,d.perforation,d);

@@ -218,6 +218,8 @@ is a single sample rather than a statistical benchmark.
 In a separate direct two-drawer build, a magnet-display change took 7 ms
 with shaping reuse versus 405 ms after explicitly clearing the shaping
 cache. This also compares total build calls, not physical presentation times.
+When diagnostics are enabled, tray and shaping cache misses identify changed
+settings or input categories; other caches still report broader causes.
 The preview now keeps indexed positions and indices and uses fragment-based
 flat shading on WebGL2 or WebGL1 with both standard-derivative and 32-bit-index
 extensions. Otherwise it retains the earlier non-indexed geometry and normal
