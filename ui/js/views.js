@@ -24,12 +24,18 @@ async function buildPreviewLabel(doc, seq, signal) {
   const shortNames = JSON.stringify(SAVED.presets?.shortNames);
   const geometryDoc = clone(doc);
   delete geometryDoc.base.slot;
+  delete geometryDoc.symbol.slot;
+  delete geometryDoc.symbol.slot2;
   const key = JSON.stringify([geometryDoc, shortNames]);
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const cached = labelPreviewCaches.get(doc.kind);
   if (cached && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
     geometryDiagnosticCache('labelPreview', true, 'matching document and assets');
-    for (const part of cached.model.parts.concat(cached.meshes)) if (part.key === 'base') part.slot = doc.base.slot;
+    for (const part of cached.model.parts.concat(cached.meshes)) {
+      if (part.key === 'base') part.slot = doc.base.slot;
+      else if (part.key === 'symbol' || part.key === 'symbol_b') part.slot = doc.symbol.slot;
+      else if (part.key === 'symbol2' || part.key === 'symbol2_b') part.slot = doc.symbol.slot2;
+    }
     return cached;
   }
   geometryDiagnosticCache('labelPreview', false, cached ? 'document or assets changed' : 'empty cache');

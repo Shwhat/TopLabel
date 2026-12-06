@@ -84,6 +84,38 @@ export const tests = {
     t.eq(result.builds, 7, 'short names, library changes, failures and cancellation trigger regeneration');
     t.ok(result.reused && result.changed, 'unchanged documents reuse only valid entries');
   },
+  'label symbol filament changes preserve printable two-tone geometry': async t => {
+    await t.open();
+    await t.pickSet('NEO');
+    await t.prop('symbol.style', 'twotone');
+    await t.eval(() => {
+      const original = buildLabel;
+      window.symbolBuilds = 0;
+      buildLabel = async (...args) => { window.symbolBuilds++; return original(...args); };
+      window.symbolBefore = { model: MODEL, meshes: MESHES.slice(), geometries: new Map(previewGeometries) };
+    });
+    await t.prop('symbol.slot', 1);
+    await t.prop('symbol.slot2', 2);
+    const result = await t.eval(async () => {
+      const builds = window.symbolBuilds;
+      const reused = MODEL === window.symbolBefore.model && MESHES.every((mesh, i) => mesh === window.symbolBefore.meshes[i]) &&
+        [...window.symbolBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry);
+      const fresh = partMeshes(await buildLabel(clone(L)));
+      const equal = fresh.length === MESHES.length && fresh.every((mesh, i) => {
+        const other = MESHES[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      return { builds, reused, equal,
+        slots: ['symbol', 'symbol2'].map(key => MESHES.find(mesh => mesh.key === key).slot),
+        colors: ['symbol', 'symbol2'].map(key => '#' + V3.group.children.find(child => child.userData.key === key).material.color.getHexString()) };
+    });
+    t.eq(result.builds, 0, 'symbol slot changes do not regenerate geometry');
+    t.ok(result.reused && result.equal, 'reused printable geometry matches a fresh build');
+    t.eq(result.slots, [1, 2]);
+    t.eq(result.colors, ['#161616', '#ffffff']);
+  },
   'label and divider caches retain independent printable geometry': async t => {
     await t.open();
     const result = await t.eval(async () => {
@@ -107,6 +139,33 @@ export const tests = {
     });
     t.ok(result.labelReused && result.dividerReused, 'both document kinds retain their own cache entry');
     t.ok(result.labelEqual && result.dividerEqual, 'cached printable meshes match fresh builds after slot changes');
+  },
+  'divider symbol slot changes update front and back without rebuilding': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      labelPreviewCaches.clear();
+      const doc = newDivider(), signal = new AbortController().signal;
+      doc.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      doc.symbol.style = 'twotone';
+      doc.div.back.mode = 'flush';
+      doc.arr.rows = [row(symItem())];
+      const initial = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.symbol.slot = 1;
+      doc.symbol.slot2 = 2;
+      const cached = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const fresh = partMeshes(await buildLabel(doc));
+      const keys = ['symbol', 'symbol2', 'symbol_b', 'symbol2_b'];
+      const slots = keys.map(key => cached.meshes.find(mesh => mesh.key === key)?.slot);
+      const equal = fresh.length === cached.meshes.length && fresh.every((mesh, i) => {
+        const other = cached.meshes[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      return { reused: cached === initial, slots, equal };
+    });
+    t.ok(result.reused && result.equal, 'cached front and back match freshly generated printable meshes');
+    t.eq(result.slots, [1, 2, 1, 2]);
   },
   'repeated label edits keep preview resources bounded': async t => {
     await t.open();
