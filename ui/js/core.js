@@ -10,6 +10,22 @@ const natCmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric
 const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r2 = v => Math.round(v * 100) / 100;
+const GEOMETRY_DIAGNOSTICS = new URLSearchParams(location.search).get('geometryDiagnostics') === '1'
+  ? { caches: {}, timings: {}, renders: 0, lastRenderMs: null, lastRenderAt: null, frameIntervalMs: null }
+  : null;
+function geometryDiagnosticCache(name, hit, reason) {
+  if (!GEOMETRY_DIAGNOSTICS) return;
+  const entry = GEOMETRY_DIAGNOSTICS.caches[name] || (GEOMETRY_DIAGNOSTICS.caches[name] = { hits: 0, misses: 0, lastReason: '' });
+  entry[hit ? 'hits' : 'misses']++;
+  entry.lastReason = reason;
+}
+function geometryDiagnosticDuration(name, start) {
+  if (!GEOMETRY_DIAGNOSTICS) return;
+  const entry = GEOMETRY_DIAGNOSTICS.timings[name] || (GEOMETRY_DIAGNOSTICS.timings[name] = { count: 0, totalMs: 0, lastMs: 0 });
+  entry.lastMs = performance.now() - start;
+  entry.totalMs += entry.lastMs;
+  entry.count++;
+}
 
 const PREFS_DEFAULT = { theme: 'light', surface: 'auto', surfaceLight: '#dfe3e8', surfaceDark: '#383b40', view: '3d', workView: '', guides: true, panels: { left: true, right: true, bottom: true }, dock: { left: 'left', right: 'right', bottom: 'bottom' }, dockTab: { left: 'left', right: 'right', bottom: 'bottom' }, sizes: { left: 330, right: 330, bottom: 150 }, floats: {}, workspaces: [], workspace: 'Design', side2d: 'front', palette: null, defaultArr: 'stack', exportFmt: 'bambu', bed: 'h2d', colors3mf: true, namePattern: '{code} - {name}', setSort: { col: 'date', dir: -1 }, setFilter: { types: 'main', q: '' }, setsView: 'sets', autosave: null };
 let PREFS = clone(PREFS_DEFAULT);

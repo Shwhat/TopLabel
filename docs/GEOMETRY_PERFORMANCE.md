@@ -24,6 +24,9 @@ passes, input responsiveness or end-to-end export.
 | Default 2 x 2 drawer system | 54,876 | 26,032 | 771.4 ms |
 | 2 x 2 with four identical text labels | 95,340 | 46,320 | 892.1 ms |
 
+Standalone labels do not offer magnet cavities; the magnet scenario measures
+the supported drawer and housing cavities instead.
+
 These are sums of indexed printable mesh triangles, not unique geometry,
 instanced triangles or GPU submissions. The four-label example includes
 30,136 handle triangles, 23,920 tray triangles, and 40,464 label triangles.
@@ -184,7 +187,22 @@ measurements include browser automation and UI work; they are not a formal
 input-to-paint benchmark. The reused path performed zero label or mesh builds,
 while the forced path performed three of each.
 
+## Optional diagnostics
+
+Open the application with `?geometryDiagnostics=1`, then call
+`window.forgeGeometryDiagnostics.snapshot()` in the browser console.
+`reset()` clears the counters. The snapshot reports printable triangle and
+vertex totals and per-mesh counts, cache hits and misses with broad causes,
+generation and worker elapsed times, last-frame submissions and draw calls,
+renderer resources, and render CPU time. Buffer byte counts are estimates;
+the browser does not expose actual GPU memory, and JavaScript heap size is
+available only in browsers that expose it. The recent paint-rate estimate is
+based on consecutive application paints, not display FPS, and is unavailable
+when the event-driven renderer is idle. Worker times include startup and
+messaging rather than isolating Boolean operations. Diagnostics are disabled
+unless explicitly requested.
+
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage
-profiling and optimization, diagnostics, comprehensive repeatable benchmarks,
+profiling and optimization, more detailed diagnostics, comprehensive repeatable benchmarks,
 memory lifecycle checks, export validation and the full acceptance audit.

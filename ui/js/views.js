@@ -28,10 +28,14 @@ async function buildPreviewLabel(doc, seq, signal) {
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const cached = labelPreviewCaches.get(doc.kind);
   if (cached && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
+    geometryDiagnosticCache('labelPreview', true, 'matching document and assets');
     for (const part of cached.model.parts.concat(cached.meshes)) if (part.key === 'base') part.slot = doc.base.slot;
     return cached;
   }
+  geometryDiagnosticCache('labelPreview', false, cached ? 'document or assets changed' : 'empty cache');
+  const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const model = await buildLabel(doc), meshes = partMeshes(model);
+  geometryDiagnosticDuration('labelGenerationAndMeshing', started);
   const result = { key, library, uploads, failures, model, meshes };
   if (!signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&
       failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
@@ -58,12 +62,16 @@ async function buildPreviewDrawer(doc, seq, signal) {
   const key = JSON.stringify([geometryDoc, labels, divider, shortNames]);
   if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&
       drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.failures === assetLoadFailures && drawerPreviewCache.key === key) {
+    geometryDiagnosticCache('drawerPreview', true, 'matching document and assets');
     validateDrawerSystem(doc.drawers);
     applyDrawerSlots(drawerPreviewCache.model, doc.drawers);
     return drawerPreviewCache.model;
   }
+  geometryDiagnosticCache('drawerPreview', false, drawerPreviewCache ? 'document, project or assets changed' : 'empty cache');
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
+  const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const model = await buildDrawerSystem(doc, labels, divider, signal);
+  geometryDiagnosticDuration('drawerGeneration', started);
   if (!signal.aborted && seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS &&
       failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
     drawerPreviewCache = { project, library, uploads, failures, key, model };
@@ -283,8 +291,59 @@ function init3D() {
   size3D();
 }
 function size3D() { const host = $('#view3d'); if (!V3.renderer || !host) return; const w = host.clientWidth || 10, h = host.clientHeight || 10; V3.renderer.setSize(w, h); V3.camera.aspect = w / h; V3.camera.updateProjectionMatrix(); }
-function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.Color(surfaceDark() ? PREFS.surfaceDark : PREFS.surfaceLight); V3.renderer.render(V3.scene, V3.camera); updateViewCube(); }
+function paint3D() {
+  if (!V3.renderer) return;
+  const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
+  V3.scene.background = new THREE.Color(surfaceDark() ? PREFS.surfaceDark : PREFS.surfaceLight);
+  V3.renderer.render(V3.scene, V3.camera); updateViewCube();
+  if (GEOMETRY_DIAGNOSTICS) {
+    const previous = GEOMETRY_DIAGNOSTICS.lastRenderAt;
+    GEOMETRY_DIAGNOSTICS.frameIntervalMs = previous === null ? null : started - previous;
+    GEOMETRY_DIAGNOSTICS.lastRenderAt = started;
+    GEOMETRY_DIAGNOSTICS.lastRenderMs = performance.now() - started;
+    GEOMETRY_DIAGNOSTICS.renders++;
+  }
+}
 let previewGeometries = new Map();
+if (GEOMETRY_DIAGNOSTICS) {
+  window.forgeGeometryDiagnostics = {
+    snapshot() {
+      const printable = MODEL?.kind === 'drawers' ? MODEL.meshes : MESHES;
+      const components = printable.map(mesh => ({
+        key: mesh.key, role: mesh.role || 'part', triangles: mesh.idx.length / 3, vertices: mesh.pos.length / 3
+      }));
+      const buffers = new Set();
+      for (const mesh of printable) { buffers.add(mesh.pos.buffer); buffers.add(mesh.idx.buffer); }
+      let geometryBytes = 0;
+      for (const geometry of previewGeometries.values()) {
+        for (const attribute of Object.values(geometry.attributes)) geometryBytes += attribute.array.byteLength;
+        if (geometry.index) geometryBytes += geometry.index.array.byteLength;
+      }
+      const renderer = V3.renderer;
+      const interval = GEOMETRY_DIAGNOSTICS.frameIntervalMs;
+      const active = GEOMETRY_DIAGNOSTICS.lastRenderAt !== null && performance.now() - GEOMETRY_DIAGNOSTICS.lastRenderAt <= 250;
+      return {
+        printable: { components, triangles: components.reduce((sum, item) => sum + item.triangles, 0),
+          vertices: components.reduce((sum, item) => sum + item.vertices, 0),
+          uniqueBufferBytes: [...buffers].reduce((sum, buffer) => sum + buffer.byteLength, 0) },
+        renderer: renderer ? {
+          drawCalls: renderer.info.render.calls, trianglesSubmittedLastFrame: renderer.info.render.triangles,
+          geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+          materials: new Set(V3.group.children.map(child => child.material)).size,
+          estimatedGeometryAttributeBytes: geometryBytes
+        } : null,
+        memory: { jsHeapBytes: performance.memory?.usedJSHeapSize ?? null, gpuBytes: null },
+        render: { count: GEOMETRY_DIAGNOSTICS.renders, lastCpuMs: GEOMETRY_DIAGNOSTICS.lastRenderMs,
+          recentPaintRateEstimate: active && interval > 0 && interval <= 250 ? 1000 / interval : null },
+        caches: clone(GEOMETRY_DIAGNOSTICS.caches), timings: clone(GEOMETRY_DIAGNOSTICS.timings)
+      };
+    },
+    reset() {
+      Object.assign(GEOMETRY_DIAGNOSTICS, { caches: {}, timings: {}, renders: 0,
+        lastRenderMs: null, lastRenderAt: null, frameIntervalMs: null });
+    }
+  };
+}
 function draw3D() {
   init3D(); if (!V3.renderer) return;
   const previous = new Map();

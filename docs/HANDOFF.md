@@ -26,6 +26,9 @@ operation and geometry are used for printable output.
 Label and divider previews retain separate model and mesh caches. Unchanged
 designs and base-filament changes reuse those meshes, while other slot changes
 still rebuild because slots can affect grouping.
+For opt-in diagnostic snapshots, add `?geometryDiagnostics=1` to the URL and
+call `window.forgeGeometryDiagnostics.snapshot()` in the browser console.
+See the investigation for metric limitations.
 
 ## Guidance migration (2026-12-04)
 
