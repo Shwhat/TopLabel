@@ -142,6 +142,18 @@ the project or its filament assignments are imported correctly. The precise
 missing requirement and GUI behavior remain unknown; production exports were
 not changed.
 
+Further isolated omission tests found that adding seven native-control fields
+to the label's two Forge project settings made `--info` return zero:
+`filament_settings_id`, `flush_volumes_matrix`, `nozzle_diameter`,
+`print_settings_id`, `printable_height`, `printer_settings_id` and
+`printer_variant`. Removing any of the first six separately from a larger
+native-profile subset reproduced the access violation; removing
+`printer_variant` caused a stalled import that was terminated. These are
+observations for one profile and CLI version, not a validated portable
+project schema. In particular, the native values encode a specific printer
+and process, and successful `--info` does not verify filament mapping,
+slicing, GUI import or compatibility with other machines.
+
 For an attempted slicer comparison, the original and test-subtracted drawer
 copies were given the same native project profile and recentered on the P2S
 bed. A run with two identical PLA profiles stopped making CPU progress and
