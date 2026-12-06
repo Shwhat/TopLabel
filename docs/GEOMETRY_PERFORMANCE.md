@@ -253,6 +253,25 @@ how the slicer resolves the overlap. No physical print was performed.
 The original and test-subtracted centered drawer copies, each with eight
 profile identifiers, an 8 x 8 flush matrix and eight PLA profiles, also
 produced no sliced output within 180 seconds each and were terminated.
+A separate original-drawer probe showed a window titled `Bambu Studio - Out
+of Memory`; its CPU time remained at 0.25 seconds over a 20-second interval
+and its working set was about 79 MB. After terminating that process, Windows
+reported about 22.4 GiB free physical memory. The window title does not
+establish why Bambu reported the error or prove actual system memory
+exhaustion; no dialog content or GUI import behavior was inspected.
+The timed-out drawer copies had hundreds of native settings in addition to
+the eight-profile changes. Replacing their project settings with the same
+minimal nine-field settings used by the successful label allowed the original
+drawer to round-trip, and both original and test-subtracted drawers to slice
+with the same eight explicit P2S PLA profiles. Both outputs contain G-code and
+report black filament 1 and white filament 2. The original reported 133.86 g
+and 7.83 g for those filaments; the subtracted copy reported 133.50 g and
+7.47 g. Their G-code differs. These observations do not establish which
+additional setting triggered the earlier dialog, how overlapping regions
+were assigned, physical print quality or portable project compatibility.
+The original drawer round trip retained its two part names and filament
+assignments, all indexed triangles and corresponding transformed vertices
+within 0.000008 mm.
 
 A test-only subtraction of the fused body from the handle was evaluated for
 six handle styles in one single-drawer configuration, plus a loop without a
