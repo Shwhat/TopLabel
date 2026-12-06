@@ -21,6 +21,8 @@ Version 0.33.2 retains one label template across builds, invalidating it for
 document, short-name, library, upload or asset-load-failure changes. Failed or
 aborted builds do not populate it. Drawer preview caching also includes short
 names so updated text cannot leave a stale assembly.
+Tray front-wall trimming runs in a cancellable worker; the same Manifold
+operation and geometry are used for printable output.
 
 ## Guidance migration (2026-12-04)
 

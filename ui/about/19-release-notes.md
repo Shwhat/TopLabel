@@ -4,6 +4,7 @@
 
 - Reuse unchanged tray and shaped-front geometry after edits to embedded drawer labels.
 - Reuse a matching label template across drawer rebuilds and refresh it when short names or assets change.
+- Run drawer tray front-wall trimming in a background worker to reduce workspace blocking.
 
 ## 0.33.1 (unreleased): Drawer preview performance
 

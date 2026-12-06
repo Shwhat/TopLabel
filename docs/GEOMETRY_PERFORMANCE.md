@@ -95,7 +95,8 @@ rebuilds the drawer system, including unchanged geometry. The renderer is
 event-driven, but `draw3D` reconstructs scene meshes and materials and turns
 new indexed meshes into non-indexed geometry with flat normals. Orbit controls
 request a redraw without rebuilding the model. Drawer shaping already uses a
-cancellable worker; other generation remains on the main thread.
+cancellable worker; other generation remains on the main thread. The tray
+front-wall Boolean trim now also runs in a cancellable worker.
 
 ```mermaid
 flowchart LR
@@ -162,6 +163,16 @@ For an embedded-label edit on the same 1 x 2 setup, a single local direct
 build measured 90 ms with reuse and 479 ms with conservative cache misses.
 The regression compares every printable mesh against the fresh build; these
 timings do not measure end-to-end UI responsiveness.
+
+For a 4 x 4 drawer system with 27 slots and square floor perforations, a
+10 ms repeating timer recorded a maximum 135 ms callback gap before moving
+the tray trim to a worker and 69 ms afterward in single local samples. The
+trim stage took approximately 101 ms before the change, including engine
+initialization, and 107 ms including worker startup and messaging afterward. Total build time was
+2,982 ms before and 2,948 ms afterward. This is a timer-gap proxy, not a
+measurement of actual input-to-paint latency, and it does not establish that
+the under-100-ms target is met in general. Detailed tray construction still
+blocked the main thread for approximately 64 ms in the latter sample.
 
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage

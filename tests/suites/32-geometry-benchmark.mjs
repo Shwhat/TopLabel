@@ -142,14 +142,14 @@ export const tests = {
         }
         return { key: mesh.key, count };
       });
-      const original = { drawerDetailedTray, drawerTrimFrontWall, drawerShapeEdges, blendDrawerHousingEdges };
+      const original = { drawerDetailedTray, drawerGeometryWorker, drawerShapeEdges, blendDrawerHousingEdges };
       const add = (name, start) => {
         const entry = stages[name] || (stages[name] = { calls: 0, ms: 0 });
         entry.calls++;
         entry.ms += performance.now() - start;
       };
       drawerDetailedTray = (...args) => { const start = performance.now(); try { return original.drawerDetailedTray(...args); } finally { add('tray', start); } };
-      drawerTrimFrontWall = async (...args) => { const start = performance.now(); try { return await original.drawerTrimFrontWall(...args); } finally { add('trim', start); } };
+      drawerGeometryWorker = async (...args) => { const start = performance.now(); try { return await original.drawerGeometryWorker(...args); } finally { if (args[2].mesh) add('trimWorker', start); } };
       drawerShapeEdges = async (...args) => {
         beforeShape = countDegenerate(args[0]);
         const start = performance.now();
@@ -199,7 +199,7 @@ export const tests = {
         } };
       } finally {
         drawerDetailedTray = original.drawerDetailedTray;
-        drawerTrimFrontWall = original.drawerTrimFrontWall;
+        drawerGeometryWorker = original.drawerGeometryWorker;
         drawerShapeEdges = original.drawerShapeEdges;
         blendDrawerHousingEdges = original.blendDrawerHousingEdges;
       }

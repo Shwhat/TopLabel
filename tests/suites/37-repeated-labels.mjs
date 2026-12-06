@@ -5,10 +5,10 @@ export const tests = {
       const doc = drawerDefaults(), d = doc.drawers;
       Object.assign(d, { columns: 2, rows: 1, labelMode: 'none', handle: 'none' });
       syncDrawerDepth(d);
-      const detailed = drawerDetailedTray, trim = drawerTrimFrontWall;
+      const detailed = drawerDetailedTray, worker = drawerGeometryWorker;
       let builds = 0, trims = 0;
       drawerDetailedTray = (...args) => { builds++; return detailed(...args); };
-      drawerTrimFrontWall = async (...args) => { trims++; return trim(...args); };
+      drawerGeometryWorker = async (...args) => { if (args[2].mesh) trims++; return worker(...args); };
       const trays = model => model.meshes.filter(m => m.role === 'tray');
       const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
         mesh.pos.length === right[i].pos.length && mesh.idx.length === right[i].idx.length &&
@@ -31,7 +31,7 @@ export const tests = {
           independent: trays(second).every((mesh, i) => mesh.pos !== trays(first)[i].pos && mesh.idx !== trays(first)[i].idx) };
       } finally {
         drawerDetailedTray = detailed;
-        drawerTrimFrontWall = trim;
+        drawerGeometryWorker = worker;
       }
     });
     t.eq(result.reused, [1, 1], 'unchanged settings skip tray generation and trimming');

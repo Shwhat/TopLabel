@@ -1,4 +1,53 @@
 export const tests = {
+  'worker tray trimming matches local geometry and reports invalid meshes': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { slotCount: 12, autoEdges: false, insideRadius: 0, outsideRadius: 0 });
+      d.perforation.floor = 'square';
+      syncDrawerDepth(d);
+      const dims = drawerDimensions(d);
+      const tray = drawerDetailedTray('drawer-1', 'Drawer 1-1', 1, dims.trayW, dims.trayD,
+        dims.trayH, d.wall, d.floor, d.perforation, d);
+      const local = await drawerTrimFrontWall(tray, dims.trayW, dims.trayH, d.wall);
+      const helpers = { drawerMeshIsClosed, drawerTrimFrontWall };
+      const operation = ({ mesh, width, height, wall }) => drawerTrimFrontWall(mesh, width, height, wall);
+      const input = { mesh: tray, width: dims.trayW, height: dims.trayH, wall: d.wall };
+      const remote = await drawerGeometryWorker(helpers, operation, input);
+      const failure = await drawerGeometryWorker(helpers, operation,
+        { ...input, mesh: { ...tray, idx: new Uint32Array() } }).then(() => '', error => error.message);
+      return {
+        equal: local.pos.length === remote.pos.length && local.idx.length === remote.idx.length &&
+          local.pos.every((value, i) => value === remote.pos[i]) &&
+          local.idx.every((value, i) => value === remote.idx[i]),
+        failure
+      };
+    });
+    t.ok(result.equal, 'worker output is identical to the original trim');
+    t.ok(result.failure.includes('not a closed mesh'), 'worker propagates invalid input errors');
+  },
+  'tray worker cancellation terminates the obsolete build': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const original = window.Worker, controller = new AbortController();
+      let terminated = 0;
+      window.Worker = class {
+        postMessage() {}
+        terminate() { terminated++; }
+      };
+      try {
+        const pending = drawerGeometryWorker({ drawerMeshIsClosed, drawerTrimFrontWall },
+          ({ mesh, width, height, wall }) => drawerTrimFrontWall(mesh, width, height, wall), {}, controller.signal)
+          .then(() => '', error => error.name);
+        controller.abort();
+        return { error: await pending, terminated };
+      } finally {
+        window.Worker = original;
+      }
+    });
+    t.eq(result.error, 'AbortError');
+    t.ok(result.terminated > 0, 'cancelled worker is terminated');
+  },
   'embedded label edits reuse only unchanged tray and shaping inputs': async t => {
     await t.open();
     const result = await t.eval(async () => {
@@ -11,7 +60,7 @@ export const tests = {
       const OriginalWorker = window.Worker, detailed = drawerDetailedTray;
       let workers = 0, trays = 0;
       window.Worker = class extends OriginalWorker {
-        constructor(...args) { super(...args); workers++; }
+        postMessage(input) { if (input.shapes) workers++; return super.postMessage(input); }
       };
       drawerDetailedTray = (...args) => { trays++; return detailed(...args); };
       const same = (left, right) => left.length === right.length && left.every((mesh, i) => {
@@ -58,7 +107,7 @@ export const tests = {
       const OriginalWorker = window.Worker;
       let workers = 0;
       window.Worker = class extends OriginalWorker {
-        constructor(...args) { super(...args); workers++; }
+        postMessage(input) { if (input.shapes) workers++; return super.postMessage(input); }
       };
       const shaped = model => model.meshes.filter(m => /^(front|holder|handle)-\d+$/.test(m.key) || m.role === 'housing');
       const same = (left, right) => left.length === right.length && left.every((mesh, i) => {
@@ -175,15 +224,30 @@ export const tests = {
       d.perforation.floor='square'; d.perforation.sides='solid';
       syncDrawerDepth(d);
       let done=false;
+      const detailed=drawerDetailedTray, worker=drawerGeometryWorker, housing=drawerHousing, curved=drawerCurvedPull, shape=drawerShapeEdges;
+      const durations={tray:0,trim:0,housing:0,handles:0,beforeWorker:0};
+      drawerDetailedTray=(...args)=>{ const start=performance.now(); try { return detailed(...args); } finally { durations.tray+=performance.now()-start; } };
+      drawerGeometryWorker=async (...args)=>{ const start=performance.now(); try { return await worker(...args); } finally { if (args[2].mesh) durations.trim+=performance.now()-start; } };
+      drawerHousing=(...args)=>{ const start=performance.now(); try { return housing(...args); } finally { durations.housing+=performance.now()-start; } };
+      drawerCurvedPull=(...args)=>{ const start=performance.now(); try { return curved(...args); } finally { durations.handles+=performance.now()-start; } };
       const start=performance.now();
+      drawerShapeEdges=async (...args)=>{ durations.beforeWorker=performance.now()-start; return shape(...args); };
+      const input=new Promise(resolve=>setTimeout(()=>resolve(performance.now()-start),0));
+      let last=start, maxGap=0;
+      const interval=setInterval(()=>{ const now=performance.now(); maxGap=Math.max(maxGap,now-last); last=now; },10);
       const timer=new Promise(resolve=>setTimeout(()=>resolve({delay:performance.now()-start,pending:!done}),150));
-      await buildDrawerSystem(doc);
-      done=true;
-      return {...await timer,total:performance.now()-start};
+      try {
+        await buildDrawerSystem(doc);
+        done=true;
+        return {...await timer,input:await input,total:performance.now()-start,maxGap,durations};
+      } finally {
+        clearInterval(interval);
+        drawerDetailedTray=detailed; drawerGeometryWorker=worker; drawerHousing=housing; drawerCurvedPull=curved; drawerShapeEdges=shape;
+      }
     });
     t.ok(result.pending,'input timer ran before the build finished');
     t.ok(result.delay<2500,`150 ms input timer was delayed to ${Math.round(result.delay)} ms`);
-    console.log(`        4x4 input timer ${Math.round(result.delay)} ms; total build ${Math.round(result.total)} ms`);
+    console.log(`        4x4 input timer ${Math.round(result.input)} ms; max 10 ms timer gap ${Math.round(result.maxGap)} ms; 150 ms timer ${Math.round(result.delay)} ms; total ${Math.round(result.total)} ms; stages ${JSON.stringify(result.durations)}`);
   },
   'new preview cancels obsolete shaping and retains the latest model': async t => {
     await t.open(); await t.act('newDrawers');
