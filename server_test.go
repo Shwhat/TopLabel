@@ -286,6 +286,10 @@ func TestFontsAndPage(t *testing.T) {
 	if !strings.Contains(page, "APP_VERSION = '"+version()+"'") || strings.Contains(page, "/*JS*/") || strings.Contains(page, "/*CSS*/") {
 		t.Fatal("the assembled page is incomplete")
 	}
+	if !strings.Contains(page, `<script id="clipper-source">`) || strings.Contains(page, "/*CLIPPER*/") ||
+		strings.Count(page, "ClipperLib.version = '6.4.2.2'") != 1 {
+		t.Fatal("the assembled page must include one reusable Clipper source")
+	}
 	if fmt.Sprint(version()) == "?" {
 		t.Fatal("version not found")
 	}

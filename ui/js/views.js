@@ -19,15 +19,236 @@ function scheduleBuild() {
   clearTimeout(buildTimer); buildTimer = setTimeout(runBuild, 40);
 }
 let drawerPreviewCache = null;
-function applyDrawerSlots(model, d) {
+const labelPreviewCaches = new Map();
+function previewCacheMissReason(cached, key, categories, assets) {
+  if (!GEOMETRY_DIAGNOSTICS) return '';
+  if (!cached) return 'empty cache';
+  const changes = [];
+  const visit = (oldValue, newValue, path) => {
+    if (changes.length >= 8 || JSON.stringify(oldValue) === JSON.stringify(newValue)) return;
+    if (oldValue && newValue && typeof oldValue === 'object' && typeof newValue === 'object' &&
+        Array.isArray(oldValue) === Array.isArray(newValue)) {
+      for (const field of new Set([...Object.keys(oldValue), ...Object.keys(newValue)]))
+        visit(oldValue[field], newValue[field], `${path}.${field}`);
+    } else changes.push(path);
+  };
+  const before = JSON.parse(cached.key), after = JSON.parse(key);
+  categories.forEach((name, i) => visit(before[i], after[i], name));
+  for (const [name, changed] of assets) if (changed) changes.push(name);
+  return changes.length ? `changed: ${changes.join(', ')}` :
+    cached.key !== key ? 'document serialization changed' : 'cached warning changed';
+}
+function reuseMatchingLabelMeshes(meshes, previous) {
+  if (!previous) return meshes;
+  const candidates = new Map();
+  for (const mesh of previous) {
+    if (!candidates.has(mesh.key)) candidates.set(mesh.key, []);
+    candidates.get(mesh.key).push(mesh);
+  }
+  const sameBytes = (a, b) => {
+    if (a === b) return true;
+    if (a.byteLength !== b.byteLength) return false;
+    const left = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    const right = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false;
+    return true;
+  };
+  return meshes.map(mesh => {
+    const matches = candidates.get(mesh.key);
+    if (!matches) return mesh;
+    const index = matches.findIndex(old => old.name === mesh.name && old.slot === mesh.slot &&
+      sameBytes(old.pos, mesh.pos) && sameBytes(old.idx, mesh.idx));
+    return index < 0 ? mesh : matches.splice(index, 1)[0];
+  });
+}
+async function buildPreviewLabel(doc, seq, signal) {
+  const shortNames = JSON.stringify(SAVED.presets?.shortNames);
+  const geometryDoc = clone(doc);
+  if (geometryDoc.set) delete geometryDoc.name;
+  delete geometryDoc.base.slot;
+  delete geometryDoc.symbol.slot;
+  delete geometryDoc.symbol.slot2;
+  delete geometryDoc.arr.id;
+  delete geometryDoc.arr.name;
+  for (const row of geometryDoc.arr.rows) for (const item of row.items) {
+    if (item.t === 'grid' || (item.t === 'symbol' && !ownSym(item))) {
+      delete item.slot;
+      delete item.slot2;
+    }
+  }
+  const manaSymbols = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'mana').flatMap(item => item.syms));
+  const manaSlots = [...new Set(manaSymbols.map(symbol => symbol.slot))];
+  const manaGroups = manaSlots.length && manaSlots.every(slot => Number.isInteger(slot) && slot > 0)
+    ? manaSymbols.map(symbol => manaSlots.indexOf(symbol.slot)) : null;
+  if (manaGroups) manaSymbols.forEach(symbol => delete symbol.slot);
+  const textItems = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'text'));
+  const textSlots = [...new Set(textItems.map(item => item.slot || geometryDoc.text.slot))];
+  const textGroups = textSlots.length && textSlots.every(slot => Number.isInteger(slot) && slot > 0)
+    ? textItems.map(item => textSlots.indexOf(item.slot || geometryDoc.text.slot)) : null;
+  if (textGroups) {
+    textItems.forEach(item => delete item.slot);
+    delete geometryDoc.text.slot;
+  } else if (textItems.every(item => item.slot)) {
+    delete geometryDoc.text.slot;
+  }
+  const key = JSON.stringify([geometryDoc, shortNames, manaGroups, textGroups]);
+  const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
+  const cached = labelPreviewCaches.get(doc.kind);
+  const manaWarningChanged = cached && JSON.stringify(cached.manaSlots) !== JSON.stringify(manaSlots) &&
+    cached.model.warnings.some(warning => warning.includes('Mana, slot '));
+  const textWarningChanged = cached && JSON.stringify(cached.textSlots) !== JSON.stringify(textSlots) &&
+    cached.model.warnings.some(warning => warning.includes('Text, slot '));
+  if (cached && !manaWarningChanged && !textWarningChanged && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
+    geometryDiagnosticCache('labelPreview', true, 'matching document and assets');
+    const updateMana = part => {
+      const match = manaGroups && part.key.match(/^mana_s(\d+)(_b)?$/);
+      if (!match) return false;
+      const group = cached.manaSlots.indexOf(Number(match[1]));
+      if (group < 0) throw new Error('A cached mana part does not match its filament group.');
+      const slot = manaSlots[group];
+      part.key = `mana_s${slot}${match[2] || ''}`;
+      part.name = `Mana, slot ${slot}${match[2] ? ' (back)' : ''}`;
+      if ('slot' in part) part.slot = slot;
+      return true;
+    };
+    const updateText = part => {
+      const match = textGroups && part.key.match(/^text(?:_s(\d+))?(_b)?$/);
+      if (!match) return false;
+      const oldSlot = match[1] ? Number(match[1]) : part.slot;
+      if (oldSlot === undefined) return true;
+      const group = cached.textSlots.indexOf(oldSlot);
+      if (group < 0) throw new Error('A cached text part does not match its filament group.');
+      const slot = textSlots[group];
+      if (match[1]) {
+        part.key = `text_s${slot}${match[2] || ''}`;
+        part.name = `Text, slot ${slot}${match[2] ? ' (back)' : ''}`;
+      }
+      if ('slot' in part) part.slot = slot;
+      return true;
+    };
+    for (const part of cached.model.parts.concat(cached.meshes)) {
+      if (updateMana(part) || updateText(part)) continue;
+      if (part.key === 'base') part.slot = doc.base.slot;
+      else if (part.key === 'symbol' || part.key === 'symbol_b') part.slot = doc.symbol.slot;
+      else if (part.key === 'symbol2' || part.key === 'symbol2_b') part.slot = doc.symbol.slot2;
+      else {
+        const match = part.key.match(/^(?:sym|grid)_(\d+)_(\d+)(_2)?(?:_b)?$/);
+        if (match) {
+          const item = doc.arr.rows[Number(match[1])].items[Number(match[2])], style = symStyle(doc, item);
+          part.slot = match[3] ? style.slot2 : style.slot;
+        }
+      }
+    }
+    cached.model.engraved.forEach(updateMana);
+    cached.model.engraved.forEach(updateText);
+    cached.manaSlots = manaSlots;
+    cached.textSlots = textSlots;
+    return cached;
+  }
+  geometryDiagnosticCache('labelPreview', false, previewCacheMissReason(cached, key,
+    ['document', 'shortNames', 'manaGroups', 'textGroups'],
+    [['library', cached && cached.library !== library], ['uploads', cached && cached.uploads !== uploads],
+      ['assetFailures', cached && cached.failures !== failures]]));
+  const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
+  const model = await buildLabel(doc);
+  const cacheable = !signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&
+    failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames);
+  const meshes = reuseMatchingLabelMeshes(partMeshes(model, cacheable), cached?.meshes);
+  geometryDiagnosticDuration('labelGenerationAndMeshing', started);
+  const result = { key, library, uploads, failures, manaSlots, textSlots, model, meshes };
+  if (cacheable) labelPreviewCaches.set(doc.kind, result);
+  return result;
+}
+function drawerLabelColorGroups(label) {
+  const items = (label.arr?.rows || []).flatMap(row => row.items || []);
+  const text = items.filter(item => item.t === 'text');
+  const mana = items.filter(item => item.t === 'mana').flatMap(item => item.syms || []);
+  const groups = values => {
+    const slots = [...new Set(values)];
+    return slots.length && slots.every(slot => Number.isInteger(slot) && slot > 0) ? slots : null;
+  };
+  return { text, mana, textSlots:groups(text.map(item => item.slot || label.text?.slot)),
+    manaSlots:groups(mana.map(symbol => symbol.slot)) };
+}
+function omitDrawerLabelAppearance(label) {
+  if (!label) return null;
+  if (label.base) delete label.base.slot;
+  if (label.symbol) { delete label.symbol.slot; delete label.symbol.slot2; }
+  if (Array.isArray(label.arr?.rows)) { delete label.arr.id; delete label.arr.name; }
+  const groups = drawerLabelColorGroups(label);
+  const text = groups.textSlots && groups.text.map(item => groups.textSlots.indexOf(item.slot || label.text?.slot));
+  const mana = groups.manaSlots && groups.mana.map(symbol => groups.manaSlots.indexOf(symbol.slot));
+  if (groups.textSlots) {
+    for (const item of groups.text) delete item.slot;
+    if (label.text) delete label.text.slot;
+  } else if (Array.isArray(label.arr?.rows) && groups.text.every(item => item.slot) && label.text) {
+    delete label.text.slot;
+  }
+  if (groups.manaSlots) for (const symbol of groups.mana) delete symbol.slot;
+  for (const row of label.arr?.rows || []) for (const item of row.items || []) {
+    if (item.t === 'grid' || (item.t === 'symbol' && !ownSym(item))) {
+      delete item.slot; delete item.slot2;
+    }
+  }
+  return { text, mana };
+}
+function drawerLabelAppearanceSlot(label, key) {
+  key = key.replace(/_b$/, '');
+  if (key === 'base') return { slot:label.base.slot };
+  if (key === 'symbol') return { slot:label.symbol.slot };
+  if (key === 'symbol2') return { slot:label.symbol.slot2 };
+  const match = key.match(/^(?:sym|grid)_(\d+)_(\d+)(_2)?$/);
+  if (!match) return null;
+  const item = label.arr.rows[Number(match[1])]?.items[Number(match[2])];
+  if (!item) throw new Error('A cached drawer symbol no longer has a matching layout item.');
+  const style = symStyle(label, item);
+  return { slot:match[3] ? style.slot2 : style.slot };
+}
+function drawerAppearanceGroups(d, labels, divider) {
+  const labelDocs = d.labels.map(selection => {
+    const saved = selection && (selection.label || labels[selection.labelId]);
+    return saved ? normalizeLabel(clone(saved)) : null;
+  });
+  const dividerDoc = divider ? normalizeLabel(clone(divider)) : null;
+  return { labelDocs, dividerDoc, labels:labelDocs.map(doc => doc && drawerLabelColorGroups(doc)),
+    divider:dividerDoc && drawerLabelColorGroups(dividerDoc) };
+}
+function applyDrawerSlots(model, d, labels, divider, previous) {
   model.drawerSlot = d.drawerSlot;
   model.housingSlot = d.housingSlot;
   model.handleSlot = d.handleSlot;
+  const current = drawerAppearanceGroups(d, labels, divider);
   for (const part of model.parts.concat(model.meshes)) {
     if (part.role === 'housing') part.slot = d.housingSlot;
     else if (part.role === 'handle') part.slot = d.handleSlot;
     else if (['tray', 'front', 'holder'].includes(part.role)) part.slot = d.drawerSlot;
+    else {
+      const match = part.key.match(/^(label|divider)-(\d+)-(.+)$/);
+      if (match) {
+        const index = Number(match[2]) - 1;
+        const doc = match[1] === 'label' ? current.labelDocs[index] : current.dividerDoc;
+        if (!doc) throw new Error('A cached drawer label or divider no longer has a matching design.');
+        const colorPart = match[3].match(/^(text|mana)(?:_s(\d+))?(_b)?$/);
+        if (colorPart) {
+          const before = match[1] === 'label' ? previous.labels[index] : previous.divider;
+          const after = match[1] === 'label' ? current.labels[index] : current.divider;
+          const field = colorPart[1] === 'text' ? 'textSlots' : 'manaSlots';
+          if (before?.[field] && after?.[field]) {
+            const group = before[field].indexOf(part.slot);
+            if (group < 0 || group >= after[field].length) throw new Error('A cached drawer part no longer matches its filament group.');
+            const slot = after[field][group];
+            part.key = `${match[1]}-${match[2]}-${colorPart[1]}${colorPart[2] ? `_s${slot}` : ''}${colorPart[3] || ''}`;
+            part.name = part.name.replace(/^(Text|Mana), slot \d+/, `$1, slot ${slot}`);
+            part.slot = slot;
+            continue;
+          }
+        }
+        const appearance = drawerLabelAppearanceSlot(doc, match[3]);
+        if (appearance) part.slot = appearance.slot;
+      }
+    }
   }
+  return current;
 }
 async function buildPreviewDrawer(doc, seq, signal) {
   const project = PROJECT, labels = projectLabelDocs(doc);
@@ -35,17 +256,35 @@ async function buildPreviewDrawer(doc, seq, signal) {
   const geometryDoc = clone(doc);
   for (const field of ['drawerSlot', 'housingSlot', 'handleSlot', 'cardImage', 'sleeveColor',
     'cardOpacity', 'sleeveOpacity', 'toploaderOpacity', 'showMagnets']) delete geometryDoc.drawers[field];
-  const key = JSON.stringify([geometryDoc, labels, divider]);
+  if (!geometryDoc.drawers.magnetCount)
+    for (const field of DRAWER_MAGNET_FIELDS) delete geometryDoc.drawers[field];
+  const geometryLabels = clone(labels), geometryDivider = divider && clone(divider);
+  const embeddedGroups = geometryDoc.drawers.labels.map(selection => selection && omitDrawerLabelAppearance(selection.label));
+  const projectGroups = Object.values(geometryLabels).map(omitDrawerLabelAppearance);
+  const dividerGroups = omitDrawerLabelAppearance(geometryDivider);
+  const shortNames = JSON.stringify(SAVED.presets?.shortNames);
+  const key = JSON.stringify([geometryDoc, geometryLabels, geometryDivider, shortNames, embeddedGroups, projectGroups, dividerGroups]);
   if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&
       drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.failures === assetLoadFailures && drawerPreviewCache.key === key) {
+    geometryDiagnosticCache('drawerPreview', true, 'matching document and assets');
     validateDrawerSystem(doc.drawers);
-    applyDrawerSlots(drawerPreviewCache.model, doc.drawers);
+    drawerPreviewCache.groups = applyDrawerSlots(drawerPreviewCache.model, doc.drawers, labels, divider, drawerPreviewCache.groups);
     return drawerPreviewCache.model;
   }
+  geometryDiagnosticCache('drawerPreview', false, previewCacheMissReason(drawerPreviewCache, key,
+    ['document', 'labels', 'divider', 'shortNames', 'embeddedGroups', 'projectGroups', 'dividerGroups'],
+    [['project', drawerPreviewCache && drawerPreviewCache.project !== project],
+      ['library', drawerPreviewCache && drawerPreviewCache.library !== LIB],
+      ['uploads', drawerPreviewCache && drawerPreviewCache.uploads !== UPLOADS],
+      ['assetFailures', drawerPreviewCache && drawerPreviewCache.failures !== assetLoadFailures]]));
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
+  const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const model = await buildDrawerSystem(doc, labels, divider, signal);
-  if (!signal.aborted && seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS && failures === assetLoadFailures)
-    drawerPreviewCache = { project, library, uploads, failures, key, model };
+  geometryDiagnosticDuration('drawerGeneration', started);
+  if (!signal.aborted && seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS &&
+      failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
+    drawerPreviewCache = { project, library, uploads, failures, key, model,
+      groups:drawerAppearanceGroups(doc.drawers, labels, divider) };
   return model;
 }
 async function runBuild() {
@@ -58,18 +297,22 @@ async function runBuild() {
   try {
     rememberDesign();
     const doc = clone(L);
-    const model = doc.kind === 'drawers' ? await buildPreviewDrawer(doc, seq, controller.signal) : await buildLabel(doc);
+    const built = doc.kind === 'drawers'
+      ? { model: await buildPreviewDrawer(doc, seq, controller.signal) }
+      : await buildPreviewLabel(doc, seq, controller.signal);
     if (controller.signal.aborted || seq !== BUILD_SEQ) return;
-    MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers,PROJECT.preview) : partMeshes(model); BUILD_ERR = '';
+    const model = built.model;
+    MODEL = model; MESHES = doc.kind === 'drawers' ? drawerPreviewMeshes(model,doc.drawers,PROJECT.preview) : built.meshes; BUILD_ERR = '';
     if(!PREFS.workView) PREFS.workView=doc.kind==='drawers'?'assembly':doc.kind;
     const viewKind=workViewKind(), targetKind=['assembly','drawers'].includes(viewKind)?'drawers':viewKind;
     VIEW_DOC=targetKind===doc.kind?doc:clone(projectDesign(targetKind));
     try {
-      VIEW_MODEL=targetKind===doc.kind?model:targetKind==='drawers'
-        ? await buildPreviewDrawer(VIEW_DOC,seq,controller.signal)
-        : await buildLabel(VIEW_DOC);
+      const viewed=targetKind===doc.kind?{model,meshes:MESHES}:targetKind==='drawers'
+        ? {model:await buildPreviewDrawer(VIEW_DOC,seq,controller.signal)}
+        : await buildPreviewLabel(VIEW_DOC,seq,controller.signal);
       if(controller.signal.aborted || seq!==BUILD_SEQ) return;
-      VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers,PROJECT.preview):partMeshes(VIEW_MODEL);
+      VIEW_MODEL=viewed.model;
+      VIEW_MESHES=targetKind===doc.kind?MESHES:targetKind==='drawers'?drawerPreviewMeshes(VIEW_MODEL,VIEW_DOC.drawers,PROJECT.preview):viewed.meshes;
       if(viewKind==='drawers') VIEW_MESHES=VIEW_MESHES.filter(m=>!m.key.startsWith('label-') && m.role!=='divider' && m.role!=='card-preview');
       VIEW_ERR='';
     } catch(e) { if(controller.signal.aborted || seq!==BUILD_SEQ) return; console.error(e); VIEW_MODEL=null; VIEW_MESHES=[]; VIEW_ERR='The selected view could not be built: '+e.message; flash(VIEW_ERR); }
@@ -258,10 +501,87 @@ function init3D() {
   size3D();
 }
 function size3D() { const host = $('#view3d'); if (!V3.renderer || !host) return; const w = host.clientWidth || 10, h = host.clientHeight || 10; V3.renderer.setSize(w, h); V3.camera.aspect = w / h; V3.camera.updateProjectionMatrix(); }
-function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.Color(surfaceDark() ? PREFS.surfaceDark : PREFS.surfaceLight); V3.renderer.render(V3.scene, V3.camera); updateViewCube(); }
-let previewGeometries = new Map();
+function paint3D() {
+  if (!V3.renderer) return;
+  const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
+  V3.scene.background = new THREE.Color(surfaceDark() ? PREFS.surfaceDark : PREFS.surfaceLight);
+  V3.renderer.render(V3.scene, V3.camera); updateViewCube();
+  if (GEOMETRY_DIAGNOSTICS) {
+    const previous = GEOMETRY_DIAGNOSTICS.lastRenderAt;
+    GEOMETRY_DIAGNOSTICS.frameIntervalMs = previous === null ? null : started - previous;
+    GEOMETRY_DIAGNOSTICS.lastRenderAt = started;
+    GEOMETRY_DIAGNOSTICS.lastRenderMs = performance.now() - started;
+    GEOMETRY_DIAGNOSTICS.renders++;
+  }
+}
+let previewGeometries = new Map(), previewIndexed = null;
+if (GEOMETRY_DIAGNOSTICS) {
+  window.forgeGeometryDiagnostics = {
+    snapshot() {
+      const printable = MODEL?.kind === 'drawers' ? MODEL.meshes : MESHES;
+      const components = printable.map(mesh => ({
+        key: mesh.key, role: mesh.role || 'part', triangles: mesh.idx.length / 3, vertices: mesh.pos.length / 3
+      }));
+      const buffers = new Set();
+      for (const mesh of printable) { buffers.add(mesh.pos.buffer); buffers.add(mesh.idx.buffer); }
+      let geometryBytes = 0;
+      for (const geometry of new Set(previewGeometries.values())) {
+        for (const attribute of Object.values(geometry.attributes)) geometryBytes += attribute.array.byteLength;
+        if (geometry.index) geometryBytes += geometry.index.array.byteLength;
+      }
+      const renderer = V3.renderer;
+      const interval = GEOMETRY_DIAGNOSTICS.frameIntervalMs;
+      const active = GEOMETRY_DIAGNOSTICS.lastRenderAt !== null && performance.now() - GEOMETRY_DIAGNOSTICS.lastRenderAt <= 250;
+      return {
+        printable: { components, triangles: components.reduce((sum, item) => sum + item.triangles, 0),
+          vertices: components.reduce((sum, item) => sum + item.vertices, 0),
+          uniqueBufferBytes: [...buffers].reduce((sum, buffer) => sum + buffer.byteLength, 0) },
+        renderer: renderer ? {
+          drawCalls: renderer.info.render.calls, trianglesSubmittedLastFrame: renderer.info.render.triangles,
+          geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+          materials: new Set(V3.group.children.map(child => child.material)).size,
+          estimatedGeometryAttributeBytes: geometryBytes
+        } : null,
+        memory: { jsHeapBytes: performance.memory?.usedJSHeapSize ?? null, gpuBytes: null },
+        render: { count: GEOMETRY_DIAGNOSTICS.renders, lastCpuMs: GEOMETRY_DIAGNOSTICS.lastRenderMs,
+          recentPaintRateEstimate: active && interval > 0 && interval <= 250 ? 1000 / interval : null },
+        caches: clone(GEOMETRY_DIAGNOSTICS.caches), timings: clone(GEOMETRY_DIAGNOSTICS.timings)
+      };
+    },
+    reset() {
+      Object.assign(GEOMETRY_DIAGNOSTICS, { caches: {}, timings: {}, renders: 0,
+        lastRenderMs: null, lastRenderAt: null, frameIntervalMs: null });
+    }
+  };
+}
+function supportsIndexedPreview(renderer) {
+  return renderer.capabilities.isWebGL2 ||
+    (renderer.extensions.has('OES_standard_derivatives') && renderer.extensions.has('OES_element_index_uint'));
+}
+const SHARED_PREVIEW_GEOMETRIES = new WeakMap();
+function sharedPreviewGeometry(mesh) {
+  const source = mesh.previewSource || mesh, shared = DRAWER_PREVIEW_TEMPLATES.get(source);
+  if (!shared || source.pos !== shared.pos || source.idx !== shared.idx || mesh.idx !== source.idx ||
+      mesh.pos.length !== shared.template.pos.length) return null;
+  const cached = SHARED_PREVIEW_GEOMETRIES.get(mesh);
+  if (cached && cached.pos === mesh.pos) return cached;
+  const previewOffset = mesh.previewOffset || [0,0,0];
+  const offset = shared.offset.map((value, axis) => value + previewOffset[axis]);
+  for (let i=0;i<mesh.pos.length;i++) {
+    if (Math.abs(Math.fround(shared.template.pos[i] + offset[i%3]) - mesh.pos[i]) > 0.0001) return null;
+  }
+  const result = { template:shared.template, offset, pos:mesh.pos };
+  SHARED_PREVIEW_GEOMETRIES.set(mesh, result);
+  return result;
+}
 function draw3D() {
   init3D(); if (!V3.renderer) return;
+  const indexedPreview = supportsIndexedPreview(V3.renderer);
+  if (previewIndexed !== null && previewIndexed !== indexedPreview) {
+    for (const geometry of new Set(previewGeometries.values())) geometry.dispose();
+    previewGeometries = new Map();
+  }
+  previewIndexed = indexedPreview;
   const previous = new Map();
   for (const child of V3.group.children) {
     const mesh = child.userData.previewMesh;
@@ -277,16 +597,21 @@ function draw3D() {
     const groupOpacity = VIEW_DOC?.kind === 'drawers' ? drawerGroupOpacity(m) : 1;
     const opacity = groupOpacity * layerOpacity(layer) * (surface ? VIEW_DOC.drawers[surface+'Opacity']/100 * transparency : 1);
     if (surface && opacity <= 0) continue;
-    let ng = previewGeometries.get(m);
+    const shared = sharedPreviewGeometry(m), geometryKey = shared ? shared.template : m;
+    let ng = geometries.get(geometryKey) || previewGeometries.get(geometryKey);
     if (!ng) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
-      geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
-      ng = geo.toNonIndexed();
-      ng.computeVertexNormals();
-      geo.dispose();
+      const source = shared ? shared.template : m;
+      geo.setAttribute('position', new THREE.BufferAttribute(source.pos, 3));
+      geo.setIndex(new THREE.BufferAttribute(source.idx, 1));
+      if (indexedPreview) ng = geo;
+      else {
+        ng = geo.toNonIndexed();
+        ng.computeVertexNormals();
+        geo.dispose();
+      }
     }
-    geometries.set(m, ng);
+    geometries.set(geometryKey, ng);
     let texture=null;
     if(m.cardSurface==='card' && VIEW_DOC?.kind==='drawers' && VIEW_DOC.drawers.cardImage) {
       const image = DRAWER_CARD_IMAGES.find(item => item.id === VIEW_DOC.drawers.cardImage);
@@ -310,20 +635,29 @@ function draw3D() {
     }
     const cardColor = m.cardSurface === 'card' ? (texture?'#ffffff':'#bd9b67')
       : m.cardSurface === 'sleeve' ? VIEW_DOC.drawers.sleeveColor : m.cardSurface === 'sleeve-film' ? '#ffffff' : '#cbddeb';
-    const options = { color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 };
+    const options = { color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, flatShading:indexedPreview, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 };
     const candidates = previous.get(m);
     const mesh = candidates?.shift();
     if (mesh) {
       const material = mesh.material;
-      const needsUpdate = material.map !== options.map || material.transparent !== options.transparent;
+      const needsUpdate = material.map !== options.map || material.transparent !== options.transparent ||
+        material.flatShading !== options.flatShading;
       material.setValues(options);
       if (needsUpdate) material.needsUpdate = true;
+      mesh.userData.key = m.key;
+      mesh.geometry = ng;
+      mesh.userData.previewBasePosition = shared ? shared.offset : [0,0,0];
+      mesh.userData.previewShared = !!shared;
+      mesh.position.fromArray(mesh.userData.previewBasePosition);
     } else {
       const child = new THREE.Mesh(ng, new THREE.MeshStandardMaterial(options));
       child.userData.key = m.key;
       child.userData.previewMesh = m;
       child.userData.previewSource = m.previewSource || m;
       child.userData.previewOffset = m.previewOffset || [0,0,0];
+      child.userData.previewBasePosition = shared ? shared.offset : [0,0,0];
+      child.userData.previewShared = !!shared;
+      child.position.fromArray(child.userData.previewBasePosition);
       V3.group.add(child);
     }
   }

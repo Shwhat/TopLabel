@@ -616,6 +616,8 @@ async function blendDrawerHousingEdges(model, d, dims, edge) {
     }
   }
 }
+const drawerNeedsHousingShaping = (d, live) =>
+  d.frontOverlap && d.alignFront && d.recessFront && d.recessFrame && live[0].corner > 0;
 // Shapes the front edges and corners, adds the handle fillets, and rounds the housing recess corners to match.
 async function drawerShapeEdgesLocal(model,d,dims,shapes) {
   const fillet=!hasPrintedDrawerHandle(d)?0:Number(d.handleFillet), live=shapes.filter(Boolean);
@@ -659,7 +661,7 @@ async function drawerShapeEdgesLocal(model,d,dims,shapes) {
         drawerSolidToMesh(m,keep(solid.add(keep(keep(M.union(layers)).intersect(clip)))));
       }
     }
-    if(d.frontOverlap&&d.alignFront&&d.recessFront&&d.recessFrame&&live[0].corner>0) {
+    if(drawerNeedsHousingShaping(d,live)) {
       const R=live[0].corner+d.frontGap, T=d.frontThickness, wall=dims.housingWall;
       for(const m of model.meshes.filter(m=>m.role==='housing')) {
         const single=m.key==='housing', index=single?0:Number(m.key.split('-')[1])-1, cols=single?d.columns:1, rows=single?d.rows:1;
@@ -680,6 +682,12 @@ async function drawerShapeEdgesLocal(model,d,dims,shapes) {
   } finally { for(const x of temp) try { x.delete(); } catch(err) {} }
 }
 let drawerShapeCache = null;
+// Keep these dependencies aligned with drawerShapeEdgesLocal and drawerFrontBounds.
+const DRAWER_SHAPING_FIELDS = ['handle','handleFillet','frontOverlap','alignFront','recessFront','recessFrame',
+  'frontGap','frontThickness','columns','rows','connectors','connectorClearance','frameWidth','clearance'];
+function drawerChangedInputs(previous, current, names) {
+  return names.filter((_,i)=>JSON.stringify(previous[i])!==JSON.stringify(current[i]));
+}
 function sameDrawerShapeMeshes(a,b) {
   return a.length===b.length && a.every((mesh,i)=>{
     const other=b[i];
@@ -688,27 +696,26 @@ function sameDrawerShapeMeshes(a,b) {
       mesh.pos.every((value,j)=>value===other.pos[j]) && mesh.idx.every((value,j)=>value===other.idx[j]);
   });
 }
-async function drawerShapeEdges(model,d,dims,shapes,signal) {
-  const live=shapes.filter(Boolean);
+async function drawerGeometryWorker(helpers, operation, input, signal, useThree = false, useClipper = false) {
+  const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   if(signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
-  if(!live.length || (!live[0].edge && !live[0].corner && (!hasPrintedDrawerHandle(d) || !Number(d.handleFillet)))) return;
   const source=document.getElementById('manifold-source');
   if(!source || !source.textContent) throw new Error('The drawer geometry worker could not load its engine.');
-  const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || m.role==='housing');
-  const key=JSON.stringify([d,dims,shapes]);
-  if(drawerShapeCache && drawerShapeCache.key===key && sameDrawerShapeMeshes(selected,drawerShapeCache.input)) {
-    drawerShapeCache.output.forEach((mesh,i)=>{selected[i].pos=mesh.pos.slice();selected[i].idx=mesh.idx.slice();});
-    model.warnings.push(...drawerShapeCache.warnings);
-    return;
-  }
-  const helpers={hasPrintedDrawerHandle,drawerFrontRing,drawerFrontEnvelope,drawerMeshToSolid,drawerSolidToMesh,drawerFrontBounds,drawerShapeEdgesLocal};
+  const three=useThree && document.getElementById('three-source');
+  if(useThree && (!three || !three.textContent)) throw new Error('The drawer geometry worker could not load its triangulation library.');
+  const clipper=useClipper && document.getElementById('clipper-source');
+  if(useClipper && (!clipper || !clipper.textContent)) throw new Error('The drawer geometry worker could not load its polygon library.');
   const declarations=Object.entries(helpers).map(([name,fn])=>`const ${name} = ${fn.toString()};`).join('\n');
-  const script=`const window=self; const document={baseURI:${JSON.stringify(document.baseURI)}};\n${source.textContent}\n${declarations}
+  const triangulation=useThree ? `${three.textContent}\nconst TRI_TURN=${JSON.stringify(TRI_TURN)};` : '';
+  const polygons=useClipper ? `(function(navigator){${clipper.textContent}\n})(${JSON.stringify({userAgent:navigator.userAgent,appName:navigator.appName})});
+    const GU=${GU}, CL=ClipperLib;
+    const GEOMETRY_DIAGNOSTICS=${GEOMETRY_DIAGNOSTICS ? '{timings:{}}' : 'null'};
+    const geometryDiagnosticDuration=${geometryDiagnosticDuration.toString()};` : '';
+  const script=`const window=self; const document={baseURI:${JSON.stringify(document.baseURI)}};\n${triangulation}\n${source.textContent}\n${polygons}\n${declarations}
     self.onmessage=async event=>{
       try {
-        const {meshes,d,dims,shapes}=event.data, model={meshes,warnings:[]};
-        await drawerShapeEdgesLocal(model,d,dims,shapes);
-        self.postMessage({meshes:model.meshes,warnings:model.warnings});
+        const result=await (${operation.toString()})(event.data);
+        self.postMessage({result, timings:${useClipper ? 'GEOMETRY_DIAGNOSTICS && GEOMETRY_DIAGNOSTICS.timings' : 'null'}});
       } catch(error) { self.postMessage({error:error.message || String(error)}); }
     };`;
   const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
@@ -719,20 +726,60 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
     const result=await new Promise((resolve,reject)=>{
       abort=()=>{ worker.terminate(); reject(new DOMException('The drawer build was cancelled.', 'AbortError')); };
       if(signal) signal.addEventListener('abort',abort,{once:true});
-      worker.onmessage=event=>event.data.error?reject(new Error(event.data.error)):resolve(event.data);
+      worker.onmessage=event=>{
+        if(event.data.error) { reject(new Error(event.data.error)); return; }
+        if(GEOMETRY_DIAGNOSTICS && event.data.timings) for(const [name,entry] of Object.entries(event.data.timings)) {
+          const current=GEOMETRY_DIAGNOSTICS.timings[name] || (GEOMETRY_DIAGNOSTICS.timings[name]={count:0,totalMs:0,lastMs:0});
+          current.count+=entry.count; current.totalMs+=entry.totalMs; current.lastMs=entry.lastMs;
+        }
+        resolve(event.data.result);
+      };
       worker.onerror=event=>reject(new Error('The drawer geometry worker failed: '+event.message));
       worker.onmessageerror=()=>reject(new Error('The drawer geometry worker returned an invalid result.'));
-      worker.postMessage({meshes:selected,d,dims,shapes});
+      worker.postMessage(input);
     }).finally(()=>{ if(signal) signal.removeEventListener('abort',abort); });
-    if(!signal?.aborted) drawerShapeCache={
-      key,
-      input:selected.map(mesh=>({key:mesh.key,name:mesh.name,role:mesh.role,pos:mesh.pos.slice(),idx:mesh.idx.slice()})),
-      output:result.meshes.map(mesh=>({pos:mesh.pos.slice(),idx:mesh.idx.slice()})),
-      warnings:result.warnings.slice()
-    };
-    result.meshes.forEach((mesh,i)=>{selected[i].pos=mesh.pos;selected[i].idx=mesh.idx;});
-    model.warnings.push(...result.warnings);
-  } finally { worker.terminate(); }
+    return result;
+  } finally {
+    worker.terminate();
+    geometryDiagnosticDuration(input.traySettings ? 'trayConstructionWorker' : input.mesh ? 'trayTrimWorker' : 'shapeWorker', started);
+  }
+}
+async function drawerShapeEdges(model,d,dims,shapes,signal) {
+  const live=shapes.filter(Boolean);
+  if(signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
+  if(!live.length || (!live[0].edge && !live[0].corner && (!hasPrintedDrawerHandle(d) || !Number(d.handleFillet)))) return;
+  const shapeHousing=drawerNeedsHousingShaping(d,live);
+  const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || (shapeHousing&&m.role==='housing'));
+  const key=JSON.stringify([DRAWER_SHAPING_FIELDS.map(field=>d[field]),dims,shapes]);
+  if(drawerShapeCache && drawerShapeCache.key===key && sameDrawerShapeMeshes(selected,drawerShapeCache.input)) {
+    geometryDiagnosticCache('shaping', true, 'matching settings and input meshes');
+    drawerShapeCache.output.forEach((mesh,i)=>{selected[i].pos=mesh.pos.slice();selected[i].idx=mesh.idx.slice();});
+    model.warnings.push(...drawerShapeCache.warnings);
+    return;
+  }
+  let reason=drawerShapeCache ? 'settings or input meshes changed' : 'empty cache';
+  if(GEOMETRY_DIAGNOSTICS && drawerShapeCache) {
+    const previous=JSON.parse(drawerShapeCache.key), current=JSON.parse(key);
+    const changes=drawerChangedInputs(previous[0],current[0],DRAWER_SHAPING_FIELDS);
+    changes.push(...drawerChangedInputs(previous.slice(1),current.slice(1),['dimensions','shape descriptors']));
+    if(!sameDrawerShapeMeshes(selected,drawerShapeCache.input)) changes.push('input meshes');
+    reason='changed: '+changes.join(', ');
+  }
+  geometryDiagnosticCache('shaping', false, reason);
+  const helpers={hasPrintedDrawerHandle,drawerFrontRing,drawerFrontEnvelope,drawerMeshToSolid,drawerSolidToMesh,drawerFrontBounds,drawerNeedsHousingShaping,drawerShapeEdgesLocal};
+  const result=await drawerGeometryWorker(helpers,async ({meshes,d,dims,shapes})=>{
+    const model={meshes,warnings:[]};
+    await drawerShapeEdgesLocal(model,d,dims,shapes);
+    return model;
+  },{meshes:selected,d,dims,shapes},signal);
+  if(!signal?.aborted) drawerShapeCache={
+    key,
+    input:selected.map(mesh=>({key:mesh.key,name:mesh.name,role:mesh.role,pos:mesh.pos.slice(),idx:mesh.idx.slice()})),
+    output:result.meshes.map(mesh=>({pos:mesh.pos.slice(),idx:mesh.idx.slice()})),
+    warnings:result.warnings.slice()
+  };
+  result.meshes.forEach((mesh,i)=>{selected[i].pos=mesh.pos;selected[i].idx=mesh.idx;});
+  model.warnings.push(...result.warnings);
 }
 function drawerHandleOffset(d, dims) { return d.handleAlignBottom ? -dims.drawerH/2+(d.handle==='knob'?Math.min(d.handleWidth,d.handleHeight):d.handleHeight)/2 : d.handleZ; }
 function drawerDepthMetrics(d) {
@@ -868,15 +915,20 @@ function drawerMagnetCavity(W,x,y,z,d) {
 function drawerMagnetXs(d) {
   return Array.from({length:d.magnetCount},(_,i)=>d.wall+d.width*(i+1)/(d.magnetCount+1));
 }
-function drawerDetailedTray(key,name,slot,w,dep,h,wall,floor,pattern,d) {
+function drawerDetailedHoles(w,dep,h,wall,floor,pattern,d) {
+  const depth=dep-wall-d.drawerRearWall, centerY=(wall+dep-d.drawerRearWall)/2;
+  return {
+    floor:drawerPatternHoles(pattern,pattern.floor,w-2*wall,depth,w/2,centerY),
+    sides:drawerPatternHoles(pattern,pattern.sides,depth,h-floor,centerY,(h+floor)/2)
+  };
+}
+function drawerDetailedTray(key,name,slot,w,dep,h,wall,floor,pattern,d,preparedHoles=null) {
   const W=drawerWelder(key,name,slot), p=(x,y,z)=>[x,y,z];
   const outer=drawerCornerRing(0,0,w,dep,d.outsideRadius,d.outsideCorner,d.frontOverlap&&d.alignFront);
   const inner=drawerCornerRing(wall,wall,w-wall,dep-d.drawerRearWall,d.insideRadius,d.insideCorner,d.frontOverlap&&d.alignFront);
   const slots=drawerSlotPositions(d).map(y=>wall+y);
   const bottom=h-d.slotHeight, half=d.slotWidth/2, rim=Math.max(d.insideRadius,d.outsideRadius), rimBase=h-rim;
-  const interiorDepth=dep-wall-d.drawerRearWall, centerY=(wall+dep-d.drawerRearWall)/2;
-  const floorHoles=drawerPatternHoles(pattern,pattern.floor,w-2*wall,interiorDepth,w/2,centerY);
-  const allSideHoles=drawerPatternHoles(pattern,pattern.sides,interiorDepth,h-floor,centerY,(h+floor)/2);
+  const {floor:floorHoles,sides:allSideHoles}=preparedHoles || drawerDetailedHoles(w,dep,h,wall,floor,pattern,d);
   const sideHoles=allSideHoles.filter(r=>Math.max(...r.map(q=>q[1]))<rimBase-0.001 && (!slots.length || Math.max(...r.map(q=>q[1]))<bottom-0.001));
   const notched=(ring,inset)=>{
     const out=[];
@@ -1137,7 +1189,17 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.parts.push({ key: mesh.key, name: mesh.name, slot: mesh.slot, quantity, role });
   model.meshes.push(mesh);
 }
-let drawerTrayCache = null;
+let drawerTrayCache = null, drawerLabelCache = null, drawerDividerCache = null;
+const DRAWER_PREVIEW_TEMPLATES = new WeakMap();
+const DRAWER_MAGNET_FIELDS = ['magnetDiameter','magnetThickness','magnetTolerance','magnetSkin'];
+// Keep these dependencies aligned with drawerTray, drawerDetailedHoles and drawerDetailedTray.
+const DRAWER_TRAY_FIELDS = ['width','height','depth','wall','floor','perforation','drawerRearWall',
+  'insideRadius','outsideRadius','insideCorner','outsideCorner','insideRim',
+  'slotCount','slotMode','slotPositions','slotWidth','slotHeight','slotDepth',
+  'magnetCount',...DRAWER_MAGNET_FIELDS];
+function drawerPerforationWorkerHelpers() {
+  return {drawerPatternHoles,dividerHoles,holeShape,num,clamp,region,gRect,gTotalArea,gArea,gXform,gInter,gUnion,clip,gExPolys};
+}
 // projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
 async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null, signal = null) {
   const d = doc.drawers; validateDrawerSystem(d);
@@ -1149,19 +1211,62 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   const front = d.frontOverlap || d.frontExtraWidth > 0 || d.frontExtraHeight > 0, frontThickness = front ? d.frontThickness : 0;
   const openW = dims.openW, openH = dims.openH;
   const wall = dims.housingWall, grid = d.columns * d.rows;
-  const dividerMeshes=projectDivider && d.slotCount ? partMeshes(await buildLabel(normalizeLabel(clone(projectDivider)))) : [];
+  let dividerMeshes = [];
+  if (projectDivider && d.slotCount) {
+    const dividerDoc = normalizeLabel(clone(projectDivider));
+    const key = JSON.stringify([dividerDoc, SAVED.presets?.shortNames]);
+    const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
+    if (drawerDividerCache && drawerDividerCache.key === key && drawerDividerCache.library === library &&
+        drawerDividerCache.uploads === uploads && drawerDividerCache.failures === failures) {
+      geometryDiagnosticCache('drawerDivider', true, 'matching document and assets');
+      dividerMeshes = drawerDividerCache.meshes;
+    } else {
+      geometryDiagnosticCache('drawerDivider', false, drawerDividerCache ? 'document or assets changed' : 'empty cache');
+      dividerMeshes = partMeshes(await buildLabel(dividerDoc));
+      if (!signal?.aborted && library === LIB && uploads === UPLOADS && failures === assetLoadFailures &&
+          key === JSON.stringify([dividerDoc, SAVED.presets?.shortNames]))
+        drawerDividerCache = { key, library, uploads, failures, meshes: dividerMeshes };
+    }
+  }
   const shapes=[], knobMounts=[], labelMeshes=new Map(), edge=drawerFrontEdge(d);
   if (d.housing === 'single') {
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
   const trayName = 'Drawer 1-1';
-  const trayKey = JSON.stringify([d, dims]);
+  const trayKey = JSON.stringify([trayW,trayD,trayH,front,d.frontOverlap&&d.alignFront,
+    DRAWER_TRAY_FIELDS.map(field=>!d.magnetCount && DRAWER_MAGNET_FIELDS.includes(field) ? null : d[field])]);
   let trayTemplate = drawerTrayCache?.key === trayKey ? drawerTrayCache.template : null;
+  let trayReason=trayTemplate ? 'matching settings' : drawerTrayCache ? 'settings changed' : 'empty cache';
+  if(GEOMETRY_DIAGNOSTICS && drawerTrayCache && !trayTemplate) {
+    const previous=JSON.parse(drawerTrayCache.key), current=JSON.parse(trayKey);
+    const names=['trayWidth','trayDepth','trayHeight','frontTrim','squareFront',...DRAWER_TRAY_FIELDS];
+    trayReason='changed: '+drawerChangedInputs(previous.slice(0,5).concat(previous[5]),current.slice(0,5).concat(current[5]),names).join(', ');
+  }
+  geometryDiagnosticCache('tray', !!trayTemplate, trayReason);
   if (!trayTemplate) {
-    const trayMesh = d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall
-      ? drawerDetailedTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
-      : drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
-    trayTemplate = front ? await drawerTrimFrontWall(trayMesh,trayW,trayH,d.wall) : trayMesh;
+    if (d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall) {
+      const helpers={drawerWelder,drawerCornerRing,drawerSlotGap,drawerSlotPositions,drawerMagnetXs,
+        drawerMagnetCavity,drawerFaceWithHoles,drawerHoleWalls,triangulate,drawerDetailedTray,drawerMeshIsClosed,drawerTrimFrontWall,
+        drawerDetailedHoles,...drawerPerforationWorkerHelpers()};
+      trayTemplate=await drawerGeometryWorker(helpers,async ({traySettings,front})=>{
+        const {name,width,depth,height,wall,floor,pattern,drawers}=traySettings;
+        const mesh=drawerDetailedTray('drawer-1',name,1,width,depth,height,wall,floor,pattern,drawers);
+        return front ? await drawerTrimFrontWall(mesh,width,height,wall) : mesh;
+      },{traySettings:{name:trayName,width:trayW,depth:trayD,height:trayH,wall:d.wall,floor:d.floor,pattern:d.perforation,drawers:d},front},signal,true,true);
+    } else if (d.perforation.floor!=='solid' || d.perforation.sides!=='solid') {
+      const helpers={drawerWelder,drawerFaceWithHoles,drawerHoleWalls,triangulate,drawerTray,
+        drawerMeshIsClosed,drawerTrimFrontWall,...drawerPerforationWorkerHelpers()};
+      trayTemplate=await drawerGeometryWorker(helpers,async ({traySettings,front})=>{
+        const {name,width,depth,height,wall,floor,pattern}=traySettings;
+        const mesh=drawerTray('drawer-1',name,1,width,depth,height,wall,floor,pattern);
+        return front ? await drawerTrimFrontWall(mesh,width,height,wall) : mesh;
+      },{traySettings:{name:trayName,width:trayW,depth:trayD,height:trayH,wall:d.wall,floor:d.floor,pattern:d.perforation},front},signal,true,true);
+    } else {
+      const trayMesh=drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
+      trayTemplate=front ? await drawerGeometryWorker({drawerMeshIsClosed,drawerTrimFrontWall},
+        ({mesh,width,height,wall})=>drawerTrimFrontWall(mesh,width,height,wall),
+        {mesh:trayMesh,width:trayW,height:trayH,wall:d.wall},signal) : trayMesh;
+    }
     if (!signal?.aborted) drawerTrayCache = { key: trayKey, template: trayTemplate };
   }
   for (const surface of ['floor', 'sides']) {
@@ -1170,6 +1275,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   }
   if (trayTemplate.skippedSideHoles) model.warnings.push(`${trayTemplate.skippedSideHoles} side perforations were omitted in the divider-slot or upper-rim region.`);
   for (let i=0;i<grid;i++) {
+    if (signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
     const row=Math.floor(i/d.columns), col=i%d.columns;
     const moduleGap=d.connectors?d.connectorClearance:0;
     const ox=(d.housing==='single' ? wall+col*(openW+wall)+d.clearance : col*(dims.moduleW+moduleGap)+wall+d.clearance)+(d.frontOverlap?0:d.frontExtraWidth/2);
@@ -1180,6 +1286,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     const tray = {...trayTemplate, key, name:`Drawer ${suffix}`, pos:trayTemplate.pos.slice(), idx:trayTemplate.idx.slice(),
       assemblyKey:key, assemblyName:`Drawer assembly ${suffix}`};
     for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy-dims.frontShift;tray.pos[k+2]+=oz;}
+    DRAWER_PREVIEW_TEMPLATES.set(tray, { template:trayTemplate, pos:tray.pos, idx:tray.idx, offset:[ox,oy-dims.frontShift,oz] });
     drawerAddPart(model,tray);
     if(dividerMeshes.length) {
       const slots=drawerSlotPositions(d).slice().sort((a,b)=>a-b);
@@ -1274,12 +1381,24 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       if(saved){
         labelDoc=normalizeLabel(clone(saved));
         if (drawerToploaderLocked(d)) fitDocumentToDrawer(labelDoc,d,!!labelDoc.drawerFitReference);
-        const key=JSON.stringify(labelDoc);
+        const key=JSON.stringify([labelDoc,SAVED.presets?.shortNames]);
         let template=labelMeshes.get(key);
+        geometryDiagnosticCache('labelsWithinBuild', !!template, template ? 'matching label document' : 'label not yet generated');
         if(!template) {
-          const failures=assetLoadFailures;
-          template=partMeshes(await buildLabel(labelDoc));
-          if(failures===assetLoadFailures) labelMeshes.set(key,template);
+          const library=LIB, uploads=UPLOADS, failures=assetLoadFailures;
+          if(drawerLabelCache && drawerLabelCache.key===key && drawerLabelCache.library===library &&
+              drawerLabelCache.uploads===uploads && drawerLabelCache.failures===failures) {
+            geometryDiagnosticCache('drawerLabel', true, 'matching document and assets');
+            template=drawerLabelCache.template;
+          } else {
+            geometryDiagnosticCache('drawerLabel', false, drawerLabelCache ? 'document or assets changed' : 'empty cache');
+            template=partMeshes(await buildLabel(labelDoc));
+            if(!signal?.aborted && library===LIB && uploads===UPLOADS && failures===assetLoadFailures &&
+                key===JSON.stringify([labelDoc,SAVED.presets?.shortNames]))
+              drawerLabelCache={key,library,uploads,failures,template};
+          }
+          if(library===LIB && uploads===UPLOADS && failures===assetLoadFailures &&
+              key===JSON.stringify([labelDoc,SAVED.presets?.shortNames])) labelMeshes.set(key,template);
         }
         meshes=template.map(m=>({...m,pos:m.pos.slice(),idx:m.idx.slice()}));
         labelW=Number(labelDoc.size.w); labelH=Number(labelDoc.size.h);

@@ -51,6 +51,47 @@ function textBlock(font, lines, size, align, spacing, fake) {
   return { paths: gUnion(all), width: maxW };
 }
 
+const textBlockCache = new Map();
+function cachedTextBlock(font, lines, size, align, spacing, fake) {
+  const key = JSON.stringify([lines, size, align, spacing, fake.fakeBold, fake.fakeItalic]);
+  const cached = textBlockCache.get(key);
+  if (cached && cached.font === font && cached.flattener === flattenCommands) {
+    textBlockCache.delete(key);
+    textBlockCache.set(key, cached);
+    geometryDiagnosticCache('textOutline', true, 'matching font and text layout');
+    return cached.block;
+  }
+  geometryDiagnosticCache('textOutline', false, cached ? 'font or flattener changed' : 'text layout changed');
+  const block = textBlock(font, lines, size, align, spacing, fake);
+  textBlockCache.delete(key);
+  textBlockCache.set(key, { font, flattener: flattenCommands, block });
+  if (textBlockCache.size > 8) textBlockCache.delete(textBlockCache.keys().next().value);
+  return block;
+}
+
+const symbolShapeCache = new Map();
+function cachedSvgShape(type, url, text, style) {
+  const key = JSON.stringify([type, url, style]), cached = symbolShapeCache.get(key);
+  const diagnostic = type === 'mana' ? 'manaOutline' : 'symbolOutline';
+  if (cached && cached.text === text) {
+    symbolShapeCache.delete(key);
+    symbolShapeCache.set(key, cached);
+    geometryDiagnosticCache(diagnostic, true, 'matching asset and style');
+    return cached.shape;
+  }
+  geometryDiagnosticCache(diagnostic, false, cached ? 'asset changed' : 'asset or style changed');
+  let result;
+  if (type === 'mana') result = manaShapes(text, style);
+  else {
+    const shape = symbolShapes(text, style), bounds = shape.all.length ? gBounds(shape.all) : null;
+    result = bounds ? Object.assign(shape, { b: bounds }) : null;
+  }
+  symbolShapeCache.delete(key);
+  symbolShapeCache.set(key, { text, shape: result });
+  if (symbolShapeCache.size > 8) symbolShapeCache.delete(symbolShapeCache.keys().next().value);
+  return result;
+}
+
 const region = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
 
 // the area the content is arranged in: the label minus its margin, or on a divider the solid top band minus the margin
@@ -138,7 +179,7 @@ function insetOutline(outline, d) { return d > 1e-6 ? gInter(outline, gOffset(ou
 let BUILD_SEQ = 0;
 // build the label: returns { parts, outline, guides, warnings, info }. Parts carry slabs of outlines with z ranges.
 async function buildLabel(l) {
-  const warnings = [];
+  const warnings = [], ringCache = new WeakMap();
   const size = l.size, t = Math.max(0.2, num(size.t, 2));
   const isDiv = l.kind === 'divider';
   const shape = isDiv ? dividerOutline(l) : gRect(num(size.w, 76), num(size.h, 100), num(size.r, 0));
@@ -170,7 +211,7 @@ async function buildLabel(l) {
   const shapeCache = {};
   const shapesFor = (it, style) => {
     const u = symURL(it); if (!u || !svgText[u]) return null;
-    const k = u + '|' + style; if (!(k in shapeCache)) { const sh = symbolShapes(svgText[u], style); const b = sh.all.length ? gBounds(sh.all) : null; shapeCache[k] = b ? Object.assign(sh, { b }) : null; }
+    const k = u + '|' + style; if (!(k in shapeCache)) shapeCache[k] = cachedSvgShape('symbol', u, svgText[u], style);
     return shapeCache[k];
   };
   const manaSvg = {};
@@ -188,7 +229,7 @@ async function buildLabel(l) {
     }
   }
   const manaCache = {};
-  const manaShape = (c, style) => { const k = c + ':' + style; if (!(k in manaCache)) manaCache[k] = manaSvg[c] ? manaShapes(manaSvg[c], style) : null; return manaCache[k]; };
+  const manaShape = (c, style) => { const k = c + ':' + style; if (!(k in manaCache)) manaCache[k] = manaSvg[c] ? cachedSvgShape('mana', c, manaSvg[c], style) : null; return manaCache[k]; };
 
   // the rows that have something to show
   const sp = clamp(num(l.text.spacing, 1.15), 0.7, 3), size0 = clamp(num(l.text.size, 7), 0.5, 200), align = l.text.align || 'center';
@@ -267,7 +308,7 @@ async function buildLabel(l) {
           info.grid = (info.grid || 0) + it.cells.filter(Boolean).length;
         } else if (it.t === 'text') {
           const wrapped = it.lines.flatMap(str => wrapLine(measure, str, box.w));
-          const blk = textBlock(font, wrapped, size0, align, sp, fake), b = gBounds(blk.paths);
+          const blk = cachedTextBlock(font, wrapped, size0, align, sp, fake), b = gBounds(blk.paths);
           if (!b) return;
           const k = Math.min(1, box.w / b.w, box.h / b.h);
           const ax = align === 'left' ? box.x0 - b.x0 * k : align === 'right' ? box.x1 - b.x1 * k : box.cx - (b.x0 + b.w / 2) * k;
@@ -296,7 +337,7 @@ async function buildLabel(l) {
   // keep every element inside the label (a divider's content stays in its solid top band)
   let keep = isDiv ? gInter(shape, gRect(size.w, num(l.div.band, 12), 0, 0, size.h / 2 - num(l.div.band, 12) / 2)) : outline;
   if (edge) keep = gInter(keep, insetOutline(outline, edge.r + 0.05));
-  for (const e of elements) { e.paths = separateOutlineContacts(gInter(e.paths, keep)); e.side = 'top'; }
+  for (const e of elements) { e.paths = separateOutlineContacts(gInter(e.paths, keep), ringCache); e.side = 'top'; }
   // a divider can carry the same content on its back, mirrored so it reads from behind, flush or engraved
   if (isDiv && l.div.back && l.div.back.mode !== 'off') {
     const bs = Math.max(0, num(l.div.back.sink, 0.5));
@@ -336,5 +377,7 @@ async function buildLabel(l) {
   }
   const engraved = elements.filter(e => e.d.engrave && e.side === 'top').map(e => ({ key: e.key, name: e.name, paths: e.paths }));
   if (isDiv) info.pattern = { holes: pat.count || 0 };
-  return { parts, engraved, outline, guides: Object.assign(R, { pattern: pat.area || null }), warnings, info, height: Math.max(...parts.flatMap(p => p.slabs.map(s => s.z1))) };
+  const model = { parts, engraved, outline, guides: Object.assign(R, { pattern: pat.area || null }), warnings, info, height: Math.max(...parts.flatMap(p => p.slabs.map(s => s.z1))) };
+  labelRingCaches.set(model, ringCache);
+  return model;
 }

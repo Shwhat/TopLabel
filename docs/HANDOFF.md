@@ -1,19 +1,88 @@
 # ManaWorks Forge handoff
 
-Version 0.33.1 is under development. The geometry performance specification is
+Version 0.33.18 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
+
+Assembly preview keys omit assigned label and divider base, symbol and grid
+slots, and text or mana slots when all groups have valid slots and their membership is unchanged. Cache hits update the
+matching printable mesh and part slots per drawer, including two-tone and
+divider back parts, while retaining the model and preview geometry. Grouped text
+and mana part identities and transformed preview identities follow current slots.
+Other label and divider inputs remain part of the key; splitting or merging
+groups rebuilds the assembly.
+The default text slot is also excluded when a row-based design does not use it;
+legacy layouts retain it because normalization may create text rows from it.
+Row-based layout names and preset identities are excluded as well; legacy
+layouts retain them because normalization uses those fields.
 
 ## Drawer preview performance in 0.33.1
 
 Drawer filament and card appearance changes reuse the existing preview model.
 Identical assigned label designs reuse label mesh generation within one drawer
 build; each placed label has independent arrays. Manufacturing resolution is
-unchanged. Shaped-front and handle worker results are reused only when every
-input setting, descriptor and mesh matches. This is a partial optimization,
+unchanged. Shaped-front and handle worker results are reused only when their
+relevant settings, descriptors and input meshes match. This is a partial optimization,
 not a complete dependency graph. A single tray template is also reused when
-all drawer settings and dimensions match, with independent placed mesh arrays.
+its dimensions, front trimming and tray-construction settings match, with independent
+placed mesh arrays. Update the tray dependency list if construction starts using
+additional drawer settings. Shaping also excludes label assignments from its settings key
+and keys only the settings used by its worker, but still checks dimensions,
+actual input meshes and shape descriptors. Update the shaping dependency list
+if the worker or front-bounds function starts using additional drawer settings.
+Housing meshes are included only when the worker shapes framed recessed
+housing corners; the same predicate is used by the worker and its cache.
+Assembly preview and tray keys exclude inactive magnet dimensions when the
+magnet count is zero. Validation still runs on preview hits; enabling magnets
+and changing active magnet inputs invalidate the relevant caches.
+
+Version 0.33.2 retains one label template across builds, invalidating it for
+document, short-name, library, upload or asset-load-failure changes. Failed or
+aborted builds do not populate it. Drawer preview caching also includes short
+names so updated text cannot leave a stale assembly.
+Detailed tray construction and front-wall trimming run in a cancellable worker;
+since 0.33.3, simple and detailed perforated trays also run there using the same
+Clipper operations. Solid simple trays still use the direct path. Clipper,
+Three.js and Manifold sources are separately assembled for both server and
+standalone HTML so the worker can reuse them. The same triangulation and
+Manifold operation are used for printable output.
+The preview retains indexed mesh buffers and uses flat shading when WebGL2
+or both required WebGL1 extensions are available. The previous non-indexed
+normal-buffer path remains the fallback; manufacturing meshes are unchanged.
+One project-divider template is retained across drawer builds and invalidated
+by document, short-name or asset changes. Placed meshes remain independent.
+Template-derived tray previews can share one geometry while retaining separate
+materials and transforms. Before sharing, preview coordinates are checked
+against the placed mesh within 0.0001 mm; preview placement checks again.
+Replacing a tray's position or index arrays, as when cutting a purchased knob
+mount, prevents sharing. Printable arrays remain independent. Geometry
+disposal follows the last visible user; the fallback renderer also shares its
+non-indexed geometry. This reduces preview buffer duplication, not draw calls
+or printable triangle counts.
+Label and divider previews retain separate model and mesh caches. Unchanged
+designs and base, symbol and grid filament changes, and text or mana filament
+changes that preserve grouping, reuse those meshes. Changes to grouping and
+other slot changes still rebuild. Text and mana color changes also rebuild if
+existing warnings name an old slot.
+After a geometry edit, byte-identical label and divider meshes with matching
+identity and filament retain their preview buffers. A separate preview-only
+part cache avoids meshing when the part key, solid and slabs match exactly.
+It retains up to 12 entries and an estimated 8 MiB of keys and mesh arrays;
+failed meshing and superseded builds do not add entries. Export uses the resulting
+printable meshes and still validates their topology.
+Each label or divider model also retains its own weak ring-tree cache between
+contact checking and meshing. Path lengths and coordinates are checked before
+reuse, and the cache becomes collectible with the model.
+Label and divider preview keys omit the document title when a set is selected;
+without a set, name and short-name text sources can use that title.
+Text blocks additionally use an eight-entry bounded outline cache keyed by font,
+text, layout and style. A separate bounded SVG cache checks symbol and mana
+contents and style. Transformed geometry and exports still regenerate.
+For opt-in diagnostic snapshots, add `?geometryDiagnostics=1` to the URL and
+call `window.forgeGeometryDiagnostics.snapshot()` in the browser console.
+Label and assembly preview misses report changed dependency paths and asset
+references. See the investigation for metric limitations.
 
 ## Guidance migration (2026-12-04)
 
