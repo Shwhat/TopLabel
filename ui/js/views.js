@@ -40,21 +40,23 @@ async function buildPreviewLabel(doc, seq, signal) {
     ? manaSymbols.map(symbol => manaSlots.indexOf(symbol.slot)) : null;
   if (manaGroups) manaSymbols.forEach(symbol => delete symbol.slot);
   const textItems = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'text'));
-  const firstTextSlot = textItems.length ? textItems[0].slot || geometryDoc.text.slot : null;
-  const textSlot = textItems.length && textItems.every(item => (item.slot || geometryDoc.text.slot) === firstTextSlot)
-    ? firstTextSlot : null;
-  if (textSlot !== null) {
+  const textSlots = [...new Set(textItems.map(item => item.slot || geometryDoc.text.slot))];
+  const textGroups = textSlots.length && textSlots.every(slot => Number.isInteger(slot) && slot > 0)
+    ? textItems.map(item => textSlots.indexOf(item.slot || geometryDoc.text.slot)) : null;
+  if (textGroups) {
     textItems.forEach(item => delete item.slot);
     delete geometryDoc.text.slot;
   } else if (textItems.every(item => item.slot)) {
     delete geometryDoc.text.slot;
   }
-  const key = JSON.stringify([geometryDoc, shortNames, manaGroups]);
+  const key = JSON.stringify([geometryDoc, shortNames, manaGroups, textGroups]);
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const cached = labelPreviewCaches.get(doc.kind);
   const manaWarningChanged = cached && JSON.stringify(cached.manaSlots) !== JSON.stringify(manaSlots) &&
     cached.model.warnings.some(warning => warning.includes('Mana, slot '));
-  if (cached && !manaWarningChanged && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
+  const textWarningChanged = cached && JSON.stringify(cached.textSlots) !== JSON.stringify(textSlots) &&
+    cached.model.warnings.some(warning => warning.includes('Text, slot '));
+  if (cached && !manaWarningChanged && !textWarningChanged && cached.key === key && cached.library === library && cached.uploads === uploads && cached.failures === failures) {
     geometryDiagnosticCache('labelPreview', true, 'matching document and assets');
     const updateMana = part => {
       const match = manaGroups && part.key.match(/^mana_s(\d+)(_b)?$/);
@@ -67,12 +69,26 @@ async function buildPreviewLabel(doc, seq, signal) {
       if ('slot' in part) part.slot = slot;
       return true;
     };
+    const updateText = part => {
+      const match = textGroups && part.key.match(/^text(?:_s(\d+))?(_b)?$/);
+      if (!match) return false;
+      const oldSlot = match[1] ? Number(match[1]) : part.slot;
+      if (oldSlot === undefined) return true;
+      const group = cached.textSlots.indexOf(oldSlot);
+      if (group < 0) throw new Error('A cached text part does not match its filament group.');
+      const slot = textSlots[group];
+      if (match[1]) {
+        part.key = `text_s${slot}${match[2] || ''}`;
+        part.name = `Text, slot ${slot}${match[2] ? ' (back)' : ''}`;
+      }
+      if ('slot' in part) part.slot = slot;
+      return true;
+    };
     for (const part of cached.model.parts.concat(cached.meshes)) {
-      if (updateMana(part)) continue;
+      if (updateMana(part) || updateText(part)) continue;
       if (part.key === 'base') part.slot = doc.base.slot;
       else if (part.key === 'symbol' || part.key === 'symbol_b') part.slot = doc.symbol.slot;
       else if (part.key === 'symbol2' || part.key === 'symbol2_b') part.slot = doc.symbol.slot2;
-      else if (textSlot !== null && (part.key === 'text' || part.key === 'text_b')) part.slot = textSlot;
       else {
         const match = part.key.match(/^(?:sym|grid)_(\d+)_(\d+)(_2)?(?:_b)?$/);
         if (match) {
@@ -82,14 +98,16 @@ async function buildPreviewLabel(doc, seq, signal) {
       }
     }
     cached.model.engraved.forEach(updateMana);
+    cached.model.engraved.forEach(updateText);
     cached.manaSlots = manaSlots;
+    cached.textSlots = textSlots;
     return cached;
   }
   geometryDiagnosticCache('labelPreview', false, cached ? 'document or assets changed' : 'empty cache');
   const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const model = await buildLabel(doc), meshes = partMeshes(model);
   geometryDiagnosticDuration('labelGenerationAndMeshing', started);
-  const result = { key, library, uploads, failures, manaSlots, model, meshes };
+  const result = { key, library, uploads, failures, manaSlots, textSlots, model, meshes };
   if (!signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&
       failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
     labelPreviewCaches.set(doc.kind, result);

@@ -400,6 +400,90 @@ export const tests = {
     t.ok(result.sharedFallbackReused, 'shared groups may combine explicit and default slots');
     t.ok(result.splitRebuilt && result.splitEqual, 'splitting a shared text group rebuilds exact printable geometry');
   },
+  'distinct text groups retain printable and engraved geometry when slots change': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      labelPreviewCaches.clear();
+      const doc = newDivider(), signal = new AbortController().signal;
+      doc.div.back.mode = 'flush';
+      doc.arr.rows = [
+        row({ t: 'text', lines: [{ src: 'custom', text: 'First' }], slot: 2 }),
+        row({ t: 'text', lines: [{ src: 'custom', text: 'Second' }], slot: 3 })
+      ];
+      const initial = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.arr.rows[0].items[0].slot = 3;
+      doc.arr.rows[1].items[0].slot = 2;
+      const cached = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const fresh = partMeshes(await buildLabel(doc));
+      const equal = fresh.length === cached.meshes.length && fresh.every((mesh, i) => {
+        const other = cached.meshes[i];
+        return mesh.key === other.key && mesh.name === other.name && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => value === other.pos[j]) && mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      const slots = ['text', 'text_b', 'text_s2', 'text_s2_b'].map(key => cached.meshes.find(mesh => mesh.key === key)?.slot);
+      doc.depth.text.engrave = true;
+      const engraved = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.arr.rows[0].items[0].slot = 2;
+      doc.arr.rows[1].items[0].slot = 3;
+      const engravedCached = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const engravedFresh = await buildLabel(doc);
+      return { reused: cached === initial, equal, slots, engravedReused: engravedCached === engraved,
+        engraved: engravedCached.model.engraved, engravedFresh: engravedFresh.engraved };
+    });
+    t.ok(result.reused && result.equal, 'distinct text group swaps match fresh printable meshes');
+    t.eq(result.slots, [3, 3, 2, 2], 'front and back identifiers and slots update');
+    t.ok(result.engravedReused, 'engraved group recoloring reuses geometry');
+    t.eq(result.engraved, result.engravedFresh, 'engraved text names, keys and paths match fresh generation');
+  },
+  'distinct text part color updates its preview without rebuilding': async t => {
+    await t.open();
+    await t.eval(() => {
+      L.arr.rows = [
+        row({ t: 'text', lines: [{ src: 'custom', text: 'First' }], slot: 2 }),
+        row({ t: 'text', lines: [{ src: 'custom', text: 'Second' }], slot: 3 })
+      ];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
+      const original = buildLabel;
+      window.groupTextBuilds = 0;
+      buildLabel = async (...args) => { window.groupTextBuilds++; return original(...args); };
+      window.groupTextBefore = { model: MODEL, meshes: MESHES.slice(), geometries: new Map(previewGeometries) };
+      setPartColor('text_s3', 1);
+    });
+    await t.built();
+    const result = await t.eval(() => ({
+      builds: window.groupTextBuilds, slots: L.arr.rows.map(row => row.items[0].slot),
+      sameModel: MODEL === window.groupTextBefore.model,
+      sameMeshes: MESHES.every((mesh, i) => mesh === window.groupTextBefore.meshes[i]),
+      sameGeometry: [...window.groupTextBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry),
+      material: '#' + V3.group.children.find(child => child.userData.key === 'text_s1').material.color.getHexString()
+    }));
+    t.eq([result.builds, result.slots, result.material], [0, [2, 1], '#161616']);
+    t.ok(result.sameModel && result.sameMeshes && result.sameGeometry, 'text color retains preview geometry and updates its key');
+  },
+  'text filament changes rebuild warnings that name the old slot': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      labelPreviewCaches.clear();
+      const doc = newLabel(), signal = new AbortController().signal;
+      doc.arr.rows = [
+        row({ t: 'text', lines: [{ src: 'custom', text: 'First' }], slot: 2 }),
+        row({ t: 'text', lines: [{ src: 'custom', text: 'Second' }], slot: 3 })
+      ];
+      Object.assign(doc.depth.text, { raise: 0, sink: 0, engrave: false });
+      const initial = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.arr.rows[1].items[0].slot = 1;
+      const changed = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const fresh = await buildLabel(doc);
+      return { rebuilt: changed !== initial, warnings: changed.model.warnings, expected: fresh.warnings };
+    });
+    t.ok(result.rebuilt, 'named warnings prevent stale reuse');
+    t.eq(result.warnings, result.expected, 'warnings use the new text slot');
+    t.ok(result.warnings.some(warning => warning.includes('Text, slot 1')), 'the fixture exercises a slot-specific warning');
+  },
   'label and divider caches retain independent printable geometry': async t => {
     await t.open();
     const result = await t.eval(async () => {

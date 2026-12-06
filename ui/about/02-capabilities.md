@@ -37,7 +37,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - 33 built-in fonts and uploaded fonts, with bold, italic and all capitals.
 - Short set names, automatic or typed once per set for everyone.
 - Depth profiles: standard (2 mm base, symbol and text 0.5 mm sunk and 1 mm above, 3 mm in all), low, bold, flush inlay and engraved, saved as named profiles.
-- Reuse label and divider preview geometry for base, symbol, grid and shared text color changes, and mana color changes that preserve grouping.
+- Reuse label and divider preview geometry for base, symbol and grid color changes, and text or mana color changes that preserve grouping.
 - Reuse unchanged text, symbol and mana outlines across geometry edits with bounded caches.
 - The symbol and the text keep the same depth while Same depth for symbol and text is on, or take their own depths when it is off.
 - Filament palette of 1 to 16 slots with names and colors, saved as named color sets.

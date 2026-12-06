@@ -5,7 +5,7 @@
 - Reuse unchanged tray and shaped-front geometry after edits to embedded drawer labels.
 - Reuse matching label and project-divider templates across drawer rebuilds and refresh them when short names or assets change.
 - Run drawer tray front-wall trimming in a background worker to reduce workspace blocking.
-- Reuse label and divider preview geometry for base, symbol, grid and shared text color changes, and mana color changes that preserve grouping.
+- Reuse label and divider preview geometry for base, symbol and grid color changes, and text or mana color changes that preserve grouping.
 - Retain unchanged text, symbol and mana outlines across geometry edits with bounded caches.
 - Add opt-in developer diagnostics for geometry, selected 2D Boolean operations, caching and rendering.
 
