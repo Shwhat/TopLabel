@@ -740,6 +740,96 @@ export const tests = {
     'each scene and representation reports three frame callback samples');
     console.log('        PREVIEW_ROTATION_FRAME_BENCHMARK ' + JSON.stringify({ label, drawer }));
   },
+  'translated tray preview experiment reports geometry sharing fidelity': async t => {
+    await t.open();
+    await t.act('newDrawers');
+    await t.prop('drawers.rows', 2);
+    const report = await t.eval(() => {
+      const renderer = V3.renderer, target = new THREE.WebGLRenderTarget(320, 192);
+      const oldTarget = renderer.getRenderTarget();
+      const trays = V3.group.children.filter(child => child.userData.previewSource?.role === 'tray');
+      const original = trays.map(child => ({ child, geometry:child.geometry, position:child.position.clone() }));
+      const created = [];
+      const ray = new THREE.Raycaster();
+      const sample = () => {
+        V3.scene.updateMatrixWorld(true);
+        const pixels = new Uint8Array(320 * 192 * 4), hits = [];
+        renderer.setRenderTarget(target); renderer.render(V3.scene, V3.camera);
+        renderer.readRenderTargetPixels(target, 0, 0, 320, 192, pixels);
+        for (let y=0;y<13;y++) for (let x=0;x<21;x++) {
+          ray.setFromCamera(new THREE.Vector2((x+0.5)*2/21-1, 1-(y+0.5)*2/13), V3.camera);
+          const hit = ray.intersectObjects(V3.group.children, false)[0];
+          hits.push(hit ? { key:hit.object.userData.key, distance:hit.distance } : null);
+        }
+        return { pixels, hits, calls:renderer.info.render.calls };
+      };
+      try {
+        const after = sample();
+        let maxVertexDifference = 0;
+        for (const {child, geometry, position} of original) {
+          const mesh = child.userData.previewMesh, p = geometry.getAttribute('position');
+          const offset = position.toArray();
+          for (let i=0;i<p.count;i++) for (let axis=0;axis<3;axis++) {
+            maxVertexDifference = Math.max(maxVertexDifference,
+              Math.abs(Math.fround(p.array[i*3+axis]+offset[axis])-mesh.pos[i*3+axis]));
+          }
+          const separate = new THREE.BufferGeometry();
+          separate.setAttribute('position', new THREE.BufferAttribute(mesh.pos, 3));
+          separate.setIndex(new THREE.BufferAttribute(mesh.idx, 1));
+          child.geometry = separate; child.position.set(0,0,0);
+          created.push(separate);
+        }
+        const before = sample();
+        let pixelDifference = 0, changedHits = 0, maxHitDistanceDifference = 0;
+        for (let i=0;i<before.pixels.length;i++) pixelDifference += Math.abs(before.pixels[i]-after.pixels[i]);
+        for (let i=0;i<before.hits.length;i++) {
+          const a=before.hits[i], b=after.hits[i];
+          if (a?.key !== b?.key) changedHits++;
+          else if (a && b) maxHitDistanceDifference = Math.max(maxHitDistanceDifference, Math.abs(a.distance-b.distance));
+        }
+        const bytes = geometry => Object.values(geometry.attributes).reduce((sum, attribute) => sum+attribute.array.byteLength, 0)
+          + (geometry.index?.array.byteLength || 0);
+        return { trays:trays.length, sharedGeometries:new Set(original.map(item => item.geometry)).size,
+          maxVertexDifference, changedHits, maxHitDistanceDifference,
+          meanPixelDifference:pixelDifference/before.pixels.length, callsBefore:before.calls, callsAfter:after.calls,
+          bytesBefore:created.reduce((sum, geometry) => sum+bytes(geometry), 0),
+          bytesAfter:[...new Set(original.map(item => item.geometry))].reduce((sum, geometry) => sum+bytes(geometry), 0) };
+      } finally {
+        original.forEach(({child, geometry, position}) => { child.geometry=geometry; child.position.copy(position); });
+        created.forEach(geometry => geometry.dispose());
+        renderer.setRenderTarget(oldTarget); target.dispose(); paint3D();
+      }
+    });
+    t.eq(report.trays, 4, 'four tray previews');
+    t.eq(report.sharedGeometries, 1, 'four tray previews share one geometry');
+    t.ok(report.maxVertexDifference <= 0.0001 && report.changedHits === 0, 'shared previews retain their sampled positions and picking');
+    console.log('        SHARED_TRAY_PREVIEW_EXPERIMENT ' + JSON.stringify(report));
+  },
+  'tray preview sharing reports scene reconstruction cost': async t => {
+    await t.open();
+    await t.act('newDrawers');
+    await t.prop('drawers.rows', 2);
+    const report = await t.eval(() => {
+      const originalMeshes = VIEW_MESHES, originalSharing = sharedPreviewGeometry;
+      const samples = { separate:[], shared:[] };
+      try {
+        for (let i=0;i<6;i++) for (const mode of i%2 ? ['shared','separate'] : ['separate','shared']) {
+          VIEW_MESHES = originalMeshes.map(mesh => ({ ...mesh }));
+          sharedPreviewGeometry = mode === 'shared' ? originalSharing : () => null;
+          const started = performance.now(); draw3D();
+          samples[mode].push(performance.now()-started);
+        }
+        return samples;
+      } finally {
+        sharedPreviewGeometry = originalSharing;
+        VIEW_MESHES = originalMeshes;
+        draw3D();
+      }
+    });
+    t.ok(Object.values(report).every(samples => samples.length === 6 && samples.every(value => value >= 0)),
+      'both preview representations report six reconstruction samples');
+    console.log('        SHARED_TRAY_RECONSTRUCTION_PROFILE ' + JSON.stringify(report));
+  },
   'holder batching experiment reports preview fidelity and draw calls': async t => {
     await t.open();
     await t.act('newDrawers');

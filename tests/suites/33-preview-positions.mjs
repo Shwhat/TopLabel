@@ -9,6 +9,100 @@ async function openPositions(t) {
   await t.page.waitForSelector("#preview-positions");
 }
 export const tests = {
+  "repeated tray previews share buffers and retain independent positions": async (t) => {
+    await t.open();
+    await t.act("newDrawers");
+    await t.prop("drawers.rows", 2);
+    await openPositions(t);
+    const before = await t.eval(() => {
+      const trays = V3.group.children.filter(child => child.userData.previewSource?.role === "tray");
+      window.sharedTrayGeometry = trays[0].geometry;
+      return { count:trays.length, unique:new Set(trays.map(child => child.geometry)).size,
+        source:crc32(stlBinary(VIEW_MODEL.meshes)) };
+    });
+    t.eq([before.count, before.unique], [4, 1], "repeated trays share one preview geometry");
+    await position(t, "opening", 25);
+    const moved = await t.eval(() => {
+      const trays = V3.group.children.filter(child => child.userData.previewSource?.role === "tray");
+      let maxDifference = 0;
+      for (const child of trays) {
+        const mesh = VIEW_MESHES.find(item => (item.previewSource || item) === child.userData.previewSource);
+        const positions = child.geometry.getAttribute("position").array, offset = child.position.toArray();
+        for (let i=0;i<positions.length;i++)
+          maxDifference = Math.max(maxDifference, Math.abs(Math.fround(positions[i]+offset[i%3])-mesh.pos[i]));
+      }
+      return { maxDifference, same:trays.every(child => child.geometry === sharedTrayGeometry),
+        source:crc32(stlBinary(VIEW_MODEL.meshes)) };
+    });
+    t.ok(moved.same && moved.maxDifference <= 0.0001, "moving one tray keeps each preview at its corresponding coordinates");
+    t.eq(moved.source, before.source, "preview sharing and placement do not modify printable meshes");
+    const visibility = await t.eval(() => {
+      LAYERS_OFF.add("drawer-1"); draw3D();
+      const remaining = V3.group.children.filter(child => child.userData.previewSource?.role === "tray");
+      const retained = remaining.length === 3 && remaining.every(child => child.geometry === sharedTrayGeometry);
+      LAYERS_OFF.delete("drawer-1"); draw3D();
+      const restored = V3.group.children.filter(child => child.userData.previewSource?.role === "tray");
+      return retained && restored.length === 4 && restored.every(child => child.geometry === sharedTrayGeometry);
+    });
+    t.ok(visibility, "hiding one tray preserves the shared buffer and restoring it reuses that buffer");
+    const invalidation = await t.eval(() => {
+      const mesh = VIEW_MESHES.find(item => item.key === "drawer-1"), source = mesh.previewSource;
+      const originalPos = source.pos, originalIdx = source.idx;
+      const altered = { ...mesh, pos:mesh.pos.slice() };
+      altered.pos[0] += 0.1;
+      try {
+        const precision = sharedPreviewGeometry(altered) === null;
+        source.pos = source.pos.slice();
+        const replacedPositions = sharedPreviewGeometry(mesh) === null;
+        source.pos = originalPos; source.idx = source.idx.slice();
+        return { precision, replacedPositions, replacedIndices:sharedPreviewGeometry(mesh) === null };
+      } finally {
+        source.pos = originalPos; source.idx = originalIdx;
+      }
+    });
+    t.ok(Object.values(invalidation).every(Boolean), "changed mesh arrays and out-of-tolerance positions do not share the template");
+    const lifecycle = await t.eval(() => {
+      const trays = () => V3.group.children.filter(child => child.userData.previewSource?.role === "tray");
+      const geometry = trays()[0].geometry, keys = trays().map(child => child.userData.key);
+      let disposed = 0;
+      geometry.addEventListener("dispose", () => disposed++);
+      const before = V3.renderer.info.memory.geometries;
+      for (let i=0;i<5;i++) {
+        keys.forEach(key => LAYERS_OFF.add(key)); draw3D();
+        keys.forEach(key => LAYERS_OFF.delete(key)); draw3D();
+      }
+      return { disposed, unique:new Set(trays().map(child => child.geometry)).size,
+        before, after:V3.renderer.info.memory.geometries };
+    });
+    t.eq([lifecycle.disposed, lifecycle.unique, lifecycle.after], [1, 1, lifecycle.before],
+      "the shared buffer is disposed once after its last user and repeated visibility changes remain bounded");
+    const fallback = await t.eval(() => {
+      const supports = supportsIndexedPreview;
+      try {
+        supportsIndexedPreview = () => false; draw3D();
+        const trays = V3.group.children.filter(child => child.userData.previewSource?.role === "tray");
+        return trays.length === 4 && new Set(trays.map(child => child.geometry)).size === 1 &&
+          trays.every(child => !child.geometry.index && child.geometry.getAttribute("normal") && !child.material.flatShading);
+      } finally {
+        supportsIndexedPreview = supports; draw3D();
+      }
+    });
+    t.ok(fallback, "unsupported indexed rendering retains shared non-indexed tray geometry");
+  },
+  "purchased knob cuts do not use an uncut tray preview": async (t) => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns:1, rows:1, frontOverlap:false, frontExtraWidth:0, frontExtraHeight:0,
+        labelMode:"none", handle:"purchased" });
+      applyDrawerAutoEdges(d); syncDrawerDepth(d);
+      const model = await buildDrawerSystem(doc), tray = model.meshes.find(mesh => mesh.role === "tray");
+      const preview = positionPreviewMesh(tray, 0, 0);
+      return { closed:drawerMeshIsClosed(tray), shared:!!sharedPreviewGeometry(preview),
+        sameGeometry:tray.pos === DRAWER_PREVIEW_TEMPLATES.get(tray).pos };
+    });
+    t.ok(result.closed && !result.shared && !result.sameGeometry, "the cut tray uses its own closed preview geometry");
+  },
   "drawer opening has percent and mm units and updates without rebuilding geometry": async (t) => {
     await t.open();
     await t.act("newProject");

@@ -1,6 +1,6 @@
 # ManaWorks Forge handoff
 
-Version 0.33.17 is under development. The geometry performance specification is
+Version 0.33.18 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
@@ -52,6 +52,14 @@ or both required WebGL1 extensions are available. The previous non-indexed
 normal-buffer path remains the fallback; manufacturing meshes are unchanged.
 One project-divider template is retained across drawer builds and invalidated
 by document, short-name or asset changes. Placed meshes remain independent.
+Template-derived tray previews can share one geometry while retaining separate
+materials and transforms. Before sharing, preview coordinates are checked
+against the placed mesh within 0.0001 mm; preview placement checks again.
+Replacing a tray's position or index arrays, as when cutting a purchased knob
+mount, prevents sharing. Printable arrays remain independent. Geometry
+disposal follows the last visible user; the fallback renderer also shares its
+non-indexed geometry. This reduces preview buffer duplication, not draw calls
+or printable triangle counts.
 Label and divider previews retain separate model and mesh caches. Unchanged
 designs and base, symbol and grid filament changes, and text or mana filament
 changes that preserve grouping, reuse those meshes. Changes to grouping and

@@ -514,7 +514,7 @@ function paint3D() {
     GEOMETRY_DIAGNOSTICS.renders++;
   }
 }
-let previewGeometries = new Map();
+let previewGeometries = new Map(), previewIndexed = null;
 if (GEOMETRY_DIAGNOSTICS) {
   window.forgeGeometryDiagnostics = {
     snapshot() {
@@ -525,7 +525,7 @@ if (GEOMETRY_DIAGNOSTICS) {
       const buffers = new Set();
       for (const mesh of printable) { buffers.add(mesh.pos.buffer); buffers.add(mesh.idx.buffer); }
       let geometryBytes = 0;
-      for (const geometry of previewGeometries.values()) {
+      for (const geometry of new Set(previewGeometries.values())) {
         for (const attribute of Object.values(geometry.attributes)) geometryBytes += attribute.array.byteLength;
         if (geometry.index) geometryBytes += geometry.index.array.byteLength;
       }
@@ -558,9 +558,30 @@ function supportsIndexedPreview(renderer) {
   return renderer.capabilities.isWebGL2 ||
     (renderer.extensions.has('OES_standard_derivatives') && renderer.extensions.has('OES_element_index_uint'));
 }
+const SHARED_PREVIEW_GEOMETRIES = new WeakMap();
+function sharedPreviewGeometry(mesh) {
+  const source = mesh.previewSource || mesh, shared = DRAWER_PREVIEW_TEMPLATES.get(source);
+  if (!shared || source.pos !== shared.pos || source.idx !== shared.idx || mesh.idx !== source.idx ||
+      mesh.pos.length !== shared.template.pos.length) return null;
+  const cached = SHARED_PREVIEW_GEOMETRIES.get(mesh);
+  if (cached && cached.pos === mesh.pos) return cached;
+  const previewOffset = mesh.previewOffset || [0,0,0];
+  const offset = shared.offset.map((value, axis) => value + previewOffset[axis]);
+  for (let i=0;i<mesh.pos.length;i++) {
+    if (Math.abs(Math.fround(shared.template.pos[i] + offset[i%3]) - mesh.pos[i]) > 0.0001) return null;
+  }
+  const result = { template:shared.template, offset, pos:mesh.pos };
+  SHARED_PREVIEW_GEOMETRIES.set(mesh, result);
+  return result;
+}
 function draw3D() {
   init3D(); if (!V3.renderer) return;
   const indexedPreview = supportsIndexedPreview(V3.renderer);
+  if (previewIndexed !== null && previewIndexed !== indexedPreview) {
+    for (const geometry of new Set(previewGeometries.values())) geometry.dispose();
+    previewGeometries = new Map();
+  }
+  previewIndexed = indexedPreview;
   const previous = new Map();
   for (const child of V3.group.children) {
     const mesh = child.userData.previewMesh;
@@ -576,11 +597,13 @@ function draw3D() {
     const groupOpacity = VIEW_DOC?.kind === 'drawers' ? drawerGroupOpacity(m) : 1;
     const opacity = groupOpacity * layerOpacity(layer) * (surface ? VIEW_DOC.drawers[surface+'Opacity']/100 * transparency : 1);
     if (surface && opacity <= 0) continue;
-    let ng = previewGeometries.get(m);
+    const shared = sharedPreviewGeometry(m), geometryKey = shared ? shared.template : m;
+    let ng = geometries.get(geometryKey) || previewGeometries.get(geometryKey);
     if (!ng) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
-      geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
+      const source = shared ? shared.template : m;
+      geo.setAttribute('position', new THREE.BufferAttribute(source.pos, 3));
+      geo.setIndex(new THREE.BufferAttribute(source.idx, 1));
       if (indexedPreview) ng = geo;
       else {
         ng = geo.toNonIndexed();
@@ -588,7 +611,7 @@ function draw3D() {
         geo.dispose();
       }
     }
-    geometries.set(m, ng);
+    geometries.set(geometryKey, ng);
     let texture=null;
     if(m.cardSurface==='card' && VIEW_DOC?.kind==='drawers' && VIEW_DOC.drawers.cardImage) {
       const image = DRAWER_CARD_IMAGES.find(item => item.id === VIEW_DOC.drawers.cardImage);
@@ -622,12 +645,19 @@ function draw3D() {
       material.setValues(options);
       if (needsUpdate) material.needsUpdate = true;
       mesh.userData.key = m.key;
+      mesh.geometry = ng;
+      mesh.userData.previewBasePosition = shared ? shared.offset : [0,0,0];
+      mesh.userData.previewShared = !!shared;
+      mesh.position.fromArray(mesh.userData.previewBasePosition);
     } else {
       const child = new THREE.Mesh(ng, new THREE.MeshStandardMaterial(options));
       child.userData.key = m.key;
       child.userData.previewMesh = m;
       child.userData.previewSource = m.previewSource || m;
       child.userData.previewOffset = m.previewOffset || [0,0,0];
+      child.userData.previewBasePosition = shared ? shared.offset : [0,0,0];
+      child.userData.previewShared = !!shared;
+      child.position.fromArray(child.userData.previewBasePosition);
       V3.group.add(child);
     }
   }

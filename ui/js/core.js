@@ -1,6 +1,6 @@
 'use strict';
 // ---------- core: version, helpers, preferences, the open label, undo ----------
-const APP_VERSION = '0.33.17';
+const APP_VERSION = '0.33.18';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

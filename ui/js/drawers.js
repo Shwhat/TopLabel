@@ -1190,6 +1190,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.meshes.push(mesh);
 }
 let drawerTrayCache = null, drawerLabelCache = null, drawerDividerCache = null;
+const DRAWER_PREVIEW_TEMPLATES = new WeakMap();
 const DRAWER_MAGNET_FIELDS = ['magnetDiameter','magnetThickness','magnetTolerance','magnetSkin'];
 // Keep these dependencies aligned with drawerTray, drawerDetailedHoles and drawerDetailedTray.
 const DRAWER_TRAY_FIELDS = ['width','height','depth','wall','floor','perforation','drawerRearWall',
@@ -1285,6 +1286,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     const tray = {...trayTemplate, key, name:`Drawer ${suffix}`, pos:trayTemplate.pos.slice(), idx:trayTemplate.idx.slice(),
       assemblyKey:key, assemblyName:`Drawer assembly ${suffix}`};
     for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy-dims.frontShift;tray.pos[k+2]+=oz;}
+    DRAWER_PREVIEW_TEMPLATES.set(tray, { template:trayTemplate, pos:tray.pos, idx:tray.idx, offset:[ox,oy-dims.frontShift,oz] });
     drawerAddPart(model,tray);
     if(dividerMeshes.length) {
       const slots=drawerSlotPositions(d).slice().sort((a,b)=>a-b);

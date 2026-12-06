@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.18 (unreleased): Repeated tray preview buffers
+
+- Share preview geometry between matching drawer trays while keeping their positions, visibility and printable meshes independent.
+
 ## 0.33.17 (unreleased): Inactive magnet settings
 
 - Avoid rebuilding assemblies and tray templates when changing magnet dimensions with no magnets enabled.

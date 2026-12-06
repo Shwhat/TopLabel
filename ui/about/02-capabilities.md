@@ -86,6 +86,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Keep assembly geometry when assigned row-based layout names or preset identities change without changing their rows.
 - Opt-in browser-console geometry diagnostics report mesh, cache and renderer measurements, including changed preview-cache dependencies.
 - Reuse matching label and project-divider templates across drawer rebuilds while keeping each printable placement independent.
+- Share matching tray preview buffers across independently positioned and visible drawers without changing printable meshes.
 - Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.
 - Set printer width, depth, height and plate margin. Warning mode identifies oversized parts on all three axes. Automatic split mode divides oversized tray and housing solids into closed pieces, verifies each piece fits, and gives flat-face adhesive assembly guidance. It refuses cuts through a tray's usable cavity and refuses to split labels, handles, holders and connectors.
 

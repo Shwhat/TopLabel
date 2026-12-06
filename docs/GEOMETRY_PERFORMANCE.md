@@ -122,6 +122,34 @@ This excludes UI input and display presentation. The printable tray template
 also remains cached. Invalid settings are still rejected, and enabling magnets
 or changing active dimensions rebuilds the affected geometry.
 
+For the default 2 x 2 drawer preview, the four tray position and index buffers
+totaled 412,896 bytes. Sharing one template geometry uses 103,224 bytes for
+those preview attributes, a 75 percent reduction. Printable mesh arrays remain
+independent and are not included in this saving; GPU allocation is not directly
+measured. Each tray keeps its own transform, material and visibility. A preview
+is eligible only when its source arrays are unchanged and the transformed
+coordinates match within 0.0001 mm; preview placement rechecks this bound.
+Modified trays, such as a purchased knob mount cut into the tray, fall back
+to independent geometry. The renderer disposes shared geometry after its last
+visible user and preserves the non-indexed fallback.
+
+On the baseline environment above, a 320 x 192 offscreen comparison of that
+sample found no differing pixels or picked part keys across 273 raycasts.
+The greatest sampled hit-distance difference was 0.000012 mm. Draw calls
+remained 84; this is buffer sharing, not instancing. Six alternating full
+scene reconstruction samples took 31.9, 39.6, 39.6, 39.1, 39.2 and 38.6 ms
+with separate tray geometry, versus 40.4, 40.1, 39.3, 39.6, 39.6 and 40.5 ms
+with sharing. These are headless CPU timings including scene reconstruction
+and rendering, not input-to-display latency or representative GPU measurements.
+They show no speed improvement in this sample.
+
+The same fidelity and placement tests also passed with headless Chromium using
+an RTX 3080 through Direct3D 11. Pixel and picking results and buffer estimates
+matched the SwiftShader sample. Six alternating scene-reconstruction samples
+took 21.4, 19.9, 20.4, 19.1, 20.1 and 19.6 ms with separate geometry versus
+22.0, 19.9, 18.4, 18.0, 18.2 and 18.1 ms with sharing. These samples include
+the whole scene and do not measure display presentation or GPU memory.
+
 For a row-based assembly label with no text and a divider whose text has an
 explicit slot, changing their unused default text slots caused no assembly
 rebuild in the regression test. Adding text without an explicit slot rebuilt
