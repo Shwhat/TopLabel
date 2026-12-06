@@ -273,6 +273,14 @@ preview cache deliberately cleared. These include the debounce and a frame
 opportunity, but do not prove physical display presentation or generalize to
 other hardware. The comparison is part of `32-geometry-benchmark`.
 
+In the same local setup, a label with two separate text groups measured from a
+programmatic part-color action to the second post-draw animation-frame
+callback. Three changes took 68.2, 68.7 and 65.5 ms with reuse, versus 194.5,
+181.5 and 174.9 ms with forced cache misses. The reused path generated no
+label geometry; the forced path generated it three times. This is a frame
+opportunity rather than verified physical presentation, and three samples do
+not establish a general latency guarantee.
+
 For three equivalent "Example label" width edits, a local run with cached
 text outlines took 31.4, 32.3 and 28.0 ms versus 32.1, 31.8 and 30.1 ms with
 the outline cache cleared. Both paths produced 10,116 triangles. The small

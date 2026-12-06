@@ -280,6 +280,57 @@ export const tests = {
     t.ok(report.cached.every(ms => ms >= 0) && report.forced.every(ms => ms >= 0), 'each input reaches a post-render frame opportunity');
     console.log('        LABEL_FRAME_OPPORTUNITY_BENCHMARK ' + JSON.stringify(report));
   },
+  'text group color reports post-render frame opportunities': async t => {
+    await t.open();
+    await t.eval(() => {
+      L.arr.rows = [
+        row({ t: 'text', lines: [{ src: 'custom', text: 'First label text' }], slot: 2 }),
+        row({ t: 'text', lines: [{ src: 'custom', text: 'Second label text' }], slot: 3 })
+      ];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
+      const originalPreview = buildPreviewLabel, originalDraw = draw3D, originalBuild = buildLabel;
+      window.textGroupBenchmark = { force: false, start: null, target: null, samples: [], builds: 0 };
+      buildLabel = async (...args) => { window.textGroupBenchmark.builds++; return originalBuild(...args); };
+      buildPreviewLabel = async (...args) => {
+        if (window.textGroupBenchmark.force) labelPreviewCaches.clear();
+        return originalPreview(...args);
+      };
+      draw3D = (...args) => {
+        const result = originalDraw(...args), bench = window.textGroupBenchmark;
+        if (bench.start !== null && !pendingBuild && L.arr.rows[1].items[0].slot === bench.target) {
+          const start = bench.start;
+          bench.start = null;
+          requestAnimationFrame(() => requestAnimationFrame(() => bench.samples.push(performance.now() - start)));
+        }
+        return result;
+      };
+    });
+    const report = {};
+    for (const mode of ['cached', 'forced']) {
+      const before = await t.eval(force => {
+        window.textGroupBenchmark.force = force;
+        window.textGroupBenchmark.samples = [];
+        return window.textGroupBenchmark.builds;
+      }, mode === 'forced');
+      for (const [index, slot] of (mode === 'cached' ? [1, 3, 1] : [3, 1, 3]).entries()) {
+        await t.eval(target => {
+          const bench = window.textGroupBenchmark, old = L.arr.rows[1].items[0].slot;
+          bench.target = target;
+          bench.start = performance.now();
+          setPartColor(`text_s${old}`, target);
+        }, slot);
+        await t.page.waitForFunction(count => window.textGroupBenchmark.samples.length >= count, index + 1);
+      }
+      report[mode] = await t.eval(() => window.textGroupBenchmark.samples);
+      report[mode + 'Builds'] = await t.eval(before => window.textGroupBenchmark.builds - before, before);
+    }
+    t.eq([report.cachedBuilds, report.forcedBuilds], [0, 3], 'only forced color changes regenerate geometry');
+    t.ok(report.cached.every(ms => ms >= 0) && report.forced.every(ms => ms >= 0), 'each action reaches a post-render frame opportunity');
+    console.log('        TEXT_GROUP_FRAME_OPPORTUNITY_BENCHMARK ' + JSON.stringify(report));
+  },
   'exact-position weld experiment reports handle solid equivalence': async t => {
     await t.open();
     const results = await t.eval(async () => {
