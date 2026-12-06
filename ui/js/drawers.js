@@ -680,10 +680,9 @@ async function drawerShapeEdgesLocal(model,d,dims,shapes) {
   } finally { for(const x of temp) try { x.delete(); } catch(err) {} }
 }
 let drawerShapeCache = null;
-function drawerCachedSettings(d) {
-  const { labels, ...settings } = d;
-  return settings;
-}
+// Keep these dependencies aligned with drawerShapeEdgesLocal and drawerFrontBounds.
+const DRAWER_SHAPING_FIELDS = ['handle','handleFillet','frontOverlap','alignFront','recessFront','recessFrame',
+  'frontGap','frontThickness','columns','rows','connectors','connectorClearance','frameWidth','clearance'];
 function sameDrawerShapeMeshes(a,b) {
   return a.length===b.length && a.every((mesh,i)=>{
     const other=b[i];
@@ -732,7 +731,7 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
   if(signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
   if(!live.length || (!live[0].edge && !live[0].corner && (!hasPrintedDrawerHandle(d) || !Number(d.handleFillet)))) return;
   const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || m.role==='housing');
-  const key=JSON.stringify([drawerCachedSettings(d),dims,shapes]);
+  const key=JSON.stringify([DRAWER_SHAPING_FIELDS.map(field=>d[field]),dims,shapes]);
   if(drawerShapeCache && drawerShapeCache.key===key && sameDrawerShapeMeshes(selected,drawerShapeCache.input)) {
     geometryDiagnosticCache('shaping', true, 'matching settings and input meshes');
     drawerShapeCache.output.forEach((mesh,i)=>{selected[i].pos=mesh.pos.slice();selected[i].idx=mesh.idx.slice();});

@@ -155,6 +155,7 @@ export const tests = {
         const reused = [workers, trays];
         d.showMagnets = !d.showMagnets;
         drawerTrayCache = null;
+        drawerShapeCache = null;
         start = performance.now();
         const fresh = await buildDrawerSystem(doc);
         const freshMs = performance.now() - start;
@@ -167,7 +168,7 @@ export const tests = {
       }
     });
     t.eq(result.reused, [1, 1], 'embedded label content does not invalidate unrelated tray or shaping work');
-    t.eq(result.invalidated, [2, 2], 'other settings still invalidate both caches');
+    t.eq(result.invalidated, [2, 2], 'clearing both caches regenerates both components');
     t.ok(result.labelChanged && result.equal && result.warnings, 'updated printable meshes match a fresh build');
     console.log(`        embedded label update: reused ${Math.round(result.reusedMs)} ms, fresh ${Math.round(result.freshMs)} ms`);
   },
@@ -206,9 +207,19 @@ export const tests = {
         const distinctArrays = shaped(first).every((m, i) => m.pos !== shaped(second)[i].pos && m.idx !== shaped(second)[i].idx);
         d.showMagnets = !d.showMagnets;
         start = performance.now();
+        const appearance = await buildDrawerSystem(doc, { label: updated });
+        const appearanceMs = performance.now() - start;
+        const afterAppearance = workers;
+        drawerShapeCache = null;
+        start = performance.now();
         const fresh = await buildDrawerSystem(doc, { label: updated });
         const freshMs = performance.now() - start;
         const afterInvalidation = workers;
+        d.handleFillet *= 0.75;
+        const filletChanged = await buildDrawerSystem(doc, { label: updated });
+        const afterFillet = workers;
+        drawerShapeCache = null;
+        const filletFresh = await buildDrawerSystem(doc, { label: updated });
         const originalShape = drawerShapeEdges;
         try {
           drawerShapeEdges = async (model, ...args) => {
@@ -220,18 +231,23 @@ export const tests = {
         } finally {
           drawerShapeEdges = originalShape;
         }
-        return { afterReuse, afterInvalidation, afterMeshChange: workers, changedLabels, distinctArrays, firstMs, reusedMs, freshMs,
-          same: same(shaped(first), shaped(second)) && same(shaped(second), shaped(fresh)),
+        return { afterReuse, afterAppearance, afterInvalidation, afterFillet, afterMeshChange: workers, changedLabels, distinctArrays, firstMs, reusedMs, appearanceMs, freshMs,
+          same: same(shaped(first), shaped(second)) && same(shaped(second), shaped(appearance)) && same(shaped(appearance), shaped(fresh)),
+          filletSame: same(shaped(filletChanged), shaped(filletFresh)),
           warnings: JSON.stringify(second.warnings) === JSON.stringify(fresh.warnings) };
       } finally {
         window.Worker = OriginalWorker;
       }
     });
     t.eq([result.afterReuse, result.afterInvalidation], [1, 2], 'reuse only when all worker inputs match');
-    t.eq(result.afterMeshChange, 3, 'changed input mesh invalidates worker output');
+    t.eq(result.afterAppearance, 1, 'display settings do not rebuild shaping');
+    t.eq(result.afterFillet, 3, 'changed fillet invalidates worker output');
+    t.eq(result.afterMeshChange, 5, 'changed input mesh invalidates worker output');
+    t.ok(result.filletSame, 'fillet change matches an independently shaped build');
     t.ok(result.changedLabels, 'label geometry reflects the edit');
     t.ok(result.same && result.distinctArrays && result.warnings, 'cached output matches independent worker output');
     console.log(`        label update: reused ${Math.round(result.reusedMs)} ms, fresh ${Math.round(result.freshMs)} ms`);
+    console.log(`        display update: reused ${Math.round(result.appearanceMs)} ms, fresh shaping ${Math.round(result.freshMs)} ms`);
   },
   'worker preserves shaped meshes and keeps the main thread responsive': async t => {
     await t.open();

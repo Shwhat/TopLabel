@@ -163,10 +163,10 @@ generated once within a single drawer build and independently copied for
 placement. One template is retained across builds, keyed by its document and
 short names and invalidated when the library, uploads or asset-failure count
 changes. Failed or aborted builds do not populate it. A separate bounded,
-single-entry shaping cache compares the
-drawer settings except label assignments, dimensions, shape descriptors and input mesh data.
-It reuses the worker's exact results when those inputs match, including after
-a project-label edit. One separately cached tray template skips tray
+single-entry shaping cache compares the shaping-specific drawer settings,
+dimensions, shape descriptors and input mesh data. It reuses the worker's
+exact results when those inputs match, including after a project-label or
+display edit. One separately cached tray template skips tray
 generation and front-wall trimming when tray dimensions, front trimming and
 the settings used by tray construction match. Handle, display, label,
 quantity and placement changes do not invalidate the template.
@@ -183,6 +183,9 @@ In one local two-drawer sample, changing handle depth and magnet display
 took 5 ms with tray reuse versus 84 ms after explicitly clearing the tray
 cache. This compares total build calls, not physical presentation times, and
 is a single sample rather than a statistical benchmark.
+In a separate direct two-drawer build, a magnet-display change took 7 ms
+with shaping reuse versus 405 ms after explicitly clearing the shaping
+cache. This also compares total build calls, not physical presentation times.
 An eight-entry least-recently-used text-outline cache also retains unchanged
 font and text layout work when other geometry changes. Subsequent layout and
 extrusion still run; the printable outlines and tessellation are unchanged.

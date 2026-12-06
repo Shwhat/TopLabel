@@ -16,7 +16,9 @@ not a complete dependency graph. A single tray template is also reused when
 its dimensions, front trimming and tray-construction settings match, with independent
 placed mesh arrays. Update the tray dependency list if construction starts using
 additional drawer settings. Shaping also excludes label assignments from its settings key
-but checks its actual input meshes and shape descriptors.
+and keys only the settings used by its worker, but still checks dimensions,
+actual input meshes and shape descriptors. Update the shaping dependency list
+if the worker or front-bounds function starts using additional drawer settings.
 
 Version 0.33.2 retains one label template across builds, invalidating it for
 document, short-name, library, upload or asset-load-failure changes. Failed or
