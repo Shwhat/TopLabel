@@ -1,4 +1,60 @@
 export const tests = {
+  'unchanged text outlines survive geometry edits and invalidate on text changes': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = newLabel();
+      doc.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'Short' }], slot: 2 })];
+      const original = textBlock;
+      let builds = 0;
+      textBlock = (...args) => { builds++; return original(...args); };
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
+        mesh.key === right[i].key && mesh.slot === right[i].slot &&
+        mesh.pos.length === right[i].pos.length && mesh.idx.length === right[i].idx.length &&
+        mesh.pos.every((value, j) => value === right[i].pos[j]) &&
+        mesh.idx.every((value, j) => value === right[i].idx[j]));
+      try {
+        textBlockCache.clear();
+        await buildLabel(doc);
+        doc.size.w += 5;
+        const cached = partMeshes(await buildLabel(doc)), reused = builds;
+        textBlockCache.clear();
+        const fresh = partMeshes(await buildLabel(doc)), freshCount = builds;
+        doc.arr.rows[0].items[0].lines[0].text = 'Changed';
+        await buildLabel(doc);
+        const changedCount = builds;
+        doc.text.size += 1;
+        await buildLabel(doc);
+        const sizeCount = builds;
+        doc.text.align = 'left';
+        await buildLabel(doc);
+        const alignCount = builds;
+        doc.text.spacing += 0.1;
+        await buildLabel(doc);
+        const spacingCount = builds;
+        doc.text.italic = !doc.text.italic;
+        await buildLabel(doc);
+        const italicCount = builds;
+        const otherFont = LIB.fonts.find(font => font.id !== doc.text.font);
+        if (!otherFont) throw new Error('The fixture needs a second font.');
+        doc.text.font = otherFont.id;
+        await buildLabel(doc);
+        const fontCount = builds;
+        for (let i = 0; i < 10; i++) {
+          doc.arr.rows[0].items[0].lines[0].text = `Label ${i}`;
+          await buildLabel(doc);
+        }
+        return { reused, freshCount, changedCount, sizeCount, alignCount, spacingCount, italicCount, fontCount,
+          equal: same(cached, fresh), cacheSize: textBlockCache.size };
+      } finally {
+        textBlock = original;
+        textBlockCache.clear();
+      }
+    });
+    t.eq([result.reused, result.freshCount, result.changedCount, result.sizeCount, result.alignCount,
+      result.spacingCount, result.italicCount, result.fontCount], [1, 2, 3, 4, 5, 6, 7, 8]);
+    t.ok(result.equal, 'cached outlines produce identical printable meshes after a width edit');
+    t.eq(result.cacheSize, 8, 'text outline cache remains bounded');
+  },
   'label redraws and base colors reuse geometry while dimensions rebuild it': async t => {
     await t.open();
     await t.eval(() => {

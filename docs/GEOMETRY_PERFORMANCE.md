@@ -160,6 +160,9 @@ one model and mesh set each. An unchanged document, a base or label-symbol
 filament change, or a single text item's filament change reuses that geometry.
 Multiple text items can be grouped by filament, so changing their assignments
 still triggers a rebuild.
+An eight-entry least-recently-used text-outline cache also retains unchanged
+font and text layout work when other geometry changes. Subsequent layout and
+extrusion still run; the printable outlines and tessellation are unchanged.
 
 ```mermaid
 flowchart LR
@@ -248,6 +251,12 @@ change event to the second animation-frame callback after its updated 3D draw:
 preview cache deliberately cleared. These include the debounce and a frame
 opportunity, but do not prove physical display presentation or generalize to
 other hardware. The comparison is part of `32-geometry-benchmark`.
+
+For three equivalent "Example label" width edits, a local run with cached
+text outlines took 31.4, 32.3 and 28.0 ms versus 32.1, 31.8 and 30.1 ms with
+the outline cache cleared. Both paths produced 10,116 triangles. The small
+timing difference is inconclusive; the cached path avoided all three text
+block generations, but fitting, Boolean work and meshing still run.
 
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage

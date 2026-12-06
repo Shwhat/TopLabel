@@ -74,6 +74,7 @@ export const tests = {
           tolerance = 0.01 / scaleFactor - Math.SQRT2 / (2 * GU);
           if (tolerance <= 0) throw new Error('Polygon resolution cannot support the requested scaled bound.');
           maxBound = 0;
+          textBlockCache.clear();
           const scaled = await buildLabel(label), scaledMeshes = partMeshes(scaled);
           const scaledPaths = scaled.parts.find(part => part.key === 'text').paths;
           results.push({ font, size, scale, italic, maxBound,

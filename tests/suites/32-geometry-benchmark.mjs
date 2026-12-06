@@ -111,6 +111,7 @@ export const tests = {
       const samples = [];
       for (let i = 0; i < 3; i++) {
         window.forgeGeometryDiagnostics.reset();
+        textBlockCache.clear();
         const start = performance.now(), meshes = partMeshes(await buildLabel(label));
         const elapsedMs = performance.now() - start;
         const timings = window.forgeGeometryDiagnostics.snapshot().timings;
@@ -122,6 +123,39 @@ export const tests = {
     t.ok(samples.every(sample => sample.triangles > 0 && sample.union?.count > 0 && sample.difference?.count > 0),
       'text geometry exercises the measured polygon operations');
     console.log('        POLYGON_TIMING_BENCHMARK ' + JSON.stringify(samples));
+  },
+  'label width updates report text outline reuse costs': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const doc = newLabel();
+      doc.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'Example label' }], slot: 2 })];
+      const original = textBlock;
+      let builds = 0;
+      textBlock = (...args) => { builds++; return original(...args); };
+      try {
+        textBlockCache.clear();
+        await buildLabel(doc);
+        const samples = {}, width = doc.size.w;
+        for (const mode of ['cached', 'forced']) {
+          doc.size.w = width;
+          samples[mode] = [];
+          const before = builds;
+          for (let i = 0; i < 3; i++) {
+            doc.size.w += 1;
+            if (mode === 'forced') textBlockCache.clear();
+            const start = performance.now(), meshes = partMeshes(await buildLabel(doc));
+            samples[mode].push({ ms: performance.now() - start, triangles: meshStats(meshes).tris });
+          }
+          samples[mode + 'Builds'] = builds - before;
+        }
+        return samples;
+      } finally {
+        textBlock = original;
+        textBlockCache.clear();
+      }
+    });
+    t.eq([report.cachedBuilds, report.forcedBuilds], [0, 3], 'only the forced path regenerates text outlines');
+    console.log('        TEXT_OUTLINE_BENCHMARK ' + JSON.stringify(report));
   },
   'label color input reports post-render frame opportunities': async t => {
     await t.open();

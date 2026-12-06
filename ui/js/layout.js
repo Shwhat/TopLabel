@@ -51,6 +51,24 @@ function textBlock(font, lines, size, align, spacing, fake) {
   return { paths: gUnion(all), width: maxW };
 }
 
+const textBlockCache = new Map();
+function cachedTextBlock(font, lines, size, align, spacing, fake) {
+  const key = JSON.stringify([lines, size, align, spacing, fake.fakeBold, fake.fakeItalic]);
+  const cached = textBlockCache.get(key);
+  if (cached && cached.font === font && cached.flattener === flattenCommands) {
+    textBlockCache.delete(key);
+    textBlockCache.set(key, cached);
+    geometryDiagnosticCache('textOutline', true, 'matching font and text layout');
+    return cached.block;
+  }
+  geometryDiagnosticCache('textOutline', false, cached ? 'font or flattener changed' : 'text layout changed');
+  const block = textBlock(font, lines, size, align, spacing, fake);
+  textBlockCache.delete(key);
+  textBlockCache.set(key, { font, flattener: flattenCommands, block });
+  if (textBlockCache.size > 8) textBlockCache.delete(textBlockCache.keys().next().value);
+  return block;
+}
+
 const region = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
 
 // the area the content is arranged in: the label minus its margin, or on a divider the solid top band minus the margin
@@ -267,7 +285,7 @@ async function buildLabel(l) {
           info.grid = (info.grid || 0) + it.cells.filter(Boolean).length;
         } else if (it.t === 'text') {
           const wrapped = it.lines.flatMap(str => wrapLine(measure, str, box.w));
-          const blk = textBlock(font, wrapped, size0, align, sp, fake), b = gBounds(blk.paths);
+          const blk = cachedTextBlock(font, wrapped, size0, align, sp, fake), b = gBounds(blk.paths);
           if (!b) return;
           const k = Math.min(1, box.w / b.w, box.h / b.h);
           const ax = align === 'left' ? box.x0 - b.x0 * k : align === 'right' ? box.x1 - b.x1 * k : box.cx - (b.x0 + b.w / 2) * k;

@@ -29,6 +29,8 @@ by document, short-name or asset changes. Placed meshes remain independent.
 Label and divider previews retain separate model and mesh caches. Unchanged
 designs and base, label-symbol or single-text filament changes reuse those
 meshes, while other slot changes still rebuild because slots can affect grouping.
+Text blocks additionally use an eight-entry bounded outline cache keyed by font,
+text, layout and style; transformed geometry and exports still regenerate.
 For opt-in diagnostic snapshots, add `?geometryDiagnostics=1` to the URL and
 call `window.forgeGeometryDiagnostics.snapshot()` in the browser console.
 See the investigation for metric limitations.
