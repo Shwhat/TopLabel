@@ -432,6 +432,11 @@ forced fresh buffers took 74.0, 73.7 and 73.6 ms. The first reuse sample
 included a cache miss and exceeded the preliminary 100 ms response target.
 These are frame-opportunity proxies, not physical input-to-display times.
 The benchmark suite passed all 21 cases with the hardware renderer.
+Two further complete hardware-backed runs each passed 21 cases. Their
+indexed drawer rotation samples were all approximately 60 callbacks per
+second, and text input reuse samples were 88.5, 72.5 and 74.3 ms, then
+91.3, 74.8 and 74.1 ms. The earlier 263.3 ms outlier remains unexplained;
+these few samples do not establish a worst-case bound.
 
 A test-only batching experiment combined opaque holder meshes with the same
 drawer key in a 2 x 2 preview. It reduced draw calls from 84 to 64 while
