@@ -207,6 +207,58 @@ export const tests = {
     t.eq(result.box.triangles, 12, 'rectangular solid triangle count');
     console.log('        GEOMETRY_BENCHMARK ' + JSON.stringify(result));
   },
+  'indexed and legacy preview rotation report frame opportunities': async t => {
+    await t.open();
+    const label = await t.eval(async () => {
+      window.previewFrameBenchmark = async () => {
+        const camera = V3.camera, target = V3.controls.target, startPosition = camera.position.clone();
+        const axis = new THREE.Vector3(0, 0, 1), originals = [];
+        const samples = { indexed: [], legacy: [] };
+        const run = () => new Promise(resolve => {
+          const timestamps = [], cpu = [];
+          let frame = 0;
+          const tick = timestamp => {
+            const rotated = startPosition.clone().sub(target).applyAxisAngle(axis, frame * 0.003);
+            camera.position.copy(rotated.add(target)); camera.lookAt(target);
+            const started = performance.now(); paint3D();
+            if (frame >= 2) { timestamps.push(timestamp); cpu.push(performance.now() - started); }
+            if (++frame < 32) requestAnimationFrame(tick);
+            else resolve({ callbackFps: 1000 * (timestamps.length - 1) / (timestamps[timestamps.length - 1] - timestamps[0]),
+              maxFrameGapMs: Math.max(...timestamps.slice(1).map((value, i) => value - timestamps[i])),
+              meanPaintCpuMs: cpu.reduce((sum, value) => sum + value, 0) / cpu.length });
+          };
+          requestAnimationFrame(tick);
+        });
+        try {
+          for (let i = 0; i < 3; i++) samples.indexed.push(await run());
+          for (const mesh of V3.group.children) {
+            if (!mesh.geometry.index) throw new Error('Benchmark requires indexed preview support.');
+            const legacy = mesh.geometry.toNonIndexed();
+            legacy.computeVertexNormals();
+            originals.push({ mesh, geometry: mesh.geometry, flat: mesh.material.flatShading, legacy });
+            mesh.geometry = legacy; mesh.material.flatShading = false; mesh.material.needsUpdate = true;
+          }
+          paint3D();
+          for (let i = 0; i < 3; i++) samples.legacy.push(await run());
+          return { samples, renderer: { calls: V3.renderer.info.render.calls,
+            triangles: V3.renderer.info.render.triangles }, viewport: [V3.renderer.domElement.width, V3.renderer.domElement.height] };
+        } finally {
+          for (const item of originals) {
+            item.mesh.geometry = item.geometry; item.mesh.material.flatShading = item.flat;
+            item.mesh.material.needsUpdate = true; item.legacy.dispose();
+          }
+          camera.position.copy(startPosition); camera.lookAt(target); paint3D();
+        }
+      };
+      return window.previewFrameBenchmark();
+    });
+    await t.act('newDrawers');
+    const drawer = await t.eval(() => window.previewFrameBenchmark());
+    t.ok([label, drawer].every(result => Object.values(result.samples).every(samples =>
+      samples.length === 3 && samples.every(sample => sample.callbackFps > 0 && sample.meanPaintCpuMs >= 0))),
+    'each scene and representation reports three frame callback samples');
+    console.log('        PREVIEW_ROTATION_FRAME_BENCHMARK ' + JSON.stringify({ label, drawer }));
+  },
   'drawer appearance update reports rebuild cost': async t => {
     await t.open();
     await t.act('newDrawers');

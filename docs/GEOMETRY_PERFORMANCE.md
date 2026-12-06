@@ -231,6 +231,20 @@ memory. A 320 x 192 render comparison against the former path had mean absolute
 channel differences of 0.00002 and 0.00004 out of 255 respectively; sampled
 raycasts matched. A textured card sample also matched, but other devices and
 scenes still need validation.
+
+A repeatable 30-callback camera-rotation probe took three sequential samples
+per representation in headless Chromium/SwiftShader, indexed first and then
+the former non-indexed path. The label canvas was 840 x 644 pixels, with
+14,240 submitted triangles and three draw calls; both paths received about
+60 animation-frame callbacks per second. The default drawer canvas was
+840 x 670, with 42,064 submitted triangles and 44 draw calls. Indexed samples
+received 40.5 to 41.4 callbacks per second and non-indexed samples about 41.4;
+the largest callback gaps were about 33.5 ms. Measured mean CPU time inside
+`paint3D` was 0.27 to 0.38 ms for those drawer samples. These callback rates
+are not physical presentation FPS, and CPU timing does not measure asynchronous
+GPU completion. On this software-rendered setup the callback cadence did not
+reach the preliminary 60 FPS target for the drawer; representative hardware
+and actual presentation still need measurement.
 An eight-entry least-recently-used text-outline cache also retains unchanged
 font and text layout work when other geometry changes. Subsequent layout and
 extrusion still run; the printable outlines and tessellation are unchanged.
