@@ -236,6 +236,14 @@ G-code and reports both filament 1 (black) and filament 2 (white). This is
 one machine, profile and label, not a portable export solution or a physical
 print. Production export metadata remains unchanged.
 
+A second copy used eight empty filament profile identifiers and empty printer
+and process identifiers, with an 8 x 8 flushing matrix and the same P2S
+nozzle and height values. Its round trip also retained the 1, 2 and 2
+extruder assignments, and slicing with eight explicitly supplied P2S PLA
+profiles produced G-code listing both colors. This still relies on specific
+nozzle, height, flush and CLI profile values; GUI behavior and other
+printers remain unverified.
+
 For an attempted slicer comparison, the original and test-subtracted drawer
 copies were given the same native project profile and recentered on the P2S
 bed. A run with two identical PLA profiles stopped making CPU progress and
