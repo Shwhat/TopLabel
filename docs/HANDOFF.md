@@ -1,6 +1,6 @@
 # ManaWorks Forge handoff
 
-Version 0.33.13 is under development. The geometry performance specification is
+Version 0.33.14 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
@@ -58,6 +58,9 @@ part cache avoids meshing when the part key, solid and slabs match exactly.
 It retains up to 12 entries and an estimated 8 MiB of keys and mesh arrays;
 failed meshing and superseded builds do not add entries. Export uses the resulting
 printable meshes and still validates their topology.
+Each label or divider model also retains its own weak ring-tree cache between
+contact checking and meshing. Path lengths and coordinates are checked before
+reuse, and the cache becomes collectible with the model.
 Text blocks additionally use an eight-entry bounded outline cache keyed by font,
 text, layout and style. A separate bounded SVG cache checks symbol and mana
 contents and style. Transformed geometry and exports still regenerate.

@@ -134,6 +134,76 @@ export const tests = {
     t.ok(result.equal, 'cached outlines produce identical printable meshes after a width edit');
     t.eq(result.cacheSize, 8, 'text outline cache remains bounded');
   },
+  'label ring reuse preserves meshes and invalidates mutated paths': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = newLabel();
+      doc.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      const model = await buildLabel(doc), initialWarnings = model.warnings.slice();
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) => {
+        const other = right[i];
+        return mesh.key === other.key && mesh.name === other.name && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => Object.is(value, other.pos[j])) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      const originalClean = CL.Clipper.CleanPolygons;
+      let calls = 0;
+      CL.Clipper.CleanPolygons = (...args) => { calls++; return originalClean(...args); };
+      try {
+        const freshModel = { ...model, warnings:initialWarnings.slice() };
+        const fresh = partMeshes(freshModel), freshCalls = calls;
+        calls = 0;
+        const cached = partMeshes(model), cachedCalls = calls;
+        const equal = same(fresh, cached) && JSON.stringify(freshModel.warnings) === JSON.stringify(model.warnings);
+        const paths = model.parts.find(part => part.key === 'text').paths;
+        paths[0][0].X += 1;
+        const mutatedFreshModel = { ...model, warnings:initialWarnings.slice() };
+        const mutatedFresh = partMeshes(mutatedFreshModel);
+        model.warnings = initialWarnings.slice();
+        const mutated = partMeshes(model);
+        return { freshCalls, cachedCalls, equal,
+          mutation: same(mutatedFresh, mutated) && JSON.stringify(mutatedFreshModel.warnings) === JSON.stringify(model.warnings) };
+      } finally { CL.Clipper.CleanPolygons = originalClean; }
+    });
+    t.ok(result.equal && result.cachedCalls < result.freshCalls,
+      'per-label cached ring trees avoid repeated construction without changing printable output');
+    t.ok(result.mutation, 'changed path coordinates invalidate the stored tree');
+  },
+  'ring reuse invalidates structural edits and isolates concurrent label builds': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const cache = new WeakMap(), paths = gRect(10, 10, 0), originalClean = CL.Clipper.CleanPolygons;
+      let calls = 0;
+      CL.Clipper.CleanPolygons = (...args) => { calls++; return originalClean(...args); };
+      try {
+        ringTree(paths, cache);
+        ringTree(paths, cache);
+        const hit = calls === 1;
+        paths[0].push({ X:paths[0][0].X, Y:paths[0][0].Y });
+        const changed = ringTree(paths, cache), afterPoint = calls;
+        const pointEqual = JSON.stringify(changed) === JSON.stringify(ringTree(paths));
+        paths.push(...gRect(2, 2, 0, 20, 0));
+        const added = ringTree(paths, cache), afterPath = calls;
+        const pathEqual = JSON.stringify(added) === JSON.stringify(ringTree(paths));
+        const label = newLabel(), divider = newDivider();
+        label.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'Concurrent label' }], slot:2 })];
+        divider.arr.rows = [row({ t:'text', lines:[{ src:'custom', text:'Divider back' }], slot:2 })];
+        divider.div.back.mode = 'flush';
+        const models = await Promise.all([buildLabel(label), buildLabel(divider)]);
+        const matches = models.map(model => {
+          const warnings = model.warnings.slice(), freshModel = { ...model, warnings:warnings.slice() };
+          const cached = partMeshes(model), fresh = partMeshes(freshModel);
+          const a = stlBinary(cached), b = stlBinary(fresh);
+          return a.length === b.length && a.every((byte, i) => byte === b[i]) &&
+            JSON.stringify(model.warnings) === JSON.stringify(freshModel.warnings);
+        });
+        return { hit, point:afterPoint === 2 && pointEqual, path:afterPath === 4 && pathEqual, matches };
+      } finally { CL.Clipper.CleanPolygons = originalClean; }
+    });
+    t.ok(result.hit && result.point && result.path, 'point and path count changes invalidate the cache');
+    t.eq(result.matches, [true, true], 'concurrent label and backed divider STL bytes and warnings match fresh output');
+  },
   'repeated text edits reuse exact part meshing without stale warnings': async t => {
     await t.open();
     await t.pickSet('NEO');

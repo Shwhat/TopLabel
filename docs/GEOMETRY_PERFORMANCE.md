@@ -81,6 +81,21 @@ JavaScript object overhead and GPU resources are not included. It helps
 repeated edits but can add overhead on first-time inputs. These samples do not
 establish representative hardware or end-to-end interaction targets.
 
+For three unique text edits, an instrumented audit found two ring-construction
+inputs reused by object identity between label generation and meshing. The
+larger repeated construction took 1.5 to 2.6 ms, excluding input
+serialization. A per-model cache with coordinate snapshots avoids those
+two repeated constructions during meshing. In three samples, fresh generation
+and meshing took 43.8, 54.1 and 37.8 ms versus 37.6, 36.7 and 34.0 ms with
+reuse; meshes and warnings matched. Order alternated and outline caches were
+cleared for each comparison. The fresh benchmark disables reuse with a
+test-only global override across the asynchronous build; the production cache
+is instead scoped to each model. A subsequent full-suite run measured 42.0,
+38.5 and 27.6 ms fresh versus 38.1, 35.8 and 26.0 ms with reuse, with the
+same two avoided constructions and identical meshes and warnings. These
+headless samples do not establish
+end-to-end interaction or representative-hardware performance.
+
 For a row-based assembly label with no text and a divider whose text has an
 explicit slot, changing their unused default text slots caused no assembly
 rebuild in the regression test. Adding text without an explicit slot rebuilt

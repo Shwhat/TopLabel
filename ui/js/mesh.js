@@ -69,17 +69,26 @@ function dropCollinear(r) {
   return out;
 }
 // outlines as a tree of rings in mm: outers (counter-clockwise) holding holes (clockwise) holding outers again
-function ringTree(paths) {
+const labelRingCaches = new WeakMap();
+function ringTree(paths, cache, populate = true) {
+  const cached = cache?.get(paths);
+  if (cached && paths.length === cached.snapshot.length && paths.every((path, i) =>
+    path.length * 2 === cached.snapshot[i].length &&
+    path.every((point, j) => Object.is(point.X, cached.snapshot[i][j * 2]) &&
+      Object.is(point.Y, cached.snapshot[i][j * 2 + 1])))) return cached.tree;
   const c = new CL.Clipper(); c.StrictlySimple = true;
   c.AddPaths(CL.Clipper.CleanPolygons(paths, 2), CL.PolyType.ptSubject, true);
   const tree = new CL.PolyTree(); c.Execute(CL.ClipType.ctUnion, tree, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero);
   const ring = (n, ccw) => { let r = n.Contour(); if ((gArea(r) > 0) !== ccw) r = r.slice().reverse(); return dropCollinear(r).map(q => [q.X / GU, q.Y / GU]); };
   const outer = n => ({ ring: ring(n, true), holes: n.Childs().filter(h => h.IsHole()).map(h => ({ ring: ring(h, false), outers: h.Childs().filter(o => !o.IsHole() && Math.abs(gArea(o.Contour())) > 1).map(outer) })) });
-  return tree.Childs().filter(n => !n.IsHole() && Math.abs(gArea(n.Contour())) > 1).map(outer);
+  const result = tree.Childs().filter(n => !n.IsHole() && Math.abs(gArea(n.Contour())) > 1).map(outer);
+  if (cache && (populate || cached)) cache.set(paths, { tree:result,
+    snapshot:paths.map(path => Float64Array.from(path.flatMap(point => [point.X, point.Y]))) });
+  return result;
 }
 // A point contact in an outline becomes a four-face vertical edge after extrusion.
 // Clear only the contact, before the same outline is used for both the inlay and its pocket.
-function separateOutlineContacts(paths) {
+function separateOutlineContacts(paths, cache) {
   const seen = new Set(), cuts = new Map();
   const visit = ({ ring, holes }) => {
     for (const points of [ring, ...holes.map(h => h.ring)]) for (const [x, y] of points) {
@@ -89,25 +98,25 @@ function separateOutlineContacts(paths) {
     }
     for (const hole of holes) hole.outers.forEach(visit);
   };
-  ringTree(paths).forEach(visit);
+  ringTree(paths, cache).forEach(visit);
   return cuts.size ? gDiff(paths, [...cuts.values()]) : paths;
 }
 // a slab of outlines extruded between its z values, nested islands included
-function slabSolid(W, slab) {
+function slabSolid(W, slab, cache) {
   const walk = o => {
     const ex = { outer: o.ring, holes: o.holes.map(h => h.ring) };
     faceAt(W, ex, slab.z0, false); faceAt(W, ex, slab.z1, true); wallsOf(W, ex, slab.z0, slab.z1, true);
     for (const h of o.holes) h.outers.forEach(walk);
   };
-  ringTree(slab.paths).forEach(walk);
+  ringTree(slab.paths, cache, false).forEach(walk);
 }
 // The base as one closed solid: its outline (holes included) extruded to its thickness, with pockets cut into the
 // top and into the bottom. Used when the pockets lie inside the outline, pockets on one side do not overlap, and
 // pockets from both sides do not meet; otherwise null, and the base is built from stacked slabs. Faces and walls
 // use the very same rings, so every edge is shared by exactly two triangles.
-function baseSolid(solid) {
+function baseSolid(solid, cache) {
   const { outline, t } = solid;
-  const tree = ringTree(outline); if (tree.length !== 1) return null;
+  const tree = ringTree(outline, cache, false); if (tree.length !== 1) return null;
   const out = tree[0]; if (out.holes.some(h => h.outers.length)) return null;
   const inner = gOffset(outline, -0.05, CL.JoinType.jtMiter);
   const regions = { top: [], bottom: [] };
@@ -126,7 +135,7 @@ function baseSolid(solid) {
     for (const r of [...regions.top, ...regions.bottom]) if (gTotalArea(gDiff(r.paths, lim)) > 1e-6) return null;
     for (const h of out.holes) if (gTotalArea(gDiff([h.ring.map(([x, y]) => ({ X: Math.round(x * GU), Y: Math.round(y * GU) }))], lim)) > 1e-6) return null;
     for (const st of solid.edge.steps.slice(1)) {
-      const tr = ringTree(gOffset(outerOnly(outline), -st.d)); if (tr.length !== 1 || tr[0].holes.length) return null;
+      const tr = ringTree(gOffset(outerOnly(outline), -st.d), cache, false); if (tr.length !== 1 || tr[0].holes.length) return null;
       rings.push(tr[0].ring); zs.push(st.z);
     }
   }
@@ -149,7 +158,7 @@ function baseSolid(solid) {
         wallsOf(W, ex, top ? r.z : 0, top ? t : r.z, false);
         for (const h of o.holes) { faces.push({ outer: h.ring.slice().reverse(), holes: h.outers.map(x => x.ring) }); h.outers.forEach(walk); }
       };
-      ringTree(r.paths).forEach(walk);
+      ringTree(r.paths, cache, false).forEach(walk);
     }
     const nested = new Set(faces.flatMap(f => f.holes));
     faces.push({ outer: top ? rings[rings.length - 1] : out.ring, holes: holes.concat(pocketOuters.filter(r => !nested.has(r))) });
@@ -201,7 +210,7 @@ function clearPreviewPartMeshCache() {
   previewPartMeshCacheBytes = 0;
 }
 function partMeshes(model, previewCache = false) {
-  const meshes = [], warnings = [], additions = [];
+  const meshes = [], warnings = [], additions = [], ringCache = labelRingCaches.get(model);
   for (const p of model.parts) {
     const key = previewCache ? previewPartMeshKey(p) : null;
     let entry = key === null ? null : previewPartMeshCache.get(key);
@@ -213,8 +222,8 @@ function partMeshes(model, previewCache = false) {
       mesh = { key:p.key, name:p.name, slot:p.slot, pos:entry.pos, idx:entry.idx };
       invalid = entry.invalid;
     } else {
-      let W = p.solid ? baseSolid(p.solid) : null;
-      if (!W) { W = welder(); for (const s of p.slabs) slabSolid(W, s); }
+      let W = p.solid ? baseSolid(p.solid, ringCache) : null;
+      if (!W) { W = welder(); for (const s of p.slabs) slabSolid(W, s, ringCache); }
       mesh = { key:p.key, name:p.name, slot:p.slot, pos:new Float32Array(W.pos), idx:new Uint32Array(W.idx) };
       if (!mesh.idx.length) continue;
       const issue = meshTopology(mesh, true);

@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.14 (unreleased): Label ring construction
+
+- Reuse unchanged outline ring trees between label construction and meshing.
+
 ## 0.33.13 (unreleased): Label part mesh reuse
 
 - Reuse matching label and divider part meshes across preview edits with bounded storage.

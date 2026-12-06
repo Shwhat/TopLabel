@@ -179,7 +179,7 @@ function insetOutline(outline, d) { return d > 1e-6 ? gInter(outline, gOffset(ou
 let BUILD_SEQ = 0;
 // build the label: returns { parts, outline, guides, warnings, info }. Parts carry slabs of outlines with z ranges.
 async function buildLabel(l) {
-  const warnings = [];
+  const warnings = [], ringCache = new WeakMap();
   const size = l.size, t = Math.max(0.2, num(size.t, 2));
   const isDiv = l.kind === 'divider';
   const shape = isDiv ? dividerOutline(l) : gRect(num(size.w, 76), num(size.h, 100), num(size.r, 0));
@@ -337,7 +337,7 @@ async function buildLabel(l) {
   // keep every element inside the label (a divider's content stays in its solid top band)
   let keep = isDiv ? gInter(shape, gRect(size.w, num(l.div.band, 12), 0, 0, size.h / 2 - num(l.div.band, 12) / 2)) : outline;
   if (edge) keep = gInter(keep, insetOutline(outline, edge.r + 0.05));
-  for (const e of elements) { e.paths = separateOutlineContacts(gInter(e.paths, keep)); e.side = 'top'; }
+  for (const e of elements) { e.paths = separateOutlineContacts(gInter(e.paths, keep), ringCache); e.side = 'top'; }
   // a divider can carry the same content on its back, mirrored so it reads from behind, flush or engraved
   if (isDiv && l.div.back && l.div.back.mode !== 'off') {
     const bs = Math.max(0, num(l.div.back.sink, 0.5));
@@ -377,5 +377,7 @@ async function buildLabel(l) {
   }
   const engraved = elements.filter(e => e.d.engrave && e.side === 'top').map(e => ({ key: e.key, name: e.name, paths: e.paths }));
   if (isDiv) info.pattern = { holes: pat.count || 0 };
-  return { parts, engraved, outline, guides: Object.assign(R, { pattern: pat.area || null }), warnings, info, height: Math.max(...parts.flatMap(p => p.slabs.map(s => s.z1))) };
+  const model = { parts, engraved, outline, guides: Object.assign(R, { pattern: pat.area || null }), warnings, info, height: Math.max(...parts.flatMap(p => p.slabs.map(s => s.z1))) };
+  labelRingCaches.set(model, ringCache);
+  return model;
 }

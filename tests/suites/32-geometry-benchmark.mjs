@@ -1,4 +1,98 @@
 export const tests = {
+  'label text edits profile repeated ring construction': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const label = newLabel();
+      label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      const original = ringTree, report = [];
+      try {
+        for (const text of ['Example label', 'Another label', 'Third label']) {
+          const seen = new Set(), seenPaths = new WeakSet(), calls = [];
+          let phase = 'build';
+          ringTree = paths => {
+            const keyStart = performance.now(), key = JSON.stringify(paths), keyMs = performance.now() - keyStart;
+            const repeated = seen.has(key), sameObject = seenPaths.has(paths);
+            seen.add(key);
+            seenPaths.add(paths);
+            const start = performance.now(), result = original(paths);
+            calls.push({ phase, repeated, sameObject, keyMs, ms:performance.now() - start });
+            return result;
+          };
+          label.arr.rows[1].items[0].lines[0].text = text;
+          const model = await buildLabel(label);
+          phase = 'mesh';
+          const meshes = partMeshes(model);
+          report.push({ calls, triangles:meshStats(meshes).tris });
+        }
+      } finally { ringTree = original; }
+      return report;
+    });
+    t.ok(report.every(sample => sample.calls.length && sample.triangles > 0),
+      'text samples produced measurable ring construction and printable meshes');
+    console.log('        LABEL_RING_CONSTRUCTION_AUDIT ' + JSON.stringify(report));
+  },
+  'label text edits compare scoped ring reuse': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const label = newLabel();
+      label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      const original = ringTree, originalClean = CL.Clipper.CleanPolygons, report = [];
+      let cleanCalls = 0;
+      CL.Clipper.CleanPolygons = (...args) => { cleanCalls++; return originalClean(...args); };
+      try {
+        for (const [index, text] of ['Example label', 'Another label', 'Third label'].entries()) {
+          label.arr.rows[1].items[0].lines[0].text = text;
+          let fresh, reused, freshWarnings, reusedWarnings, freshCalls, reuseCalls;
+          const baseline = async () => {
+            textBlockCache.clear();
+            symbolShapeCache.clear();
+            ringTree = paths => original(paths);
+            cleanCalls = 0;
+            const start = performance.now();
+            try {
+              const model = await buildLabel(label);
+              fresh = partMeshes(model);
+              freshWarnings = model.warnings;
+              freshCalls = cleanCalls;
+            } finally { ringTree = original; }
+            return performance.now() - start;
+          };
+          const candidate = async () => {
+            textBlockCache.clear();
+            symbolShapeCache.clear();
+            cleanCalls = 0;
+            const start = performance.now();
+            try {
+              const model = await buildLabel(label);
+              reused = partMeshes(model);
+              reusedWarnings = model.warnings;
+              reuseCalls = cleanCalls;
+            }
+            finally { ringTree = original; }
+            return performance.now() - start;
+          };
+          let freshMs, reuseMs;
+          if (index % 2) { reuseMs = await candidate(); freshMs = await baseline(); }
+          else { freshMs = await baseline(); reuseMs = await candidate(); }
+          const equal = fresh.length === reused.length && fresh.every((mesh, i) => {
+            const other = reused[i];
+            return mesh.key === other.key && mesh.slot === other.slot && mesh.name === other.name &&
+              mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+              mesh.pos.every((value, j) => Object.is(value, other.pos[j])) &&
+              mesh.idx.every((value, j) => value === other.idx[j]);
+          });
+          report.push({ freshMs, reuseMs, hits:freshCalls - reuseCalls,
+            equal:equal && JSON.stringify(freshWarnings) === JSON.stringify(reusedWarnings) });
+        }
+      } finally { ringTree = original; CL.Clipper.CleanPolygons = originalClean; }
+      return report;
+    });
+    console.log('        LABEL_RING_REUSE_BENCHMARK ' + JSON.stringify(report));
+    t.ok(report.every(sample => sample.equal && sample.hits > 0),
+      'scoped reuse preserves printable meshes and warnings in the samples');
+  },
   'repeated text edits profile a bounded part meshing cache': async t => {
     await t.open();
     const report = await t.eval(async () => {
