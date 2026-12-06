@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.4 (unreleased): Assembly color performance
+
+- Reuse assembly geometry when changing assigned label or divider base filament colors.
+
 ## 0.33.3 (unreleased): Detailed tray responsiveness
 
 - Prepare and build perforated trays in the cancellable geometry worker using the existing polygon operations.

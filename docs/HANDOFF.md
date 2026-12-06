@@ -1,9 +1,14 @@
 # ManaWorks Forge handoff
 
-Version 0.33.3 is under development. The geometry performance specification is
+Version 0.33.4 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
+
+Assembly preview keys omit only assigned label and divider base slots, since
+those slots do not affect label geometry. Cache hits update the matching
+printable mesh and part slots per drawer, while retaining the model and preview
+geometry. Other label and divider inputs remain part of the key.
 
 ## Drawer preview performance in 0.33.1
 

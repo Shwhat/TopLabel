@@ -113,14 +113,30 @@ async function buildPreviewLabel(doc, seq, signal) {
     labelPreviewCaches.set(doc.kind, result);
   return result;
 }
-function applyDrawerSlots(model, d) {
+function applyDrawerSlots(model, d, labels, divider) {
   model.drawerSlot = d.drawerSlot;
   model.housingSlot = d.housingSlot;
   model.handleSlot = d.handleSlot;
+  const labelSlots = d.labels.map(selection => {
+    const saved = selection && (selection.label || labels[selection.labelId]);
+    return saved ? { slot:normalizeLabel(clone(saved)).base.slot } : null;
+  });
+  const dividerSlot = divider ? { slot:normalizeLabel(clone(divider)).base.slot } : null;
   for (const part of model.parts.concat(model.meshes)) {
     if (part.role === 'housing') part.slot = d.housingSlot;
     else if (part.role === 'handle') part.slot = d.handleSlot;
     else if (['tray', 'front', 'holder'].includes(part.role)) part.slot = d.drawerSlot;
+    else {
+      const label = part.key.match(/^label-(\d+)-base$/);
+      if (label) {
+        const entry = labelSlots[Number(label[1]) - 1];
+        if (!entry) throw new Error('A cached drawer label no longer has a matching design.');
+        part.slot = entry.slot;
+      } else if (/^divider-\d+-base$/.test(part.key)) {
+        if (!dividerSlot) throw new Error('A cached drawer divider no longer has a matching design.');
+        part.slot = dividerSlot.slot;
+      }
+    }
   }
 }
 async function buildPreviewDrawer(doc, seq, signal) {
@@ -129,13 +145,18 @@ async function buildPreviewDrawer(doc, seq, signal) {
   const geometryDoc = clone(doc);
   for (const field of ['drawerSlot', 'housingSlot', 'handleSlot', 'cardImage', 'sleeveColor',
     'cardOpacity', 'sleeveOpacity', 'toploaderOpacity', 'showMagnets']) delete geometryDoc.drawers[field];
+  const geometryLabels = clone(labels), geometryDivider = divider && clone(divider);
+  const omitBaseSlot = label => { if (label && label.base) delete label.base.slot; };
+  geometryDoc.drawers.labels.forEach(selection => { if (selection) omitBaseSlot(selection.label); });
+  Object.values(geometryLabels).forEach(omitBaseSlot);
+  omitBaseSlot(geometryDivider);
   const shortNames = JSON.stringify(SAVED.presets?.shortNames);
-  const key = JSON.stringify([geometryDoc, labels, divider, shortNames]);
+  const key = JSON.stringify([geometryDoc, geometryLabels, geometryDivider, shortNames]);
   if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&
       drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.failures === assetLoadFailures && drawerPreviewCache.key === key) {
     geometryDiagnosticCache('drawerPreview', true, 'matching document and assets');
     validateDrawerSystem(doc.drawers);
-    applyDrawerSlots(drawerPreviewCache.model, doc.drawers);
+    applyDrawerSlots(drawerPreviewCache.model, doc.drawers, labels, divider);
     return drawerPreviewCache.model;
   }
   geometryDiagnosticCache('drawerPreview', false, drawerPreviewCache ? 'document, project or assets changed' : 'empty cache');

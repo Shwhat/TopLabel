@@ -334,6 +334,13 @@ build measured 90 ms with reuse and 479 ms with conservative cache misses.
 The regression compares every printable mesh against the fresh build; these
 timings do not measure end-to-end UI responsiveness.
 
+For three project-label base color actions in an assembly, the interval to a
+second post-render animation-frame opportunity was 79.3, 89.9 and 72.4 ms
+with assembly reuse, versus 214.8, 212.5 and 208.6 ms with the assembly cache
+forcibly cleared. Reuse caused zero drawer-system rebuilds; the comparison
+caused three. This is a local headless-browser frame-opportunity proxy, not
+physical presentation or a general latency guarantee.
+
 For a 4 x 4 drawer system with 27 slots and square floor perforations, a
 10 ms repeating timer recorded a maximum 135 ms callback gap before moving
 the tray trim to a worker and 69 ms afterward in single local samples. The

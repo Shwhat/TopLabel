@@ -51,6 +51,75 @@ export const tests = {
     await t.prop('drawers.rows', 2);
     t.ok(await t.eval(() => window.colorBuilds > 0), 'drawer quantity changes invalidate geometry');
   },
+  'drawer label and divider base colors reuse the assembly without changing printable output': async t => {
+    await t.open(); await t.act('newProject');
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers, label = newLabel();
+      Object.assign(d, { columns:2, rows:1, slotCount:1, handle:'none', antiTipGuides:false });
+      label.arr.rows = [];
+      const projectId = activeDesignId('label'), projectLabel = projectDesign('label'), divider = projectDesign('divider');
+      d.labels = [{ label }, { labelId:projectId }];
+      syncDrawerDepth(d);
+      const original = buildDrawerSystem, signal = new AbortController().signal, seq = BUILD_SEQ;
+      let builds = 0;
+      buildDrawerSystem = async (...args) => { builds++; return original(...args); };
+      try {
+        drawerPreviewCache = null;
+        const first = await buildPreviewDrawer(doc, seq, signal), meshes = first.meshes.slice();
+        label.base.slot = 3;
+        projectLabel.base.slot = 4;
+        divider.base.slot = 5;
+        const reused = await buildPreviewDrawer(doc, seq, signal), afterReuse = builds;
+        const slots = ['label-1-base', 'label-2-base', 'divider-1-base', 'divider-2-base'].map(key =>
+          [reused.meshes.find(mesh => mesh.key === key)?.slot, reused.parts.find(part => part.key === key)?.slot]);
+        const sameMeshes = first === reused && meshes.every((mesh, i) => reused.meshes[i] === mesh);
+        drawerPreviewCache = null; drawerLabelCache = null; drawerDividerCache = null;
+        const fresh = await buildPreviewDrawer(doc, seq, signal);
+        const equal = reused.meshes.length === fresh.meshes.length && reused.meshes.every((mesh, i) => {
+          const other = fresh.meshes[i];
+          return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+            mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+            mesh.idx.every((value, j) => value === other.idx[j]);
+        });
+        projectLabel.size.w += 1;
+        const changed = await buildPreviewDrawer(doc, seq, signal);
+        return { afterReuse, slots, sameMeshes, equal, changed:changed !== fresh, builds };
+      } finally {
+        buildDrawerSystem = original;
+        drawerPreviewCache = null;
+      }
+    });
+    t.eq(result.afterReuse, 1, 'base color changes do not rebuild the assembly');
+    t.eq(result.slots, [[3,3], [4,4], [5,5], [5,5]], 'placed meshes and printable parts receive their own current slots');
+    t.ok(result.sameMeshes && result.equal, 'reused meshes match a fresh printable build');
+    t.ok(result.changed && result.builds === 3, 'a geometric label change still invalidates the assembly');
+  },
+  'assembly part color actions retain model and preview geometry': async t => {
+    await t.open(); await t.act('newProject');
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    await t.eval(() => {
+      const original = buildDrawerSystem;
+      window.assemblyColorBuilds = 0;
+      buildDrawerSystem = async (...args) => { window.assemblyColorBuilds++; return original(...args); };
+      window.assemblyColorBefore = { model:MODEL, meshes:MODEL.meshes.slice(), geometries:new Map(previewGeometries) };
+    });
+    for (const [key, slot] of [['label-1-base', 7], ['divider-1-base', 4]]) {
+      await t.eval(key => openPartMenu(key, 200, 200), key);
+      await t.page.click(`#dropdown [data-part-slot="${slot}"]`); await t.built();
+      const result = await t.eval(key => ({
+        builds:window.assemblyColorBuilds,
+        sameModel:MODEL === window.assemblyColorBefore.model,
+        sameMeshes:MODEL.meshes.every((mesh, i) => mesh === window.assemblyColorBefore.meshes[i]),
+        sameGeometry:[...window.assemblyColorBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry),
+        meshSlot:MODEL.meshes.find(mesh => mesh.key === key).slot,
+        partSlot:MODEL.parts.find(part => part.key === key).slot,
+        previewSlot:VIEW_MESHES.find(mesh => mesh.key === key).slot
+      }), key);
+      t.eq(result.builds, 0, `${key}: no assembly rebuild`);
+      t.ok(result.sameModel && result.sameMeshes && result.sameGeometry, `${key}: model and preview geometry are retained`);
+      t.eq([result.meshSlot, result.partSlot, result.previewSlot], [slot, slot, slot], `${key}: slots are updated`);
+    }
+  },
   'repeated material and visibility updates release removed resources': async t => {
     await t.open();
     await t.act('newDrawers');

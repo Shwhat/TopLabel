@@ -582,6 +582,51 @@ export const tests = {
     t.ok(report.cached.every(ms => ms >= 0) && report.forced.every(ms => ms >= 0), 'each input reaches a post-render frame opportunity');
     console.log('        LABEL_FRAME_OPPORTUNITY_BENCHMARK ' + JSON.stringify(report));
   },
+  'assembly label color reports post-render frame opportunities': async t => {
+    await t.open(); await t.act('newProject');
+    await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
+    await t.eval(() => {
+      const originalPreview = buildPreviewDrawer, originalDraw = draw3D, originalBuild = buildDrawerSystem;
+      window.assemblyColorBenchmark = { force:false, start:null, target:null, samples:[], builds:0 };
+      buildDrawerSystem = async (...args) => { window.assemblyColorBenchmark.builds++; return originalBuild(...args); };
+      buildPreviewDrawer = async (...args) => {
+        if (window.assemblyColorBenchmark.force) drawerPreviewCache = null;
+        return originalPreview(...args);
+      };
+      draw3D = (...args) => {
+        const result = originalDraw(...args), bench = window.assemblyColorBenchmark;
+        const base = VIEW_MODEL?.parts.find(part => part.key === 'label-1-base');
+        if (bench.start !== null && !pendingBuild && base?.slot === bench.target) {
+          const start = bench.start;
+          bench.start = null;
+          requestAnimationFrame(() => requestAnimationFrame(() => bench.samples.push(performance.now() - start)));
+        }
+        return result;
+      };
+    });
+    const report = {};
+    for (const mode of ['cached', 'forced']) {
+      const before = await t.eval(force => {
+        window.assemblyColorBenchmark.force = force;
+        window.assemblyColorBenchmark.samples = [];
+        return window.assemblyColorBenchmark.builds;
+      }, mode === 'forced');
+      for (const [index, slot] of (mode === 'cached' ? [1, 3, 1] : [3, 1, 3]).entries()) {
+        await t.eval(target => {
+          window.assemblyColorBenchmark.target = target;
+          window.assemblyColorBenchmark.start = performance.now();
+          setPartColor('label-1-base', target);
+        }, slot);
+        await t.page.waitForFunction(count => window.assemblyColorBenchmark.samples.length >= count, index + 1);
+      }
+      report[mode] = await t.eval(() => window.assemblyColorBenchmark.samples);
+      report[mode + 'Builds'] = await t.eval(before => window.assemblyColorBenchmark.builds - before, before);
+    }
+    t.eq([report.cachedBuilds, report.forcedBuilds], [0, 3], 'only forced color changes rebuild the assembly');
+    t.ok(report.cached.every(ms => ms >= 0) && report.forced.every(ms => ms >= 0),
+      'each action reaches a post-render frame opportunity');
+    console.log('        ASSEMBLY_LABEL_COLOR_FRAME_BENCHMARK ' + JSON.stringify(report));
+  },
   'text group color reports post-render frame opportunities': async t => {
     await t.open();
     await t.eval(() => {
