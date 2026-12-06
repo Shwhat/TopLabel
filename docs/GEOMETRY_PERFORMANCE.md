@@ -152,9 +152,10 @@ a project-label edit. One separately cached tray template skips tray
 generation and front-wall trimming when the drawer settings other than label
 assignments and the dimensions match. Placed trays still have independent arrays. Other
 components are still rebuilt. Standalone label and divider previews retain
-one model and mesh set each. An unchanged document or a base or label-symbol
-filament change reuses that geometry; other filament assignments can affect
-how text and symbols are grouped and still trigger a rebuild.
+one model and mesh set each. An unchanged document, a base or label-symbol
+filament change, or a single text item's filament change reuses that geometry.
+Multiple text items can be grouped by filament, so changing their assignments
+still triggers a rebuild.
 
 ```mermaid
 flowchart LR

@@ -116,6 +116,91 @@ export const tests = {
     t.eq(result.slots, [1, 2]);
     t.eq(result.colors, ['#161616', '#ffffff']);
   },
+  'single text filament changes reuse geometry even when layout becomes custom': async t => {
+    await t.open();
+    await t.pickSet('NEO');
+    await t.eval(() => { L.arr.rows = L.arr.rows.filter(row => !row.items.some(item => item.t === 'text' && item.lines[0].src === 'code')); render(); });
+    await t.built();
+    const location = await t.eval(() => {
+      const original = buildLabel;
+      window.textBuilds = 0;
+      buildLabel = async (...args) => { window.textBuilds++; return original(...args); };
+      window.textBefore = { model: MODEL, meshes: MESHES.slice(), geometries: new Map(previewGeometries) };
+      const ri = L.arr.rows.findIndex(row => row.items.some(item => item.t === 'text'));
+      return { ri, ii: L.arr.rows[ri].items.findIndex(item => item.t === 'text') };
+    });
+    await t.page.selectOption(`#rows [data-ri="${location.ri}"] [data-ii="${location.ii}"] [data-if="slot"]`, '1');
+    await t.built();
+    const result = await t.eval(async () => {
+      const builds = window.textBuilds;
+      const reused = MODEL === window.textBefore.model && MESHES.every((mesh, i) => mesh === window.textBefore.meshes[i]) &&
+        [...window.textBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry);
+      const fresh = partMeshes(await buildLabel(clone(L)));
+      const equal = fresh.length === MESHES.length && fresh.every((mesh, i) => {
+        const other = MESHES[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      return { builds, reused, equal, layout: L.arr.id, slot: MESHES.find(mesh => mesh.key === 'text').slot,
+        color: '#' + V3.group.children.find(child => child.userData.key === 'text').material.color.getHexString() };
+    });
+    t.eq(result.builds, 0, 'single text filament does not regenerate geometry');
+    t.ok(result.reused && result.equal, 'reused model and GPU geometry match fresh printable meshes');
+    t.eq([result.layout, result.slot, result.color], ['custom', 1, '#161616']);
+  },
+  'text filament changes preserve divider backs and rebuild changed grouping': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      labelPreviewCaches.clear();
+      const doc = newDivider(), signal = new AbortController().signal;
+      doc.div.back.mode = 'flush';
+      doc.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'First' }], slot: 2 })];
+      const initial = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.arr.rows[0].items[0].slot = 1;
+      const cached = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const fresh = partMeshes(await buildLabel(doc));
+      const equal = fresh.length === cached.meshes.length && fresh.every((mesh, i) => {
+        const other = cached.meshes[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      const slots = ['text', 'text_b'].map(key => cached.meshes.find(mesh => mesh.key === key)?.slot);
+      delete doc.arr.rows[0].items[0].slot;
+      doc.text.slot = 3;
+      const fallback = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const fallbackFresh = partMeshes(await buildLabel(doc));
+      const fallbackEqual = fallbackFresh.length === fallback.meshes.length && fallbackFresh.every((mesh, i) => {
+        const other = fallback.meshes[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      doc.arr.rows[0].items[0].slot = 1;
+      doc.arr.rows.push(row({ t: 'text', lines: [{ src: 'custom', text: 'Second' }], slot: 2 }));
+      const separate = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.text.slot = 4;
+      const unchanged = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.arr.rows[1].items[0].slot = 1;
+      const merged = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const mergedFresh = partMeshes(await buildLabel(doc));
+      const mergedEqual = mergedFresh.length === merged.meshes.length && mergedFresh.every((mesh, i) => {
+        const other = merged.meshes[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      return { reused: cached === initial, equal, slots, fallbackReused: fallback === initial, fallbackEqual,
+        defaultReused: unchanged === separate, rebuilt: merged !== separate, mergedEqual,
+        separateKeys: separate.meshes.map(mesh => mesh.key), mergedKeys: merged.meshes.map(mesh => mesh.key) };
+    });
+    t.ok(result.reused && result.equal, 'single text front and back match freshly generated printable meshes');
+    t.eq(result.slots, [1, 1]);
+    t.ok(result.fallbackReused && result.fallbackEqual && result.defaultReused, 'fallback and unused default slots retain correct geometry');
+    t.ok(result.rebuilt && result.mergedEqual, 'changing text grouping rebuilds exact printable geometry');
+    t.ok(result.separateKeys.includes('text_s2') && !result.mergedKeys.includes('text_s2'));
+  },
   'label and divider caches retain independent printable geometry': async t => {
     await t.open();
     const result = await t.eval(async () => {

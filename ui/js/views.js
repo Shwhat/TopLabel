@@ -26,6 +26,16 @@ async function buildPreviewLabel(doc, seq, signal) {
   delete geometryDoc.base.slot;
   delete geometryDoc.symbol.slot;
   delete geometryDoc.symbol.slot2;
+  delete geometryDoc.arr.id;
+  delete geometryDoc.arr.name;
+  const textItems = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'text'));
+  const textSlot = textItems.length === 1 ? textItems[0].slot || geometryDoc.text.slot : null;
+  if (textItems.length === 1) {
+    delete textItems[0].slot;
+    delete geometryDoc.text.slot;
+  } else if (textItems.every(item => item.slot)) {
+    delete geometryDoc.text.slot;
+  }
   const key = JSON.stringify([geometryDoc, shortNames]);
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const cached = labelPreviewCaches.get(doc.kind);
@@ -35,6 +45,7 @@ async function buildPreviewLabel(doc, seq, signal) {
       if (part.key === 'base') part.slot = doc.base.slot;
       else if (part.key === 'symbol' || part.key === 'symbol_b') part.slot = doc.symbol.slot;
       else if (part.key === 'symbol2' || part.key === 'symbol2_b') part.slot = doc.symbol.slot2;
+      else if (textSlot !== null && (part.key === 'text' || part.key === 'text_b')) part.slot = textSlot;
     }
     return cached;
   }
