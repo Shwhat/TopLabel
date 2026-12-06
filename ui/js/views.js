@@ -415,8 +415,13 @@ if (GEOMETRY_DIAGNOSTICS) {
     }
   };
 }
+function supportsIndexedPreview(renderer) {
+  return renderer.capabilities.isWebGL2 ||
+    (renderer.extensions.has('OES_standard_derivatives') && renderer.extensions.has('OES_element_index_uint'));
+}
 function draw3D() {
   init3D(); if (!V3.renderer) return;
+  const indexedPreview = supportsIndexedPreview(V3.renderer);
   const previous = new Map();
   for (const child of V3.group.children) {
     const mesh = child.userData.previewMesh;
@@ -437,9 +442,12 @@ function draw3D() {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
       geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
-      ng = geo.toNonIndexed();
-      ng.computeVertexNormals();
-      geo.dispose();
+      if (indexedPreview) ng = geo;
+      else {
+        ng = geo.toNonIndexed();
+        ng.computeVertexNormals();
+        geo.dispose();
+      }
     }
     geometries.set(m, ng);
     let texture=null;
@@ -465,12 +473,13 @@ function draw3D() {
     }
     const cardColor = m.cardSurface === 'card' ? (texture?'#ffffff':'#bd9b67')
       : m.cardSurface === 'sleeve' ? VIEW_DOC.drawers.sleeveColor : m.cardSurface === 'sleeve-film' ? '#ffffff' : '#cbddeb';
-    const options = { color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 };
+    const options = { color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, flatShading:indexedPreview, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 };
     const candidates = previous.get(m);
     const mesh = candidates?.shift();
     if (mesh) {
       const material = mesh.material;
-      const needsUpdate = material.map !== options.map || material.transparent !== options.transparent;
+      const needsUpdate = material.map !== options.map || material.transparent !== options.transparent ||
+        material.flatShading !== options.flatShading;
       material.setValues(options);
       if (needsUpdate) material.needsUpdate = true;
       mesh.userData.key = m.key;

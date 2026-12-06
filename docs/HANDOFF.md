@@ -27,6 +27,9 @@ names so updated text cannot leave a stale assembly.
 Detailed tray construction and front-wall trimming run in a cancellable worker;
 perforation outlines are prepared on the main thread. The same triangulation
 and Manifold operation are used for printable output.
+The preview retains indexed mesh buffers and uses flat shading when WebGL2
+or both required WebGL1 extensions are available. The previous non-indexed
+normal-buffer path remains the fallback; manufacturing meshes are unchanged.
 One project-divider template is retained across drawer builds and invalidated
 by document, short-name or asset changes. Placed meshes remain independent.
 Label and divider previews retain separate model and mesh caches. Unchanged

@@ -186,6 +186,17 @@ is a single sample rather than a statistical benchmark.
 In a separate direct two-drawer build, a magnet-display change took 7 ms
 with shaping reuse versus 405 ms after explicitly clearing the shaping
 cache. This also compares total build calls, not physical presentation times.
+The preview now keeps indexed positions and indices and uses fragment-based
+flat shading on WebGL2 or WebGL1 with both standard-derivative and 32-bit-index
+extensions. Otherwise it retains the earlier non-indexed geometry and normal
+buffers. Printable geometry and triangle counts are unchanged. In a headless
+Chromium/SwiftShader sample, summed preview attribute and index bytes fell from
+1,025,280 to 256,608 for the initial label and from 3,028,608 to 749,544 for
+the default drawer preview. These are buffer-array sizes, not measured GPU
+memory. A 320 x 192 render comparison against the former path had mean absolute
+channel differences of 0.00002 and 0.00004 out of 255 respectively; sampled
+raycasts matched. A textured card sample also matched, but other devices and
+scenes still need validation.
 An eight-entry least-recently-used text-outline cache also retains unchanged
 font and text layout work when other geometry changes. Subsequent layout and
 extrusion still run; the printable outlines and tessellation are unchanged.

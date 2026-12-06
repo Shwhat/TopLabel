@@ -1,4 +1,98 @@
 export const tests = {
+  'indexed preview preserves flat shading and reduces buffers': async t => {
+    await t.open();
+    const label = await t.eval(() => {
+      window.indexedPreviewExperiment = () => {
+        const renderer = V3.renderer, target = new THREE.WebGLRenderTarget(320, 192);
+        const oldTarget = renderer.getRenderTarget(), originals = [];
+        const pixels = () => {
+          const out = new Uint8Array(320 * 192 * 4);
+          renderer.setRenderTarget(target);
+          renderer.render(V3.scene, V3.camera);
+          renderer.readRenderTargetPixels(target, 0, 0, 320, 192, out);
+          return out;
+        };
+        const hits = () => {
+          const ray = new THREE.Raycaster(), result = [];
+          for (const x of [-0.5, 0, 0.5]) for (const y of [-0.5, 0, 0.5]) {
+            ray.setFromCamera(new THREE.Vector2(x, y), V3.camera);
+            const hit = ray.intersectObjects(V3.group.children, false)[0];
+            result.push(hit ? hit.object.userData.key : null);
+          }
+          return result;
+        };
+        try {
+          const indexed = pixels(), indexedHits = hits();
+          let before = 0, after = 0;
+          for (const mesh of V3.group.children) {
+            if (!mesh.geometry.index || !mesh.material.flatShading) throw new Error('Expected an indexed flat-shaded preview.');
+            const geometry = mesh.geometry.toNonIndexed();
+            geometry.computeVertexNormals();
+            for (const attr of Object.values(geometry.attributes)) before += attr.array.byteLength;
+            for (const attr of Object.values(mesh.geometry.attributes)) after += attr.array.byteLength;
+            after += mesh.geometry.index.array.byteLength;
+            originals.push({ mesh, geometry: mesh.geometry, flat: mesh.material.flatShading, legacy: geometry });
+            mesh.geometry = geometry;
+            mesh.material.flatShading = false;
+            mesh.material.needsUpdate = true;
+          }
+          const baseline = pixels();
+          let total = 0, different = 0;
+          for (let i = 0; i < indexed.length; i++) {
+            const diff = Math.abs(indexed[i] - baseline[i]);
+            total += diff;
+            if (diff > 2) different++;
+          }
+          return { before, after, mean: total / indexed.length, different: different / indexed.length,
+            picking: JSON.stringify(indexedHits) === JSON.stringify(hits()), hitCount: indexedHits.filter(Boolean).length };
+        } finally {
+          for (const item of originals) {
+            item.mesh.geometry = item.geometry;
+            item.mesh.material.flatShading = item.flat;
+            item.mesh.material.needsUpdate = true;
+            item.legacy.dispose();
+          }
+          renderer.setRenderTarget(oldTarget);
+          target.dispose();
+          paint3D();
+        }
+      };
+      return window.indexedPreviewExperiment();
+    });
+    await t.act('newDrawers');
+    const drawer = await t.eval(() => window.indexedPreviewExperiment());
+    await t.prop('drawers.cardImage', '__builtin_alpha');
+    await t.page.waitForFunction(() => !!CARD_TEXTURES.get('__builtin_alpha'));
+    await t.built();
+    const textured = await t.eval(() => ({
+      ...window.indexedPreviewExperiment(),
+      count: V3.group.children.filter(mesh => mesh.material.map && mesh.geometry.getAttribute('uv')).length
+    }));
+    for (const [name, result] of [['label', label], ['drawer', drawer], ['textured drawer', textured]]) {
+      console.log(`        indexed ${name} preview: ${JSON.stringify(result)}`);
+      t.ok(result.after < result.before, `${name}: indexed positions and indices use less buffer memory`);
+      t.ok(result.mean < 2 && result.different < 0.02, `${name}: indexed pixels match legacy flat shading closely`);
+      t.ok(result.picking && result.hitCount > 0, `${name}: raycast picking matches the legacy preview`);
+    }
+    t.ok(textured.count > 0, 'textured card UVs are included in the comparison');
+  },
+  'preview falls back when indexed flat shading is unavailable': async t => {
+    await t.open();
+    const fallback = await t.eval(() => {
+      const supports = supportsIndexedPreview;
+      VIEW_MESHES = VIEW_MESHES.map(mesh => ({ ...mesh }));
+      supportsIndexedPreview = () => false;
+      try {
+        draw3D();
+        return V3.group.children.length > 0 &&
+          V3.group.children.every(mesh => !mesh.geometry.index && !mesh.material.flatShading && !!mesh.geometry.getAttribute('normal')) &&
+          !supports({ capabilities: { isWebGL2: false }, extensions: { has: () => false } }) &&
+          !supports({ capabilities: { isWebGL2: false }, extensions: { has: name => name === 'OES_standard_derivatives' } }) &&
+          supports({ capabilities: { isWebGL2: false }, extensions: { has: () => true } });
+      } finally { supportsIndexedPreview = supports; }
+    });
+    t.ok(fallback, 'unsupported WebGL devices retain the non-indexed normal-buffer path');
+  },
   'diagnostics are opt-in and report geometry, cache and renderer activity': async t => {
     await t.open();
     t.eq(await t.eval(() => typeof window.forgeGeometryDiagnostics), 'undefined', 'diagnostics are disabled by default');
