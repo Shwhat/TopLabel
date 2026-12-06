@@ -3,6 +3,7 @@
 ## 0.33.2 (unreleased): Drawer label performance
 
 - Reuse unchanged tray and shaped-front geometry after edits to embedded drawer labels.
+- Reuse a matching label template across drawer rebuilds and refresh it when short names or assets change.
 
 ## 0.33.1 (unreleased): Drawer preview performance
 

@@ -71,6 +71,15 @@ edge after welding. Exact-position welding alone is therefore not safe as a
 general export optimization. The probe does not exercise slicers or prove
 manufacturing validity.
 
+A second experiment collapses only zero-length edges that meet a local
+topological link check and leave valid indexed topology. In the sampled two
+loop and two knob handles it removed 236, 274, 14 and 66 triangles respectively.
+The results retained their original volume and had no measurable Boolean
+difference in the manifold engine. On the local browser run, collapse took
+1,173 and 1,351 ms for the loop handles and 30 and 115 ms for the knobs.
+This is still experimental: only two handle styles were tested, other
+configurations were not validated, and the algorithm is not used in production.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose
@@ -103,8 +112,10 @@ drawer geometry key, updates filament metadata on cached parts and meshes,
 and reuses scene objects, materials and cached preview geometry. Repeated
 identical label documents are
 generated once within a single drawer build and independently copied for
-placement. Cache entries are not retained after that build and asset failures
-are not cached. A separate bounded, single-entry shaping cache compares the
+placement. One template is retained across builds, keyed by its document and
+short names and invalidated when the library, uploads or asset-failure count
+changes. Failed or aborted builds do not populate it. A separate bounded,
+single-entry shaping cache compares the
 drawer settings except label assignments, dimensions, shape descriptors and input mesh data.
 It reuses the worker's exact results when those inputs match, including after
 a project-label edit. One separately cached tray template skips tray
@@ -118,7 +129,7 @@ flowchart LR
     B --> C[Drawer geometry key]
     C -->|appearance only| D[Update slots and reuse meshes]
     C -->|geometry change| E[Build drawer system]
-    E --> F[Reuse identical label templates in this build]
+    E --> F[Reuse matching label template]
     E --> I[Reuse matching worker output]
     E --> J[Reuse matching tray template]
     D --> G[Update scene materials and render]

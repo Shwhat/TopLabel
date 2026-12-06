@@ -1141,7 +1141,7 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.parts.push({ key: mesh.key, name: mesh.name, slot: mesh.slot, quantity, role });
   model.meshes.push(mesh);
 }
-let drawerTrayCache = null;
+let drawerTrayCache = null, drawerLabelCache = null;
 // projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
 async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null, signal = null) {
   const d = doc.drawers; validateDrawerSystem(d);
@@ -1278,12 +1278,21 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       if(saved){
         labelDoc=normalizeLabel(clone(saved));
         if (drawerToploaderLocked(d)) fitDocumentToDrawer(labelDoc,d,!!labelDoc.drawerFitReference);
-        const key=JSON.stringify(labelDoc);
+        const key=JSON.stringify([labelDoc,SAVED.presets?.shortNames]);
         let template=labelMeshes.get(key);
         if(!template) {
-          const failures=assetLoadFailures;
-          template=partMeshes(await buildLabel(labelDoc));
-          if(failures===assetLoadFailures) labelMeshes.set(key,template);
+          const library=LIB, uploads=UPLOADS, failures=assetLoadFailures;
+          if(drawerLabelCache && drawerLabelCache.key===key && drawerLabelCache.library===library &&
+              drawerLabelCache.uploads===uploads && drawerLabelCache.failures===failures) {
+            template=drawerLabelCache.template;
+          } else {
+            template=partMeshes(await buildLabel(labelDoc));
+            if(!signal?.aborted && library===LIB && uploads===UPLOADS && failures===assetLoadFailures &&
+                key===JSON.stringify([labelDoc,SAVED.presets?.shortNames]))
+              drawerLabelCache={key,library,uploads,failures,template};
+          }
+          if(library===LIB && uploads===UPLOADS && failures===assetLoadFailures &&
+              key===JSON.stringify([labelDoc,SAVED.presets?.shortNames])) labelMeshes.set(key,template);
         }
         meshes=template.map(m=>({...m,pos:m.pos.slice(),idx:m.idx.slice()}));
         labelW=Number(labelDoc.size.w); labelH=Number(labelDoc.size.h);

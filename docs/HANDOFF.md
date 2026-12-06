@@ -17,6 +17,11 @@ drawer settings other than label assignments and dimensions match, with independ
 placed mesh arrays. Shaping also excludes label assignments from its settings key
 but checks its actual input meshes and shape descriptors.
 
+Version 0.33.2 retains one label template across builds, invalidating it for
+document, short-name, library, upload or asset-load-failure changes. Failed or
+aborted builds do not populate it. Drawer preview caching also includes short
+names so updated text cannot leave a stale assembly.
+
 ## Guidance migration (2026-12-04)
 
 Reusable screenshot procedures are consolidated in the private [Agents screenshot-management skill](https://github.com/Shwhat/Agents/blob/main/skills/screenshot-management/SKILL.md). The [local adapter](SCREENSHOT-MAINTENANCE.md) retains Forge's paths and commands. App-specific guides, rules, tooling and data remain here. The owner approved this documentation-only migration without an application version bump or release build. Four screenshot tests, regenerated checklist freshness, unchanged generated content, link checks and diff checks passed locally. Integrate Agents before the consumer changes; the migration PR records publication status. No external handoff mirror was updated.

@@ -35,7 +35,8 @@ async function buildPreviewDrawer(doc, seq, signal) {
   const geometryDoc = clone(doc);
   for (const field of ['drawerSlot', 'housingSlot', 'handleSlot', 'cardImage', 'sleeveColor',
     'cardOpacity', 'sleeveOpacity', 'toploaderOpacity', 'showMagnets']) delete geometryDoc.drawers[field];
-  const key = JSON.stringify([geometryDoc, labels, divider]);
+  const shortNames = JSON.stringify(SAVED.presets?.shortNames);
+  const key = JSON.stringify([geometryDoc, labels, divider, shortNames]);
   if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&
       drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.failures === assetLoadFailures && drawerPreviewCache.key === key) {
     validateDrawerSystem(doc.drawers);
@@ -44,7 +45,8 @@ async function buildPreviewDrawer(doc, seq, signal) {
   }
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const model = await buildDrawerSystem(doc, labels, divider, signal);
-  if (!signal.aborted && seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS && failures === assetLoadFailures)
+  if (!signal.aborted && seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS &&
+      failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
     drawerPreviewCache = { project, library, uploads, failures, key, model };
   return model;
 }
