@@ -469,6 +469,21 @@ grew from 21,392 to 23,552. Its final region still differed from baseline
 by 1.039 square mm. A valid final error bound and export safety remain open,
 and adaptive generation can increase rather than decrease mesh size.
 
+The experiment now also compares final text-part outlines with a finer
+adaptive reference using a pre-transform tolerance of `0.0001 / scaleFactor`
+mm. It samples every fourth boundary vertex and the midpoint of its next edge,
+in both directions, against all reference segments. This is a sampled distance
+between two rounded polygon results, not a proven Hausdorff or true-curve error
+bound. In two identical headless runs, the 1000% Cinzel sample's largest
+sampled distance was 0.01099 mm. A Patrick Hand sample with synthetic bold and
+italic, 250% scale and 23-degree rotation reached 0.02196 mm. The pre-transform
+and first-rounding budget alone therefore cannot establish a 0.01 mm final
+bound. The latter sample also produced three invalid indexed base edges with
+the original flattener and both candidates; existing printable-mesh validation
+rejects it. This pre-existing manufacturing case requires separate
+investigation. Neither the sampled distances nor those invalid edges justify
+shipping adaptive tessellation.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose
