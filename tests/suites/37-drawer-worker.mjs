@@ -316,9 +316,10 @@ export const tests = {
       d.perforation.floor='square'; d.perforation.sides='solid';
       syncDrawerDepth(d);
       let done=false;
-      const worker=drawerGeometryWorker, housing=drawerHousing, curved=drawerCurvedPull, shape=drawerShapeEdges;
-      const durations={trayWorker:0,trim:0,housing:0,handles:0,beforeWorker:0};
+      const worker=drawerGeometryWorker, housing=drawerHousing, curved=drawerCurvedPull, shape=drawerShapeEdges, holes=drawerDetailedHoles;
+      const durations={perforationPreparation:0,trayWorker:0,trim:0,housing:0,handles:0,beforeWorker:0};
       drawerGeometryWorker=async (...args)=>{ const start=performance.now(); try { return await worker(...args); } finally { if (args[2].traySettings) durations.trayWorker+=performance.now()-start; else if (args[2].mesh) durations.trim+=performance.now()-start; } };
+      drawerDetailedHoles=(...args)=>{ const start=performance.now(); try { return holes(...args); } finally { durations.perforationPreparation+=performance.now()-start; } };
       drawerHousing=(...args)=>{ const start=performance.now(); try { return housing(...args); } finally { durations.housing+=performance.now()-start; } };
       drawerCurvedPull=(...args)=>{ const start=performance.now(); try { return curved(...args); } finally { durations.handles+=performance.now()-start; } };
       const start=performance.now();
@@ -333,7 +334,7 @@ export const tests = {
         return {...await timer,input:await input,total:performance.now()-start,maxGap,durations};
       } finally {
         clearInterval(interval);
-        drawerGeometryWorker=worker; drawerHousing=housing; drawerCurvedPull=curved; drawerShapeEdges=shape;
+        drawerGeometryWorker=worker; drawerHousing=housing; drawerCurvedPull=curved; drawerShapeEdges=shape; drawerDetailedHoles=holes;
       }
     });
     t.ok(result.pending,'input timer ran before the build finished');

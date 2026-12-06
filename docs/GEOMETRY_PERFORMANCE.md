@@ -323,6 +323,11 @@ that construction into the worker, one subsequent run recorded a 37 ms
 maximum timer gap and 20 ms zero-delay input timer; the combined construction
 and trim worker took 181 ms including startup and messaging, and the total
 build took 2,981 ms. These are individual samples, not statistical guarantees.
+In a later run of the same scenario, detailed perforation outline preparation
+took 11.8 ms on the main thread, the construction and trim worker took
+179.5 ms including startup and messaging, and the maximum 10 ms timer gap was
+36 ms. This single sample does not cover denser patterns or establish a
+worst-case input latency.
 
 For the default label's base-filament selector, three automated interaction
 samples were 66, 68 and 83 ms with geometry reuse, versus 118, 168 and 155 ms
