@@ -205,12 +205,46 @@ project schema. In particular, the native values encode a specific printer
 and process, and successful `--info` does not verify filament mapping,
 slicing, GUI import or compatibility with other machines.
 
+Using the seven-field label sample itself as the control, omitting any one of
+the first six fields again caused `0xc0000005`; omitting `printer_variant`
+returned zero. In separate one-field replacements, empty values for
+`filament_settings_id`, `flush_volumes_matrix`, `print_settings_id` or
+`printer_settings_id` returned zero, an empty `nozzle_diameter` returned
+`-18`, and an empty `printable_height` caused `0xc0000005`. Each other
+native value was retained during these replacements. A combined sample with
+those four empty values and no `printer_variant` also returned zero, while
+still retaining the P2S nozzle diameter and height. These results identify
+CLI behavior for this sample, not valid printer-independent project settings.
+A centered copy of that label was also run with the official P2S machine and
+process profiles and two PLA profiles; it produced no sliced 3MF within 60
+seconds and was terminated. This does not establish whether the sample would
+eventually slice or whether its filament mappings are correct. A centered
+standard 3MF of the same label completed with those profiles and produced a
+sliced project. Its slice metadata lists one filament, so this control does
+not verify the Bambu project's multi-filament assignments.
+Separately, a CLI project round trip of the neutral-profile copy completed but
+changed the symbol and text extruders from 2 to 1. Thus its successful
+`--info` and round trip are not evidence of preserved filament mapping.
+
+Another test-only copy retained the seven native P2S fields, supplied eight
+matching native filament profile identifiers and an 8 x 8 flushing matrix,
+and centered the label. Its CLI round trip preserved part names and extruder
+assignments 1, 2 and 2, all indexed triangles, and corresponding vertex
+positions within 0.000002 mm after component transforms. With eight explicit
+PLA profiles, the centered copy sliced successfully; the output contains
+G-code and reports both filament 1 (black) and filament 2 (white). This is
+one machine, profile and label, not a portable export solution or a physical
+print. Production export metadata remains unchanged.
+
 For an attempted slicer comparison, the original and test-subtracted drawer
 copies were given the same native project profile and recentered on the P2S
 bed. A run with two identical PLA profiles stopped making CPU progress and
 was terminated without producing a sliced output. This does not establish
 whether either model slices correctly, whether the test setup is valid, or
 how the slicer resolves the overlap. No physical print was performed.
+The original and test-subtracted centered drawer copies, each with eight
+profile identifiers, an 8 x 8 flush matrix and eight PLA profiles, also
+produced no sliced output within 180 seconds each and were terminated.
 
 A test-only subtraction of the fused body from the handle was evaluated for
 six handle styles in one single-drawer configuration, plus a loop without a
