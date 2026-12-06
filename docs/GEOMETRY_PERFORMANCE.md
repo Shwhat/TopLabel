@@ -561,6 +561,14 @@ sample from 31,872 to 50,162. The latter union and extraction plus text
 intersection took 2,294.8 ms in one headless run. These figures do not
 establish acceptable error bounds, justify a global cleanup change or cover
 arbitrary designs and export paths.
+In an additional temporary whole-application probe, disabling both ring
+cleanup operations passed all 15 existing label tests but failed the existing
+two-tone inlay export because the base had invalid topology. Disabling only
+`CleanPolygons` produced the same failure; disabling only `dropCollinear`
+passed all five export tests. Restoring both operations also passed all five
+export tests. These runs demonstrate that globally removing `CleanPolygons`
+would regress an existing manufacturing export; they do not establish that
+disabling `dropCollinear` alone is safe elsewhere.
 
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
