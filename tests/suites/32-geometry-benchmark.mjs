@@ -327,6 +327,58 @@ export const tests = {
     t.eq(report.afterTriangles, report.beforeTriangles, 'the experiment retains every submitted triangle');
     console.log('        HOLDER_BATCHING_EXPERIMENT ' + JSON.stringify(report));
   },
+  'translated handle reuse experiment reports solid differences': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const engine = await drawerManifold(), results = [];
+      for (const style of ['loop', 'square', 'angled', 'bar', 'knob', 'recessed']) {
+        const doc = drawerDefaults(), d = doc.drawers;
+        Object.assign(d, { columns: 2, rows: 2, handle: style, labelMode: 'none', pullOut: 0 });
+        applyDrawerAutoEdges(d); syncDrawerDepth(d);
+        const start = performance.now(), model = await buildDrawerSystem(doc), elapsedMs = performance.now() - start;
+        const dims = drawerDimensions(d), handles = model.meshes.filter(mesh => mesh.role === 'handle');
+        const groups = Array.from({ length: 4 }, (_, i) => handles.filter(mesh => mesh.key === `handle-${i + 1}`));
+        const copies = [];
+        for (let i = 1; i < groups.length; i++) for (let part = 0; part < groups[0].length; part++) {
+          const first = groups[0][part], target = groups[i][part];
+          if (!target) throw new Error(`Missing ${style} handle part ${part} in drawer ${i + 1}.`);
+          const dx = (i % d.columns) * (dims.openW + dims.housingWall);
+          const dz = Math.floor(i / d.columns) * (dims.openH + dims.housingWall);
+          const pos = first.pos.slice();
+          for (let j = 0; j < pos.length; j += 3) { pos[j] += dx; pos[j + 2] += dz; }
+          const candidate = { ...target, pos, idx: first.idx.slice() };
+          const original = drawerMeshToSolid(engine, target), reused = drawerMeshToSolid(engine, candidate);
+          let missing, added;
+          try {
+            const originalStatus = original.status(), reusedStatus = reused.status();
+            const sample = { drawer: i + 1, part, originalStatus, reusedStatus, topology: meshTopology(candidate),
+              originalTriangles: target.idx.length / 3, reusedTriangles: candidate.idx.length / 3 };
+            if (originalStatus === 'NoError' && reusedStatus === 'NoError') {
+              missing = original.subtract(reused); added = reused.subtract(original);
+              sample.differenceStatus = [missing.status(), added.status()];
+              sample.missing = missing.volume(); sample.added = added.volume();
+            }
+            copies.push(sample);
+          } finally {
+            if (missing) missing.delete();
+            if (added) added.delete();
+            reused.delete(); original.delete();
+          }
+        }
+        results.push({ style, elapsedMs, groupSizes: groups.map(group => group.length), copies });
+      }
+      return results;
+    });
+    console.log('        TRANSLATED_HANDLE_REUSE_EXPERIMENT ' + JSON.stringify(report));
+    t.ok(report.length === 6 && report.every(result => result.groupSizes[0] > 0 &&
+      result.groupSizes.every(size => size === result.groupSizes[0]) && result.copies.length === 3 * result.groupSizes[0]),
+      'all repeated handles were compared');
+    t.ok(report.every(result => result.copies.every(copy => copy.originalStatus === 'NoError' &&
+      copy.reusedStatus === 'NoError' && copy.differenceStatus.every(status => status === 'NoError') &&
+      copy.topology.invalid === 0 && copy.topology.winding === 0 &&
+      Number.isFinite(copy.missing) && Number.isFinite(copy.added))),
+      'each comparison produced valid solids, topology and finite differences');
+  },
   'drawer appearance update reports rebuild cost': async t => {
     await t.open();
     await t.act('newDrawers');

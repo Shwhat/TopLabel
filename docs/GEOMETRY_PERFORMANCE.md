@@ -102,6 +102,16 @@ change: other sizes, exports, slicer interpretation and physical fit have not
 been validated, and assigning intersecting material to the body changes the
 individual handle solid even when the combined union is unchanged.
 
+A test-only repeated-handle probe translated the first drawer's handle meshes
+to the other three positions in a 2 x 2 layout for all six handle styles.
+The recessed style contains three separately compared handle meshes per drawer.
+All candidates had valid indexed topology and all solid and difference
+operations reported `NoError`; the largest measured removed volume was
+0.000985 cubic mm and the largest added volume was 0.000428 cubic mm.
+Some independently generated handles also had different triangle counts.
+These differences do not establish a geometric error bound or manufacturing
+equivalence. The probe does not alter production generation or exports.
+
 An experimental exact-Float32-position weld on that 2 x 2 output collapsed
 878 handle faces and eight housing faces. The four welded handles and housing
 had zero invalid indexed edges and zero winding errors in `meshTopology`.
