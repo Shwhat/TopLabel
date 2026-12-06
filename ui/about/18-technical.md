@@ -14,7 +14,7 @@
 
 Drawer preview geometry is reused when only filament slots or card appearance change. Identical label designs assigned to multiple drawers share outline and mesh generation within the same assembly build, while each placed mesh remains independent. One matching label template and one project-divider template are retained across builds and invalidated by changes to their documents, short names or available assets. A tray template and shaped-front and handle results are reused when their inputs match, including after edits to embedded or project labels. Row, column and pull-out changes also reuse the tray template.
 Tray front-wall trimming and front and handle shaping use cancellable background workers.
-Label and divider preview caches retain meshes for unchanged documents and base, label-symbol or shared text-group filament changes. Changes that alter text grouping and other slot changes still rebuild geometry. Bounded text and SVG outline caches also reuse unchanged work during geometry edits.
+Label and divider preview caches retain meshes for unchanged documents and base, symbol, grid or shared text-group filament changes. Changes that alter text grouping and other slot changes still rebuild geometry. Bounded text and SVG outline caches also reuse unchanged work during geometry edits.
 For optional developer measurements, append `?geometryDiagnostics=1` to the URL and call `window.forgeGeometryDiagnostics.snapshot()` in the browser console. The output includes mesh counts, cache decisions, worker and generation durations, selected 2D Boolean durations, render calls and resource estimates. `reset()` clears counters. Paint rate is an estimate based on application paints, not display FPS; GPU memory is unavailable.
 
 ## Installation

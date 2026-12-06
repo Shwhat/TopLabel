@@ -451,6 +451,64 @@ export const tests = {
     t.ok(result.reused && result.equal, 'cached front and back match freshly generated printable meshes');
     t.eq(result.slots, [1, 2, 1, 2]);
   },
+  'independent symbol and grid slot changes reuse front and back geometry': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      labelPreviewCaches.clear();
+      const doc = newDivider(), signal = new AbortController().signal;
+      doc.div.back.mode = 'flush';
+      doc.arr.rows = [
+        row({ t: 'symbol', src: 'set', set: 'NEO', rarity: 'C', style: 'twotone', slot: 2, slot2: 3 }),
+        row({ t: 'grid', codes: ['NEO'], cols: 1, rarity: 'C', style: 'twotone', slot: 3, slot2: 1 })
+      ];
+      const initial = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      Object.assign(doc.arr.rows[0].items[0], { slot: 1, slot2: 2 });
+      delete doc.arr.rows[1].items[0].slot;
+      doc.arr.rows[1].items[0].slot2 = 2;
+      const cached = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const fresh = partMeshes(await buildLabel(doc));
+      const equal = fresh.length === cached.meshes.length && fresh.every((mesh, i) => {
+        const other = cached.meshes[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      const slots = ['sym_0_0', 'sym_0_0_2', 'sym_0_0_b', 'sym_0_0_2_b',
+        'grid_1_0', 'grid_1_0_2', 'grid_1_0_b', 'grid_1_0_2_b']
+        .map(key => cached.meshes.find(mesh => mesh.key === key)?.slot);
+      doc.arr.rows[0].items[0].style = 'silhouette';
+      const changed = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      return { reused: cached === initial, equal, slots, rebuilt: changed !== cached };
+    });
+    t.ok(result.reused && result.equal, 'recolored printable meshes match a fresh build');
+    t.eq(result.slots, [1, 2, 1, 2, 2, 2, 2, 2], 'two-tone symbol and grid slots update on both faces');
+    t.ok(result.rebuilt, 'a symbol style change rebuilds geometry');
+  },
+  'grid part color updates its preview without rebuilding': async t => {
+    await t.open();
+    await t.eval(() => {
+      L.arr.rows = [row({ t: 'grid', codes: ['NEO'], cols: 1, rarity: 'C', style: 'twotone', slot: 2, slot2: 3 })];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
+      const original = buildLabel;
+      window.gridBuilds = 0;
+      buildLabel = async (...args) => { window.gridBuilds++; return original(...args); };
+      window.gridBefore = { model: MODEL, meshes: MESHES.slice(), geometries: new Map(previewGeometries) };
+      setPartColor('grid_0_0_2', 1);
+    });
+    await t.built();
+    const result = await t.eval(() => ({
+      builds: window.gridBuilds, slot: L.arr.rows[0].items[0].slot2,
+      sameModel: MODEL === window.gridBefore.model,
+      sameMeshes: MESHES.every((mesh, i) => mesh === window.gridBefore.meshes[i]),
+      sameGeometry: [...window.gridBefore.geometries].every(([mesh, geometry]) => previewGeometries.get(mesh) === geometry),
+      material: '#' + V3.group.children.find(child => child.userData.key === 'grid_0_0_2').material.color.getHexString()
+    }));
+    t.eq([result.builds, result.slot, result.material], [0, 1, '#161616']);
+    t.ok(result.sameModel && result.sameMeshes && result.sameGeometry, 'grid fill color retains preview geometry');
+  },
   'repeated label edits keep preview resources bounded': async t => {
     await t.open();
     const before = await t.eval(() => {

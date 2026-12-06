@@ -28,6 +28,12 @@ async function buildPreviewLabel(doc, seq, signal) {
   delete geometryDoc.symbol.slot2;
   delete geometryDoc.arr.id;
   delete geometryDoc.arr.name;
+  for (const row of geometryDoc.arr.rows) for (const item of row.items) {
+    if (item.t === 'grid' || (item.t === 'symbol' && !ownSym(item))) {
+      delete item.slot;
+      delete item.slot2;
+    }
+  }
   const textItems = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'text'));
   const firstTextSlot = textItems.length ? textItems[0].slot || geometryDoc.text.slot : null;
   const textSlot = textItems.length && textItems.every(item => (item.slot || geometryDoc.text.slot) === firstTextSlot)
@@ -48,6 +54,13 @@ async function buildPreviewLabel(doc, seq, signal) {
       else if (part.key === 'symbol' || part.key === 'symbol_b') part.slot = doc.symbol.slot;
       else if (part.key === 'symbol2' || part.key === 'symbol2_b') part.slot = doc.symbol.slot2;
       else if (textSlot !== null && (part.key === 'text' || part.key === 'text_b')) part.slot = textSlot;
+      else {
+        const match = part.key.match(/^(?:sym|grid)_(\d+)_(\d+)(_2)?(?:_b)?$/);
+        if (match) {
+          const item = doc.arr.rows[Number(match[1])].items[Number(match[2])], style = symStyle(doc, item);
+          part.slot = match[3] ? style.slot2 : style.slot;
+        }
+      }
     }
     return cached;
   }
