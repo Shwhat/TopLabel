@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.5 (unreleased): Assembly symbol color performance
+
+- Reuse assembly geometry when changing assigned label or divider symbol and grid filament colors.
+
 ## 0.33.4 (unreleased): Assembly color performance
 
 - Reuse assembly geometry when changing assigned label or divider base filament colors.

@@ -586,8 +586,16 @@ export const tests = {
     await t.open(); await t.act('newProject');
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.eval(() => {
+      const label = projectDesign('label');
+      label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      label.symbol.style = 'twotone';
+      label.arr.rows = [row(symItem())];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
       const originalPreview = buildPreviewDrawer, originalDraw = draw3D, originalBuild = buildDrawerSystem;
-      window.assemblyColorBenchmark = { force:false, start:null, target:null, samples:[], builds:0 };
+      window.assemblyColorBenchmark = { force:false, start:null, target:null, key:null, samples:[], builds:0 };
       buildDrawerSystem = async (...args) => { window.assemblyColorBenchmark.builds++; return originalBuild(...args); };
       buildPreviewDrawer = async (...args) => {
         if (window.assemblyColorBenchmark.force) drawerPreviewCache = null;
@@ -595,8 +603,8 @@ export const tests = {
       };
       draw3D = (...args) => {
         const result = originalDraw(...args), bench = window.assemblyColorBenchmark;
-        const base = VIEW_MODEL?.parts.find(part => part.key === 'label-1-base');
-        if (bench.start !== null && !pendingBuild && base?.slot === bench.target) {
+        const part = VIEW_MODEL?.parts.find(part => part.key === bench.key);
+        if (bench.start !== null && !pendingBuild && part?.slot === bench.target) {
           const start = bench.start;
           bench.start = null;
           requestAnimationFrame(() => requestAnimationFrame(() => bench.samples.push(performance.now() - start)));
@@ -605,26 +613,32 @@ export const tests = {
       };
     });
     const report = {};
-    for (const mode of ['cached', 'forced']) {
-      const before = await t.eval(force => {
-        window.assemblyColorBenchmark.force = force;
-        window.assemblyColorBenchmark.samples = [];
-        return window.assemblyColorBenchmark.builds;
-      }, mode === 'forced');
-      for (const [index, slot] of (mode === 'cached' ? [1, 3, 1] : [3, 1, 3]).entries()) {
-        await t.eval(target => {
-          window.assemblyColorBenchmark.target = target;
-          window.assemblyColorBenchmark.start = performance.now();
-          setPartColor('label-1-base', target);
-        }, slot);
-        await t.page.waitForFunction(count => window.assemblyColorBenchmark.samples.length >= count, index + 1);
+    for (const key of ['label-1-base', 'label-1-symbol2']) {
+      const samples = {};
+      await t.eval(key => { window.assemblyColorBenchmark.key = key; }, key);
+      for (const mode of ['cached', 'forced']) {
+        const before = await t.eval(force => {
+          window.assemblyColorBenchmark.force = force;
+          window.assemblyColorBenchmark.samples = [];
+          return window.assemblyColorBenchmark.builds;
+        }, mode === 'forced');
+        for (const [index, slot] of (mode === 'cached' ? [1, 3, 1] : [3, 1, 3]).entries()) {
+          await t.eval(target => {
+            const bench = window.assemblyColorBenchmark;
+            bench.target = target;
+            bench.start = performance.now();
+            setPartColor(bench.key, target);
+          }, slot);
+          await t.page.waitForFunction(count => window.assemblyColorBenchmark.samples.length >= count, index + 1);
+        }
+        samples[mode] = await t.eval(() => window.assemblyColorBenchmark.samples);
+        samples[mode + 'Builds'] = await t.eval(before => window.assemblyColorBenchmark.builds - before, before);
       }
-      report[mode] = await t.eval(() => window.assemblyColorBenchmark.samples);
-      report[mode + 'Builds'] = await t.eval(before => window.assemblyColorBenchmark.builds - before, before);
+      t.eq([samples.cachedBuilds, samples.forcedBuilds], [0, 3], `${key}: only forced color changes rebuild`);
+      t.ok(samples.cached.every(ms => ms >= 0) && samples.forced.every(ms => ms >= 0),
+        `${key}: each action reaches a post-render frame opportunity`);
+      report[key] = samples;
     }
-    t.eq([report.cachedBuilds, report.forcedBuilds], [0, 3], 'only forced color changes rebuild the assembly');
-    t.ok(report.cached.every(ms => ms >= 0) && report.forced.every(ms => ms >= 0),
-      'each action reaches a post-render frame opportunity');
     console.log('        ASSEMBLY_LABEL_COLOR_FRAME_BENCHMARK ' + JSON.stringify(report));
   },
   'text group color reports post-render frame opportunities': async t => {

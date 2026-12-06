@@ -341,6 +341,13 @@ forcibly cleared. Reuse caused zero drawer-system rebuilds; the comparison
 caused three. This is a local headless-browser frame-opportunity proxy, not
 physical presentation or a general latency guarantee.
 
+After extending assembly reuse to independent symbol and grid colors, three
+two-tone symbol color actions reached a second post-render frame opportunity
+in 75.5, 76.7 and 93.0 ms with reuse versus 212.1, 216.9 and 213.9 ms with
+forced assembly cache misses. No assembly builds occurred on the reused path;
+three occurred on the forced path. The same presentation and sample limits
+apply.
+
 For a 4 x 4 drawer system with 27 slots and square floor perforations, a
 10 ms repeating timer recorded a maximum 135 ms callback gap before moving
 the tray trim to a worker and 69 ms afterward in single local samples. The

@@ -113,28 +113,48 @@ async function buildPreviewLabel(doc, seq, signal) {
     labelPreviewCaches.set(doc.kind, result);
   return result;
 }
+function omitDrawerLabelAppearance(label) {
+  if (!label) return;
+  if (label.base) delete label.base.slot;
+  if (label.symbol) { delete label.symbol.slot; delete label.symbol.slot2; }
+  for (const row of label.arr?.rows || []) for (const item of row.items || []) {
+    if (item.t === 'grid' || (item.t === 'symbol' && !ownSym(item))) {
+      delete item.slot; delete item.slot2;
+    }
+  }
+}
+function drawerLabelAppearanceSlot(label, key) {
+  key = key.replace(/_b$/, '');
+  if (key === 'base') return { slot:label.base.slot };
+  if (key === 'symbol') return { slot:label.symbol.slot };
+  if (key === 'symbol2') return { slot:label.symbol.slot2 };
+  const match = key.match(/^(?:sym|grid)_(\d+)_(\d+)(_2)?$/);
+  if (!match) return null;
+  const item = label.arr.rows[Number(match[1])]?.items[Number(match[2])];
+  if (!item) throw new Error('A cached drawer symbol no longer has a matching layout item.');
+  const style = symStyle(label, item);
+  return { slot:match[3] ? style.slot2 : style.slot };
+}
 function applyDrawerSlots(model, d, labels, divider) {
   model.drawerSlot = d.drawerSlot;
   model.housingSlot = d.housingSlot;
   model.handleSlot = d.handleSlot;
-  const labelSlots = d.labels.map(selection => {
+  const labelDocs = d.labels.map(selection => {
     const saved = selection && (selection.label || labels[selection.labelId]);
-    return saved ? { slot:normalizeLabel(clone(saved)).base.slot } : null;
+    return saved ? normalizeLabel(clone(saved)) : null;
   });
-  const dividerSlot = divider ? { slot:normalizeLabel(clone(divider)).base.slot } : null;
+  const dividerDoc = divider ? normalizeLabel(clone(divider)) : null;
   for (const part of model.parts.concat(model.meshes)) {
     if (part.role === 'housing') part.slot = d.housingSlot;
     else if (part.role === 'handle') part.slot = d.handleSlot;
     else if (['tray', 'front', 'holder'].includes(part.role)) part.slot = d.drawerSlot;
     else {
-      const label = part.key.match(/^label-(\d+)-base$/);
-      if (label) {
-        const entry = labelSlots[Number(label[1]) - 1];
-        if (!entry) throw new Error('A cached drawer label no longer has a matching design.');
-        part.slot = entry.slot;
-      } else if (/^divider-\d+-base$/.test(part.key)) {
-        if (!dividerSlot) throw new Error('A cached drawer divider no longer has a matching design.');
-        part.slot = dividerSlot.slot;
+      const match = part.key.match(/^(label|divider)-(\d+)-(.+)$/);
+      if (match) {
+        const doc = match[1] === 'label' ? labelDocs[Number(match[2]) - 1] : dividerDoc;
+        if (!doc) throw new Error('A cached drawer label or divider no longer has a matching design.');
+        const appearance = drawerLabelAppearanceSlot(doc, match[3]);
+        if (appearance) part.slot = appearance.slot;
       }
     }
   }
@@ -146,10 +166,9 @@ async function buildPreviewDrawer(doc, seq, signal) {
   for (const field of ['drawerSlot', 'housingSlot', 'handleSlot', 'cardImage', 'sleeveColor',
     'cardOpacity', 'sleeveOpacity', 'toploaderOpacity', 'showMagnets']) delete geometryDoc.drawers[field];
   const geometryLabels = clone(labels), geometryDivider = divider && clone(divider);
-  const omitBaseSlot = label => { if (label && label.base) delete label.base.slot; };
-  geometryDoc.drawers.labels.forEach(selection => { if (selection) omitBaseSlot(selection.label); });
-  Object.values(geometryLabels).forEach(omitBaseSlot);
-  omitBaseSlot(geometryDivider);
+  geometryDoc.drawers.labels.forEach(selection => { if (selection) omitDrawerLabelAppearance(selection.label); });
+  Object.values(geometryLabels).forEach(omitDrawerLabelAppearance);
+  omitDrawerLabelAppearance(geometryDivider);
   const shortNames = JSON.stringify(SAVED.presets?.shortNames);
   const key = JSON.stringify([geometryDoc, geometryLabels, geometryDivider, shortNames]);
   if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&

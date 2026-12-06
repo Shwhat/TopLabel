@@ -98,12 +98,22 @@ export const tests = {
     await t.open(); await t.act('newProject');
     await t.page.click('[data-design-kind="drawers"] > summary'); await t.built();
     await t.eval(() => {
+      const label = projectDesign('label'), divider = projectDesign('divider');
+      label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      label.symbol.style = 'twotone';
+      label.arr.rows = [row(symItem())];
+      divider.arr.rows = [row({ t:'grid', codes:['NEO'], cols:1, rarity:'C', style:'twotone', slot:2, slot2:3 })];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
       const original = buildDrawerSystem;
       window.assemblyColorBuilds = 0;
       buildDrawerSystem = async (...args) => { window.assemblyColorBuilds++; return original(...args); };
       window.assemblyColorBefore = { model:MODEL, meshes:MODEL.meshes.slice(), geometries:new Map(previewGeometries) };
     });
-    for (const [key, slot] of [['label-1-base', 7], ['divider-1-base', 4]]) {
+    for (const [key, slot] of [['label-1-base', 7], ['label-1-symbol2', 4],
+      ['divider-1-grid_0_0_2', 5], ['divider-1-base', 4]]) {
       await t.eval(key => openPartMenu(key, 200, 200), key);
       await t.page.click(`#dropdown [data-part-slot="${slot}"]`); await t.built();
       const result = await t.eval(key => ({
@@ -119,6 +129,59 @@ export const tests = {
       t.ok(result.sameModel && result.sameMeshes && result.sameGeometry, `${key}: model and preview geometry are retained`);
       t.eq([result.meshSlot, result.partSlot, result.previewSlot], [slot, slot, slot], `${key}: slots are updated`);
     }
+  },
+  'assembly symbol and grid colors reuse independent front and back meshes': async t => {
+    await t.open(); await t.act('newProject');
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers, embedded = newLabel();
+      Object.assign(d, { columns:2, rows:1, slotCount:1, handle:'none', antiTipGuides:false });
+      embedded.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      embedded.symbol.style = 'twotone';
+      embedded.arr.rows = [row(symItem()), row({ t:'grid', codes:['NEO'], cols:1, rarity:'C', style:'twotone', slot:2, slot2:3 })];
+      const projectId = activeDesignId('label'), projectLabel = projectDesign('label'), divider = projectDesign('divider');
+      projectLabel.arr.rows = [row({ t:'symbol', src:'set', set:'NEO', rarity:'C', style:'twotone', slot:2, slot2:3 })];
+      divider.div.back.mode = 'flush';
+      divider.arr.rows = [row({ t:'grid', codes:['NEO'], cols:1, rarity:'C', style:'twotone', slot:2, slot2:3 })];
+      d.labels = [{ label:embedded }, { labelId:projectId }];
+      syncDrawerDepth(d);
+      const original = buildDrawerSystem, signal = new AbortController().signal, seq = BUILD_SEQ;
+      let builds = 0;
+      buildDrawerSystem = async (...args) => { builds++; return original(...args); };
+      try {
+        drawerPreviewCache = null;
+        const first = await buildPreviewDrawer(doc, seq, signal), meshes = first.meshes.slice();
+        Object.assign(embedded.symbol, { slot:3, slot2:4 });
+        Object.assign(embedded.arr.rows[1].items[0], { slot:5, slot2:6 });
+        delete projectLabel.arr.rows[0].items[0].slot;
+        projectLabel.arr.rows[0].items[0].slot2 = 5;
+        Object.assign(divider.arr.rows[0].items[0], { slot:6, slot2:7 });
+        const reused = await buildPreviewDrawer(doc, seq, signal), afterReuse = builds;
+        const keys = ['label-1-symbol', 'label-1-symbol2', 'label-1-grid_1_0', 'label-1-grid_1_0_2',
+          'label-2-sym_0_0', 'label-2-sym_0_0_2', 'divider-1-grid_0_0', 'divider-1-grid_0_0_2',
+          'divider-1-grid_0_0_b', 'divider-1-grid_0_0_2_b'];
+        const slots = keys.map(key => [reused.meshes.find(mesh => mesh.key === key)?.slot,
+          reused.parts.find(part => part.key === key)?.slot]);
+        const sameMeshes = first === reused && meshes.every((mesh, i) => reused.meshes[i] === mesh);
+        drawerPreviewCache = null; drawerLabelCache = null; drawerDividerCache = null;
+        const fresh = await buildPreviewDrawer(doc, seq, signal);
+        const equal = reused.meshes.length === fresh.meshes.length && reused.meshes.every((mesh, i) => {
+          const other = fresh.meshes[i];
+          return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+            mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+            mesh.idx.every((value, j) => value === other.idx[j]);
+        });
+        embedded.symbol.style = 'silhouette';
+        const changed = await buildPreviewDrawer(doc, seq, signal);
+        return { afterReuse, slots, sameMeshes, equal, changed:changed !== fresh, builds };
+      } finally {
+        buildDrawerSystem = original;
+        drawerPreviewCache = null;
+      }
+    });
+    t.eq(result.afterReuse, 1, 'independent symbol and grid color changes do not rebuild');
+    t.eq(result.slots, [[3,3], [4,4], [5,5], [6,6], [2,2], [5,5], [6,6], [7,7], [6,6], [7,7]]);
+    t.ok(result.sameMeshes && result.equal, 'reused front and back meshes match a fresh printable build');
+    t.ok(result.changed && result.builds === 3, 'a symbol style change rebuilds the assembly');
   },
   'repeated material and visibility updates release removed resources': async t => {
     await t.open();
