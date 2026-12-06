@@ -1,0 +1,147 @@
+# Geometry performance investigation
+
+This is an interim report. The complete requirements and open work are tracked in
+[implementation progress](IMPLEMENTATION_PROGRESS.md). Specification:
+[Forge geometry performance](https://github.com/Shwhat/Agents/blob/09818859522960046ffda697988025de738ebfdc/specifications/ManaWorks/FORGE-GEOMETRY-PERFORMANCE-SPEC.md).
+
+## Measured baseline
+
+On Windows 10 Pro, Intel i9-10900K, 32 GB RAM, Node 24.18.0 and headless
+Chromium using SwiftShader, the benchmark suite uses a 1500 x 900 viewport,
+the fixture library and baseline revision `fb607137321849af2b989b87ae2f7f0c6a9a24f4`.
+Times are single samples and are not statistically robust. They include the
+specified generation work but do not measure display FPS, GPU memory, frame
+passes, input responsiveness or end-to-end export.
+
+| Scenario | Printable triangles | Indexed vertices | Generation |
+| --- | ---: | ---: | ---: |
+| Rectangular solid | 12 | 8 | 0.2 ms |
+| Blank label | 12 | 8 | 0.5 ms |
+| Text label, "Example label" | 10,116 | 5,072 | 36.6 ms |
+| Arcane Core SVG label | 164 | 80 | 1.9 ms |
+| One default drawer | 13,852 | 6,576 | 294.2 ms |
+| One default drawer, two magnet pairs | 13,900 | 6,608 | 242.0 ms |
+| Default 2 x 2 drawer system | 54,876 | 26,032 | 771.4 ms |
+| 2 x 2 with four identical text labels | 95,340 | 46,320 | 892.1 ms |
+
+These are sums of indexed printable mesh triangles, not unique geometry,
+instanced triangles or GPU submissions. The four-label example includes
+30,136 handle triangles, 23,920 tray triangles, and 40,464 label triangles.
+The label's text and its matching inlay pocket both have detailed outlines.
+Text flattening samples every quadratic curve eight times and every cubic
+curve ten times, regardless of curve size or curvature; the resulting outline
+is used for both printable text and its pocket. This explains part of the
+text's complexity but is not yet a validated tessellation-error bound.
+The one-drawer example has 132 additional preview-only triangles; the 2 x 2
+example has 528. Default features include slots and shaped handles, so these
+are not simple boxes. Generation stages, overlap, degenerate geometry and
+per-pass submissions still require profiling.
+
+An additional instrumented 2 x 2 build, run concurrently with other tests,
+took 830.6 ms: detailed tray construction 20.5 ms, front-wall trim 16.2 ms,
+and the shaped-front/handle worker 784.6 ms including startup and messaging.
+These stages do not include every operation, and worker time includes more
+than Boolean computation. The worker's handle fillet uses 16 sampled layers
+and 48-segment round offsets, followed by hulls and Boolean unions.
+
+An indexed-face scan of that build found no duplicate faces with identical
+vertex indices. It counted eight housing faces and 880 handle faces with
+cross-product magnitude below `1e-10` square mm, a near-zero-area test on
+Float32 positions, not proof that deleting those faces is safe. Coincident
+faces with different indices and overlapping volumes were not checked.
+Inspected near-zero examples contain distinct vertex indices with identical
+Float32 positions, including on the housing and worker-shaped handles. A
+stage probe found zero such handle faces before shaping and 880 afterward.
+The eight housing faces appeared during the anti-tip guide operation. The
+separately displayed default drawer preview reported 44 draw calls, 42,064
+triangles in the last renderer frame and 44 active renderer geometries. That
+viewport is not the 2 x 2 model used for the stage profile.
+
+An experimental exact-Float32-position weld on that 2 x 2 output collapsed
+878 handle faces and eight housing faces. The four welded handles and housing
+had zero invalid indexed edges and zero winding errors in `meshTopology`.
+Two other handle faces still met the near-zero-area threshold. This probe
+does not modify exported geometry and is not proof of watertightness in a
+slicer, Boolean equivalence, or manufacturing validity.
+
+The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
+uses `performance.now()` around generation and triangulation; it measures a
+real Properties-panel color interaction with a wall clock. It does not impose
+timing assertions. Stage and indexed-face probes are also reported. Local
+dependencies, concurrent work and browser selection affect results.
+
+## Confirmed update path
+
+Originally, a property commit renders the interface and schedules a build.
+The whole drawer document and dependent label and divider documents form the
+preview cache key. Changing a filament slot therefore misses the cache and
+rebuilds the drawer system, including unchanged geometry. The renderer is
+event-driven, but `draw3D` reconstructs scene meshes and materials and turns
+new indexed meshes into non-indexed geometry with flat normals. Orbit controls
+request a redraw without rebuilding the model. Drawer shaping already uses a
+cancellable worker; other generation remains on the main thread.
+
+```mermaid
+flowchart LR
+    A[Property commit] --> B[Render controls]
+    B --> C[Schedule build]
+    C --> D[Whole document cache]
+    D -->|changed color| E[Build drawer system]
+    E --> F[Recreate scene meshes and materials]
+    F --> G[Render]
+```
+
+The current partial change excludes only verified appearance fields from the
+drawer geometry key, updates filament metadata on cached parts and meshes,
+and reuses scene objects, materials and cached preview geometry. Repeated
+identical label documents are
+generated once within a single drawer build and independently copied for
+placement. Cache entries are not retained after that build and asset failures
+are not cached. A separate bounded, single-entry shaping cache compares the
+complete drawer settings, dimensions, shape descriptors and input mesh data.
+It reuses the worker's exact results when those inputs match, including after
+a project-label edit. One separately cached tray template skips tray
+generation and front-wall trimming when the complete drawer settings and
+dimensions match. Placed trays still have independent arrays. Other
+components are still rebuilt.
+
+```mermaid
+flowchart LR
+    A[Property commit] --> B[Schedule build]
+    B --> C[Drawer geometry key]
+    C -->|appearance only| D[Update slots and reuse meshes]
+    C -->|geometry change| E[Build drawer system]
+    E --> F[Reuse identical label templates in this build]
+    E --> I[Reuse matching worker output]
+    E --> J[Reuse matching tray template]
+    D --> G[Update scene materials and render]
+    F --> G
+    I --> G
+    J --> G
+```
+
+For the same 2 x 2 repeated-label setup, a single local sample changed from
+four label generations and 892.1 ms to one generation and 795.0 ms, without
+changing the 95,340 printable triangles. A handle-color interaction in the
+default drawer UI changed from one system rebuild, zero retained mesh objects
+and 1,043 ms to zero system rebuilds, 22 retained mesh objects and 466 ms.
+This wall-clock interaction includes automation and UI work, and does not
+establish a latency distribution. After the subsequent scene object reuse
+change, a further sample was 368 ms with zero system rebuilds and all 22
+mesh objects retained. The under-100-ms target is not established.
+
+For a 1 x 2 assembly after editing an assigned project label, a local
+single-sample comparison measured 87 ms with the shaping cache and 445 ms
+with a forced cache miss. This measures a direct model build, not a complete
+UI interaction. The fresh comparison changed only magnet visibility, which
+is part of the conservative cache key but not the shaping operation; the
+regression test compares resulting shaped meshes byte for byte.
+After adding the tray cache, another single sample measured 56 ms for reuse
+and 463 ms for the conservative cache misses. Both tray generation and worker
+shaping are reused in the first measurement, so this does not isolate the
+tray cache's contribution.
+
+Remaining work includes the rest of the dependency graph, distinct preview
+and manufacturing quality with a defensible accuracy bound, geometry-stage
+profiling and optimization, diagnostics, comprehensive repeatable benchmarks,
+memory lifecycle checks, export validation and the full acceptance audit.

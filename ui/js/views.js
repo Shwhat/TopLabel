@@ -19,16 +19,33 @@ function scheduleBuild() {
   clearTimeout(buildTimer); buildTimer = setTimeout(runBuild, 40);
 }
 let drawerPreviewCache = null;
+function applyDrawerSlots(model, d) {
+  model.drawerSlot = d.drawerSlot;
+  model.housingSlot = d.housingSlot;
+  model.handleSlot = d.handleSlot;
+  for (const part of model.parts.concat(model.meshes)) {
+    if (part.role === 'housing') part.slot = d.housingSlot;
+    else if (part.role === 'handle') part.slot = d.handleSlot;
+    else if (['tray', 'front', 'holder'].includes(part.role)) part.slot = d.drawerSlot;
+  }
+}
 async function buildPreviewDrawer(doc, seq, signal) {
   const project = PROJECT, labels = projectLabelDocs(doc);
   const divider = doc.drawers.slotCount ? clone(projectDesign('divider')) : null;
-  const key = JSON.stringify([doc, labels, divider]);
+  const geometryDoc = clone(doc);
+  for (const field of ['drawerSlot', 'housingSlot', 'handleSlot', 'cardImage', 'sleeveColor',
+    'cardOpacity', 'sleeveOpacity', 'toploaderOpacity', 'showMagnets']) delete geometryDoc.drawers[field];
+  const key = JSON.stringify([geometryDoc, labels, divider]);
   if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&
-      drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.key === key) return drawerPreviewCache.model;
+      drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.failures === assetLoadFailures && drawerPreviewCache.key === key) {
+    validateDrawerSystem(doc.drawers);
+    applyDrawerSlots(drawerPreviewCache.model, doc.drawers);
+    return drawerPreviewCache.model;
+  }
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const model = await buildDrawerSystem(doc, labels, divider, signal);
   if (!signal.aborted && seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS && failures === assetLoadFailures)
-    drawerPreviewCache = { project, library, uploads, key, model };
+    drawerPreviewCache = { project, library, uploads, failures, key, model };
   return model;
 }
 async function runBuild() {
@@ -245,7 +262,12 @@ function paint3D() { if (!V3.renderer) return; V3.scene.background = new THREE.C
 let previewGeometries = new Map();
 function draw3D() {
   init3D(); if (!V3.renderer) return;
-  for (const c of [...V3.group.children]) { V3.group.remove(c); c.material.dispose(); }
+  const previous = new Map();
+  for (const child of V3.group.children) {
+    const mesh = child.userData.previewMesh;
+    if (!previous.has(mesh)) previous.set(mesh, []);
+    previous.get(mesh).push(child);
+  }
   const geometries = new Map();
   for (const m of VIEW_MESHES) {
     const layer=previewLayerKey(m);
@@ -288,8 +310,26 @@ function draw3D() {
     }
     const cardColor = m.cardSurface === 'card' ? (texture?'#ffffff':'#bd9b67')
       : m.cardSurface === 'sleeve' ? VIEW_DOC.drawers.sleeveColor : m.cardSurface === 'sleeve-film' ? '#ffffff' : '#cbddeb';
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
-    const mesh = new THREE.Mesh(ng, mat); mesh.userData.key = m.key; mesh.userData.previewSource = m.previewSource || m; mesh.userData.previewOffset = m.previewOffset || [0,0,0]; V3.group.add(mesh);
+    const options = { color: new THREE.Color(m.role==='magnet-preview'?'#b9c9d4':m.role==='cavity-preview'?'#ff3030':m.role==='card-preview'?cardColor:slotColor(m.slot)), map:texture, roughness: 0.62, metalness: m.role==='magnet-preview' ? 0.65 : 0.05, transparent:opacity<1, opacity, depthWrite:opacity>=1, polygonOffset:m.role==='handle', polygonOffsetFactor:-1, polygonOffsetUnits:-1 };
+    const candidates = previous.get(m);
+    const mesh = candidates?.shift();
+    if (mesh) {
+      const material = mesh.material;
+      const needsUpdate = material.map !== options.map || material.transparent !== options.transparent;
+      material.setValues(options);
+      if (needsUpdate) material.needsUpdate = true;
+    } else {
+      const child = new THREE.Mesh(ng, new THREE.MeshStandardMaterial(options));
+      child.userData.key = m.key;
+      child.userData.previewMesh = m;
+      child.userData.previewSource = m.previewSource || m;
+      child.userData.previewOffset = m.previewOffset || [0,0,0];
+      V3.group.add(child);
+    }
+  }
+  for (const children of previous.values()) for (const child of children) {
+    V3.group.remove(child);
+    child.material.dispose();
   }
   for (const [mesh, geometry] of previewGeometries) {
     if (!geometries.has(mesh)) geometry.dispose();

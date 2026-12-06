@@ -101,7 +101,10 @@ function previewPlacement(model, d, index, settings) {
 const PREVIEW_TRANSFORMS = new WeakMap();
 function positionPreviewMesh(source, y, z) {
   const cached = PREVIEW_TRANSFORMS.get(source);
-  if (cached && cached.y === y && cached.z === z) return cached.mesh;
+  if (cached && cached.y === y && cached.z === z) {
+    cached.mesh.slot = source.slot;
+    return cached.mesh;
+  }
   const pos = new Float32Array(source.pos);
   for (let i = 0; i < pos.length; i += 3) {
     pos[i + 1] += y;

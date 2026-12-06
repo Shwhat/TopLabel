@@ -1,5 +1,30 @@
 # ManaWorks Forge implementation progress
 
+## Geometry performance specification (2026-12-05)
+
+Source: [Forge geometry performance specification at 09818859522960046ffda697988025de738ebfdc](https://github.com/Shwhat/Agents/blob/09818859522960046ffda697988025de738ebfdc/specifications/ManaWorks/FORGE-GEOMETRY-PERFORMANCE-SPEC.md).
+Guidance and skills refreshed at `ffdbe2b8b2e718d4edc3f4f98b3d3ed19f8134a1`: autonomous-development, software-audit, release-management, program-about-guide, technical-documentation and program-build-workflow. The assigned specification's blob is unchanged at that revision.
+Baseline: TopLabel `fb607137321849af2b989b87ae2f7f0c6a9a24f4`. Work is isolated from the original checkout's uncommitted changes.
+
+| ID | Requirement and acceptance | Dependencies | Status | Implementation and evidence / blocker |
+| --- | --- | --- | --- | --- |
+| GP-01 | Profile triangle counts, generation stages and expensive operations; establish root causes | None | IN PROGRESS | [Interim measurements](GEOMETRY_PERFORMANCE.md) include stage timings, near-zero-area/index-duplicate probes and an experimental exact-position weld; detailed per-pass, coincident-face and overlap analysis remains. |
+| GP-02 | Trace input, rebuilding, rendering, buffers, disposal and background lifecycle | None | IN PROGRESS | `render()` schedules builds; prior whole-document cache invalidated on slot edits; renderer now reuses scene objects for retained mesh identities. Further lifecycle profiling remains. |
+| GP-03 | Apply dependency-based updates for materials, camera, text, magnets, dimensions, positions, quantity, export and preferences; preserve real dependencies | GP-01, GP-02 | IN PROGRESS | Drawer appearance changes reuse geometry; unchanged worker inputs reuse shaped fronts and handles on label edits; matching settings reuse one tray template. `37-drawer-color-cache.mjs`, `37-drawer-worker.mjs` and `37-repeated-labels.mjs` verify reuse and invalidation. Other components and adjustments still rebuild. |
+| GP-04 | Evaluate separate preview and export representations, explicit tessellation error and manufacturing fidelity | GP-01 | NOT STARTED | No verification yet. |
+| GP-05 | Optimize excessive geometry, primitives, repeated components and Boolean work without arbitrary decimation | GP-01 | IN PROGRESS | Identical labels reuse generation within one assembly build; `37-repeated-labels.mjs` compares exact meshes and failure retries. Remaining geometry optimization is unimplemented. |
+| GP-06 | Profile main-thread blocking and implement applicable cancellation, batching and on-demand rendering | GP-01, GP-02 | IN PROGRESS | The existing renderer is event-driven and the shape worker supports cancellation. A 4 x 4 build allowed a nominal 50 ms timer to fire after 205 ms in a local run, missing the input-response target. Other stages and interactions need profiling and improvement. |
+| GP-07 | Optional diagnostics with counts, times, causes, cache, rendering and available memory estimates | GP-01, GP-02 | NOT STARTED | No verification yet. |
+| GP-08 | Repeatable before/after benchmarks for all eight specified scenarios and interactions | GP-01 | IN PROGRESS | Partial single-sample results and limitations in [the investigation](GEOMETRY_PERFORMANCE.md); FPS, memory, full interaction and reproducibility coverage remain. |
+| GP-09 | Verify performance targets, no unbounded growth, manufacturing validity and project compatibility | GP-03 through GP-08 | NOT STARTED | No verification yet. |
+| GP-10 | Automated regressions for dependencies, budgets, resources, export accuracy, compatibility and stale results | GP-03 through GP-06 | IN PROGRESS | Full `npm test` passed 222 tests on `c4afe3f`; `npm test -- 37-` passed 18. Go tests and vet passed. The worker suite includes input-mesh invalidation coverage. Full specified coverage remains. |
+| GP-11 | Record actual architecture, root causes, benchmark methodology, before/after results, limitations and pipeline diagrams; update changelog and guide | GP-01 through GP-10 | IN PROGRESS | Interim report and guide updated; complete results and architecture audit remain. |
+| GP-12 | Full audit, tests, commit, push, PR and merge only after required checks and approvals | GP-01 through GP-11 | IN PROGRESS | Initial checkpoint committed and pushed to [draft PR #46](https://github.com/Shwhat/TopLabel/pull/46); full scope is not ready to merge. |
+
+### Current state / next action
+
+On branch `perf/forge-geometry-20261205`, extend the exact-position weld experiment to Boolean and export validity across handle styles before considering a production change, and implement selective component invalidation beyond the current caches. Do not remove faces without proving manifold and manufacturing validity. Complete all still-open specification requirements before merge. The original checkout is dirty; do not overwrite or incorporate its unrelated changes. The session-local Go toolchain was restored from the existing archive after baseline `npm test -- 00-static` failed because Go was absent from PATH. The full browser suite passed on `c4afe3f`; rerun it after further code changes.
+
 The pinned source is [Shwhat/Agents at 23fa66b20d3cc20b1913d4e87d0d120148db4017](https://github.com/Shwhat/Agents/tree/23fa66b20d3cc20b1913d4e87d0d120148db4017). This implementation follows `REBRAND-SPEC.md`, `BRAND.md`, `PLATFORM-DIRECTION.md`, the rebrand prompt, and the ManaWorks branding, 3D-printable SVG, and engineering drawings skills at that revision. The baseline is TopLabel main at `967699e`, which includes the custom drawing package changes.
 
 | ID | Scope and acceptance | Status | Implementation and evidence |

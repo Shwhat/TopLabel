@@ -1,4 +1,66 @@
 export const tests = {
+  'unchanged shaping inputs reuse worker output after a label edit': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns: 2, rows: 1, slotCount: 0 });
+      d.labels = [{ labelId: 'label' }, { labelId: 'label' }];
+      syncDrawerDepth(d);
+      const label = newLabel();
+      label.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'First' }], slot: 2 })];
+      const OriginalWorker = window.Worker;
+      let workers = 0;
+      window.Worker = class extends OriginalWorker {
+        constructor(...args) { super(...args); workers++; }
+      };
+      const shaped = model => model.meshes.filter(m => /^(front|holder|handle)-\d+$/.test(m.key) || m.role === 'housing');
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) => {
+        const other = right[i];
+        return mesh.key === other.key && mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => value === other.pos[j]) && mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      try {
+        let start = performance.now();
+        const first = await buildDrawerSystem(doc, { label });
+        const firstMs = performance.now() - start;
+        const updated = clone(label);
+        updated.arr.rows[0].items[0].lines[0].text = 'Changed label';
+        start = performance.now();
+        const second = await buildDrawerSystem(doc, { label: updated });
+        const reusedMs = performance.now() - start;
+        const afterReuse = workers;
+        const changedLabels = first.meshes.filter(m => m.role === 'label').reduce((n, m) => n + m.idx.length, 0) !==
+          second.meshes.filter(m => m.role === 'label').reduce((n, m) => n + m.idx.length, 0);
+        const distinctArrays = shaped(first).every((m, i) => m.pos !== shaped(second)[i].pos && m.idx !== shaped(second)[i].idx);
+        d.showMagnets = !d.showMagnets;
+        start = performance.now();
+        const fresh = await buildDrawerSystem(doc, { label: updated });
+        const freshMs = performance.now() - start;
+        const afterInvalidation = workers;
+        const originalShape = drawerShapeEdges;
+        try {
+          drawerShapeEdges = async (model, ...args) => {
+            const handle = model.meshes.find(m => m.role === 'handle');
+            for (let i = 0; i < handle.pos.length; i += 3) handle.pos[i] += 0.1;
+            return originalShape(model, ...args);
+          };
+          await buildDrawerSystem(doc, { label: updated });
+        } finally {
+          drawerShapeEdges = originalShape;
+        }
+        return { afterReuse, afterInvalidation, afterMeshChange: workers, changedLabels, distinctArrays, firstMs, reusedMs, freshMs,
+          same: same(shaped(first), shaped(second)) && same(shaped(second), shaped(fresh)),
+          warnings: JSON.stringify(second.warnings) === JSON.stringify(fresh.warnings) };
+      } finally {
+        window.Worker = OriginalWorker;
+      }
+    });
+    t.eq([result.afterReuse, result.afterInvalidation], [1, 2], 'reuse only when all worker inputs match');
+    t.eq(result.afterMeshChange, 3, 'changed input mesh invalidates worker output');
+    t.ok(result.changedLabels, 'label geometry reflects the edit');
+    t.ok(result.same && result.distinctArrays && result.warnings, 'cached output matches independent worker output');
+    console.log(`        label update: reused ${Math.round(result.reusedMs)} ms, fresh ${Math.round(result.freshMs)} ms`);
+  },
   'worker preserves shaped meshes and keeps the main thread responsive': async t => {
     await t.open();
     const result = await t.eval(async () => {

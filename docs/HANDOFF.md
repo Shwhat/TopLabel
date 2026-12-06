@@ -1,6 +1,19 @@
 # ManaWorks Forge handoff
 
-Version 0.33.0 is in review.
+Version 0.33.1 is under development. The geometry performance specification is
+not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
+and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
+remaining requirements and the next action.
+
+## Drawer preview performance in 0.33.1
+
+Drawer filament and card appearance changes reuse the existing preview model.
+Identical assigned label designs reuse label mesh generation within one drawer
+build; each placed label has independent arrays. Manufacturing resolution is
+unchanged. Shaped-front and handle worker results are reused only when every
+input setting, descriptor and mesh matches. This is a partial optimization,
+not a complete dependency graph. A single tray template is also reused when
+all drawer settings and dimensions match, with independent placed mesh arrays.
 
 ## Guidance migration (2026-12-04)
 
