@@ -616,6 +616,8 @@ async function blendDrawerHousingEdges(model, d, dims, edge) {
     }
   }
 }
+const drawerNeedsHousingShaping = (d, live) =>
+  d.frontOverlap && d.alignFront && d.recessFront && d.recessFrame && live[0].corner > 0;
 // Shapes the front edges and corners, adds the handle fillets, and rounds the housing recess corners to match.
 async function drawerShapeEdgesLocal(model,d,dims,shapes) {
   const fillet=!hasPrintedDrawerHandle(d)?0:Number(d.handleFillet), live=shapes.filter(Boolean);
@@ -659,7 +661,7 @@ async function drawerShapeEdgesLocal(model,d,dims,shapes) {
         drawerSolidToMesh(m,keep(solid.add(keep(keep(M.union(layers)).intersect(clip)))));
       }
     }
-    if(d.frontOverlap&&d.alignFront&&d.recessFront&&d.recessFrame&&live[0].corner>0) {
+    if(drawerNeedsHousingShaping(d,live)) {
       const R=live[0].corner+d.frontGap, T=d.frontThickness, wall=dims.housingWall;
       for(const m of model.meshes.filter(m=>m.role==='housing')) {
         const single=m.key==='housing', index=single?0:Number(m.key.split('-')[1])-1, cols=single?d.columns:1, rows=single?d.rows:1;
@@ -746,7 +748,8 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
   const live=shapes.filter(Boolean);
   if(signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
   if(!live.length || (!live[0].edge && !live[0].corner && (!hasPrintedDrawerHandle(d) || !Number(d.handleFillet)))) return;
-  const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || m.role==='housing');
+  const shapeHousing=drawerNeedsHousingShaping(d,live);
+  const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || (shapeHousing&&m.role==='housing'));
   const key=JSON.stringify([DRAWER_SHAPING_FIELDS.map(field=>d[field]),dims,shapes]);
   if(drawerShapeCache && drawerShapeCache.key===key && sameDrawerShapeMeshes(selected,drawerShapeCache.input)) {
     geometryDiagnosticCache('shaping', true, 'matching settings and input meshes');
@@ -763,7 +766,7 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
     reason='changed: '+changes.join(', ');
   }
   geometryDiagnosticCache('shaping', false, reason);
-  const helpers={hasPrintedDrawerHandle,drawerFrontRing,drawerFrontEnvelope,drawerMeshToSolid,drawerSolidToMesh,drawerFrontBounds,drawerShapeEdgesLocal};
+  const helpers={hasPrintedDrawerHandle,drawerFrontRing,drawerFrontEnvelope,drawerMeshToSolid,drawerSolidToMesh,drawerFrontBounds,drawerNeedsHousingShaping,drawerShapeEdgesLocal};
   const result=await drawerGeometryWorker(helpers,async ({meshes,d,dims,shapes})=>{
     const model={meshes,warnings:[]};
     await drawerShapeEdgesLocal(model,d,dims,shapes);

@@ -210,6 +210,60 @@ export const tests = {
     t.ok(result.labelChanged && result.equal && result.warnings, 'updated printable meshes match a fresh build');
     console.log(`        embedded label update: reused ${Math.round(result.reusedMs)} ms, fresh ${Math.round(result.freshMs)} ms`);
   },
+  'magnet diameter changes reuse unaffected front and handle shaping': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns:1, rows:1, magnetCount:2, labelMode:'none' });
+      syncDrawerDepth(d);
+      const OriginalWorker = window.Worker;
+      let workers = 0;
+      window.Worker = class extends OriginalWorker {
+        postMessage(input) { if (input.shapes) workers++; return super.postMessage(input); }
+      };
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) => {
+        const other = right[i];
+        return mesh.key === other.key && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => Object.is(value, other.pos[j])) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      try {
+        drawerShapeCache = null;
+        const first = await buildDrawerSystem(doc);
+        d.magnetDiameter += 1;
+        const started = performance.now(), updated = await buildDrawerSystem(doc);
+        const reusedMs = performance.now() - started, afterUpdate = workers;
+        drawerShapeCache = null;
+        const freshStarted = performance.now(), fresh = await buildDrawerSystem(doc);
+        const freshMs = performance.now() - freshStarted, afterFresh = workers;
+        const priorHousing = first.meshes.filter(mesh => mesh.role === 'housing');
+        const updatedHousing = updated.meshes.filter(mesh => mesh.role === 'housing');
+        Object.assign(d, { autoEdges:false, frontEdge:'round', frontEdgeSize:0.5,
+          frontCornerRadius:0.5, recessFront:true, recessFrame:true });
+        syncDrawerDepth(d);
+        drawerShapeCache = null;
+        const recessedFirst = await buildDrawerSystem(doc), beforeRecessedEdit = workers;
+        d.magnetDiameter += 1;
+        const recessedUpdated = await buildDrawerSystem(doc), afterRecessedEdit = workers;
+        drawerShapeCache = null;
+        const recessedFresh = await buildDrawerSystem(doc);
+        return { afterUpdate, afterFresh, reusedMs, freshMs, housingChanged:!same(priorHousing, updatedHousing),
+          equal:same(updated.meshes, fresh.meshes),
+          warnings:JSON.stringify(updated.warnings) === JSON.stringify(fresh.warnings),
+          recessedInvalidated:afterRecessedEdit === beforeRecessedEdit + 1,
+          recessedHousingChanged:!same(recessedFirst.meshes.filter(mesh => mesh.role === 'housing'),
+            recessedUpdated.meshes.filter(mesh => mesh.role === 'housing')),
+          recessedEqual:same(recessedUpdated.meshes, recessedFresh.meshes) &&
+            JSON.stringify(recessedUpdated.warnings) === JSON.stringify(recessedFresh.warnings) };
+      } finally { window.Worker = OriginalWorker; drawerShapeCache = null; }
+    });
+    console.log(`        magnet diameter profile ${JSON.stringify(result)}`);
+    t.eq([result.afterUpdate, result.afterFresh], [1, 2], 'only a forced miss reshapes unaffected front and handle meshes');
+    t.ok(result.housingChanged && result.equal && result.warnings, 'changed magnet hosts match a fully fresh build');
+    t.ok(result.recessedInvalidated && result.recessedHousingChanged && result.recessedEqual,
+      'a shaped recessed housing remains a dependency and matches a fresh build');
+  },
   'unchanged shaping inputs reuse worker output after a label edit': async t => {
     await t.open();
     const result = await t.eval(async () => {

@@ -103,6 +103,17 @@ same two avoided constructions and identical meshes and warnings. These
 headless samples do not establish
 end-to-end interaction or representative-hardware performance.
 
+In a single-drawer, two-magnet fixture, changing magnet diameter regenerated
+the cavity hosts and unnecessarily reran front and handle shaping because the
+housing was always part of the shaping cache input. One headless pre-change
+sample took 319.4 ms for the update. After restricting that input to housing
+that actually needs shaping, three samples took 101.8, 108.2 and 100.0 ms and did not
+start a shaping worker; a forced fresh shape took 223.1, 225.5 and 220.4 ms after
+the tray was already warm. These are isolated samples, not input-to-display
+latency. Updated printable meshes and warnings matched the forced-fresh build.
+A framed recessed housing with shaped corners still invalidated and matched a
+fresh build after the same magnet adjustment.
+
 For a row-based assembly label with no text and a divider whose text has an
 explicit slot, changing their unused default text slots caused no assembly
 rebuild in the regression test. Adding text without an explicit slot rebuilt

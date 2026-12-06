@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.16 (unreleased): Magnet adjustment performance
+
+- Reuse unaffected front and handle shaping when changing magnet cavities.
+
 ## 0.33.15 (unreleased): Label title changes
 
 - Avoid rebuilding label and divider geometry when changing a title while a set is selected.
