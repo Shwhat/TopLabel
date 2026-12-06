@@ -123,6 +123,43 @@ export const tests = {
       'text geometry exercises the measured polygon operations');
     console.log('        POLYGON_TIMING_BENCHMARK ' + JSON.stringify(samples));
   },
+  'label color input reports post-render frame opportunities': async t => {
+    await t.open();
+    await t.eval(() => {
+      const originalPreview = buildPreviewLabel, originalDraw = draw3D;
+      window.frameBenchmark = { force: false, start: null, target: null, samples: [] };
+      buildPreviewLabel = async (...args) => {
+        if (window.frameBenchmark.force) labelPreviewCaches.clear();
+        return originalPreview(...args);
+      };
+      document.addEventListener('change', event => {
+        if (event.target.matches('#props [data-p="base.slot"]')) {
+          window.frameBenchmark.start = performance.now();
+          window.frameBenchmark.target = Number(event.target.value);
+        }
+      }, true);
+      draw3D = (...args) => {
+        const result = originalDraw(...args), bench = window.frameBenchmark;
+        if (bench.start !== null && !pendingBuild && L.base.slot === bench.target) {
+          const start = bench.start;
+          bench.start = null;
+          requestAnimationFrame(() => requestAnimationFrame(() => bench.samples.push(performance.now() - start)));
+        }
+        return result;
+      };
+    });
+    const report = {};
+    for (const mode of ['cached', 'forced']) {
+      await t.eval(force => { window.frameBenchmark.force = force; window.frameBenchmark.samples = []; }, mode === 'forced');
+      for (const [index, slot] of (mode === 'cached' ? [2, 1, 2] : [1, 2, 1]).entries()) {
+        await t.prop('base.slot', slot);
+        await t.page.waitForFunction(count => window.frameBenchmark.samples.length >= count, index + 1);
+      }
+      report[mode] = await t.eval(() => window.frameBenchmark.samples);
+    }
+    t.ok(report.cached.every(ms => ms >= 0) && report.forced.every(ms => ms >= 0), 'each input reaches a post-render frame opportunity');
+    console.log('        LABEL_FRAME_OPPORTUNITY_BENCHMARK ' + JSON.stringify(report));
+  },
   'exact-position weld experiment reports handle solid equivalence': async t => {
     await t.open();
     const results = await t.eval(async () => {

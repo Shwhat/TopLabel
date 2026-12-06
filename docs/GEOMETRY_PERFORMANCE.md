@@ -239,6 +239,13 @@ and 7.8 ms total; two differences took 2.8, 3.1 and 3.3 ms total. These
 instrumented local samples are not a before/after comparison and exclude
 other geometry work. Run `npm test -- 32-geometry-benchmark` to repeat them.
 
+For the default open label, a local Chromium run measured from each base-slot
+change event to the second animation-frame callback after its updated 3D draw:
+68.0, 76.5 and 78.8 ms with reuse, versus 157.7, 176.1 and 159.4 ms with the
+preview cache deliberately cleared. These include the debounce and a frame
+opportunity, but do not prove physical display presentation or generalize to
+other hardware. The comparison is part of `32-geometry-benchmark`.
+
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage
 profiling and optimization, more detailed diagnostics, comprehensive repeatable benchmarks,
