@@ -590,7 +590,8 @@ export const tests = {
       label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
       label.symbol.style = 'twotone';
       label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 }),
-        row({ t:'mana', syms:[{ ...newMana('W'), slot:2 }], size:8 })];
+        row({ t:'text', lines:[{ src:'custom', text:'Other' }], slot:4 }),
+        row({ t:'mana', syms:[{ ...newMana('W'), slot:2 }, { ...newMana('U'), slot:4 }], size:8 })];
       render();
     });
     await t.built();
@@ -614,7 +615,8 @@ export const tests = {
       };
     });
     const report = {};
-    for (const key of ['label-1-base', 'label-1-symbol2', 'label-1-text', 'label-1-mana_s2']) {
+    for (const key of ['label-1-base', 'label-1-symbol2', 'label-1-text', 'label-1-text_s4',
+      'label-1-mana_s2', 'label-1-mana_s4']) {
       const samples = {};
       await t.eval(key => { window.assemblyColorBenchmark.key = key; }, key);
       for (const mode of ['cached', 'forced']) {
@@ -623,13 +625,16 @@ export const tests = {
           window.assemblyColorBenchmark.samples = [];
           return window.assemblyColorBenchmark.builds;
         }, mode === 'forced');
-        for (const [index, slot] of (mode === 'cached' ? [1, 3, 1] : [3, 1, 3]).entries()) {
+        const secondGroup = /_s4$/.test(key);
+        const slots = secondGroup ? (mode === 'cached' ? [5, 6, 5] : [6, 5, 6]) :
+          (mode === 'cached' ? [1, 3, 1] : [3, 1, 3]);
+        for (const [index, slot] of slots.entries()) {
           await t.eval(target => {
             const bench = window.assemblyColorBenchmark;
             bench.target = target;
             bench.start = performance.now();
             setPartColor(bench.key, target);
-            bench.key = bench.key.replace(/mana_s\d+$/, `mana_s${target}`);
+            bench.key = bench.key.replace(/(mana|text)_s\d+$/, `$1_s${target}`);
           }, slot);
           await t.page.waitForFunction(count => window.assemblyColorBenchmark.samples.length >= count, index + 1);
         }

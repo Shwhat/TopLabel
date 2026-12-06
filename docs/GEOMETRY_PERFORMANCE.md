@@ -207,9 +207,10 @@ rebuilds the drawer system, including unchanged geometry. The renderer is
 event-driven, but `draw3D` reconstructs scene meshes and materials and turns
 new indexed meshes into non-indexed geometry with flat normals. Orbit controls
 request a redraw without rebuilding the model. Drawer shaping already uses a
-cancellable worker; other generation remained on the main thread. Detailed
-tray perforation preparation, construction and front-wall Boolean trim now
-also run in a cancellable worker. Solid simple trays retain the direct path.
+cancellable worker; other generation remained on the main thread. Simple and
+detailed perforated-tray preparation and construction, detailed-tray
+construction and front-wall Boolean trim now also run in a cancellable worker.
+Solid simple trays retain the direct path.
 
 ```mermaid
 flowchart LR
@@ -359,6 +360,13 @@ measured 79.8, 93.8 and 93.3 ms with assembly reuse versus 241.0, 255.7 and
 247.4 ms with forced cache misses. The reused path made no assembly builds;
 the comparison made three. These are local frame opportunities, not physical
 presentation or general latency guarantees.
+
+With two independent text and mana groups, three actions on the second text
+group reached a second post-render frame opportunity in 78.9, 77.8 and 78.8 ms
+with reuse versus 257.9, 266.6 and 272.3 ms with forced misses. Three actions
+on the second mana group took 94.5, 76.6 and 79.9 ms versus 261.2, 254.3 and
+258.1 ms. Neither reused path rebuilt the assembly; each forced path rebuilt
+three times. These headless proxies are not physical presentation measurements.
 
 For a 4 x 4 drawer system with 27 slots and square floor perforations, a
 10 ms repeating timer recorded a maximum 135 ms callback gap before moving

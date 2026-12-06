@@ -102,7 +102,8 @@ export const tests = {
       label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
       label.symbol.style = 'twotone';
       label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Label' }], slot:2 }),
-        row({ t:'mana', syms:[{ ...newMana('W'), slot:2 }], size:8 })];
+        row({ t:'text', lines:[{ src:'custom', text:'Other' }], slot:4 }),
+        row({ t:'mana', syms:[{ ...newMana('W'), slot:2 }, { ...newMana('U'), slot:4 }], size:8 })];
       divider.arr.rows = [row({ t:'grid', codes:['NEO'], cols:1, rarity:'C', style:'twotone', slot:2, slot2:3 }),
         row({ t:'text', lines:[{ src:'custom', text:'Divider' }], slot:2 }),
         row({ t:'mana', syms:[{ ...newMana('U'), slot:2 }], size:8 })];
@@ -116,8 +117,10 @@ export const tests = {
       window.assemblyColorBefore = { model:MODEL, meshes:MODEL.meshes.slice(), geometries:new Map(previewGeometries) };
     });
     for (const [key, slot, currentKey = key] of [['label-1-base', 7], ['label-1-symbol2', 4], ['label-1-text', 3],
+      ['label-1-text_s4', 5, 'label-1-text_s5'],
       ['divider-1-grid_0_0_2', 5], ['divider-1-text', 3], ['divider-1-base', 4],
-      ['label-1-mana_s2', 3, 'label-1-mana_s3'], ['divider-1-mana_s2', 4, 'divider-1-mana_s4']]) {
+      ['label-1-mana_s2', 3, 'label-1-mana_s3'], ['label-1-mana_s4', 5, 'label-1-mana_s5'],
+      ['divider-1-mana_s2', 4, 'divider-1-mana_s4']]) {
       await t.eval(key => openPartMenu(key, 200, 200), key);
       await t.page.click(`#dropdown [data-part-slot="${slot}"]`); await t.built();
       const result = await t.eval(key => ({
@@ -292,6 +295,67 @@ export const tests = {
     t.eq(result.parts, [[3,3,'Mana, slot 3 1-1'], [4,4,'Mana, slot 4 1-1'], [4,4,'Mana, slot 4 (back) 1-1']]);
     t.ok(result.split && result.splitPart && result.splitCount === 3 && result.merged && result.builds === 4,
       'splitting and merging mana groups rebuilds the assembly');
+  },
+  'assembly multiple text and mana groups reuse geometry only when membership is unchanged': async t => {
+    await t.open(); await t.act('newProject');
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers, label = newLabel();
+      Object.assign(d, { columns:1, rows:1, slotCount:1, handle:'none', antiTipGuides:false });
+      label.arr.rows = [
+        row({ t:'text', lines:[{ src:'custom', text:'First' }], slot:2 }),
+        row({ t:'text', lines:[{ src:'custom', text:'Second' }], slot:3 }),
+        row({ t:'mana', syms:[{ ...newMana('W'), slot:2 }, { ...newMana('U'), slot:3 },
+          { ...newMana('R'), slot:2 }], size:8 })
+      ];
+      const divider = projectDesign('divider');
+      divider.div.back.mode = 'flush';
+      divider.arr.rows = clone(label.arr.rows);
+      d.labels = [{ label }];
+      syncDrawerDepth(d);
+      const original = buildDrawerSystem, signal = new AbortController().signal, seq = BUILD_SEQ;
+      let builds = 0;
+      buildDrawerSystem = async (...args) => { builds++; return original(...args); };
+      try {
+        drawerPreviewCache = null;
+        const first = await buildPreviewDrawer(doc, seq, signal), meshes = first.meshes.slice();
+        for (const design of [label, divider]) {
+          design.arr.rows[0].items[0].slot = 3;
+          design.arr.rows[1].items[0].slot = 2;
+          design.arr.rows[2].items[0].syms[0].slot = 3;
+          design.arr.rows[2].items[0].syms[1].slot = 2;
+          design.arr.rows[2].items[0].syms[2].slot = 3;
+        }
+        const reused = await buildPreviewDrawer(doc, seq, signal), afterReuse = builds;
+        const sameMeshes = first === reused && meshes.every((mesh, i) => reused.meshes[i] === mesh);
+        const keys = ['label-1-text', 'label-1-text_s2', 'label-1-mana_s3', 'label-1-mana_s2',
+          'divider-1-text_b', 'divider-1-text_s2_b', 'divider-1-mana_s3_b', 'divider-1-mana_s2_b'];
+        const slots = keys.map(key => [reused.meshes.find(mesh => mesh.key === key)?.slot,
+          reused.parts.find(part => part.key === key)?.slot]);
+        drawerPreviewCache = null; drawerLabelCache = null; drawerDividerCache = null;
+        const fresh = await buildPreviewDrawer(doc, seq, signal);
+        const equal = reused.meshes.length === fresh.meshes.length && reused.meshes.every((mesh, i) => {
+          const other = fresh.meshes[i];
+          return mesh.key === other.key && mesh.name === other.name && mesh.slot === other.slot &&
+            mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+            mesh.pos.every((value, j) => value === other.pos[j]) && mesh.idx.every((value, j) => value === other.idx[j]);
+        });
+        label.arr.rows[2].items[0].syms[2].slot = 2;
+        const redistributed = await buildPreviewDrawer(doc, seq, signal);
+        label.arr.rows[2].items[0].syms[2].slot = 3;
+        label.arr.rows[1].items[0].slot = 3;
+        const merged = await buildPreviewDrawer(doc, seq, signal);
+        return { afterReuse, sameMeshes, slots, equal, redistributed:redistributed !== fresh,
+          merged:merged !== redistributed, builds };
+      } finally {
+        buildDrawerSystem = original;
+        drawerPreviewCache = null;
+      }
+    });
+    t.eq(result.afterReuse, 1, 'swapping independent group slots reuses the assembly');
+    t.eq(result.slots, [[3,3], [2,2], [3,3], [2,2], [3,3], [2,2], [3,3], [2,2]]);
+    t.ok(result.sameMeshes && result.equal, 'reused front and back groups match fresh printable output');
+    t.ok(result.redistributed && result.merged && result.builds === 4,
+      'changing membership without merging and merging groups each rebuild the assembly');
   },
   'repeated material and visibility updates release removed resources': async t => {
     await t.open();

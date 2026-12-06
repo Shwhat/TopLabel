@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.8 (unreleased): Assembly grouped color performance
+
+- Reuse assembly geometry when changing text or mana colors without changing group membership.
+
 ## 0.33.7 (unreleased): Assembly mana color performance
 
 - Reuse assembly geometry when changing a single mana color group in assigned labels or dividers.

@@ -113,41 +113,41 @@ async function buildPreviewLabel(doc, seq, signal) {
     labelPreviewCaches.set(doc.kind, result);
   return result;
 }
-function drawerSingleTextSlot(label) {
-  const items = (label.arr?.rows || []).flatMap(row => (row.items || []).filter(item => item.t === 'text'));
-  const slots = [...new Set(items.map(item => item.slot || label.text?.slot))];
-  return items.length && slots.length === 1 && Number.isInteger(slots[0]) && slots[0] > 0 ? slots[0] : null;
-}
-function drawerSingleManaSlot(label) {
-  const symbols = (label.arr?.rows || []).flatMap(row => (row.items || [])
-    .filter(item => item.t === 'mana').flatMap(item => item.syms || []));
-  const slots = [...new Set(symbols.map(symbol => symbol.slot))];
-  return symbols.length && slots.length === 1 && Number.isInteger(slots[0]) && slots[0] > 0 ? slots[0] : null;
+function drawerLabelColorGroups(label) {
+  const items = (label.arr?.rows || []).flatMap(row => row.items || []);
+  const text = items.filter(item => item.t === 'text');
+  const mana = items.filter(item => item.t === 'mana').flatMap(item => item.syms || []);
+  const groups = values => {
+    const slots = [...new Set(values)];
+    return slots.length && slots.every(slot => Number.isInteger(slot) && slot > 0) ? slots : null;
+  };
+  return { text, mana, textSlots:groups(text.map(item => item.slot || label.text?.slot)),
+    manaSlots:groups(mana.map(symbol => symbol.slot)) };
 }
 function omitDrawerLabelAppearance(label) {
-  if (!label) return;
+  if (!label) return null;
   if (label.base) delete label.base.slot;
   if (label.symbol) { delete label.symbol.slot; delete label.symbol.slot2; }
-  const singleTextSlot = drawerSingleTextSlot(label);
-  const singleManaSlot = drawerSingleManaSlot(label);
+  const groups = drawerLabelColorGroups(label);
+  const text = groups.textSlots && groups.text.map(item => groups.textSlots.indexOf(item.slot || label.text?.slot));
+  const mana = groups.manaSlots && groups.mana.map(symbol => groups.manaSlots.indexOf(symbol.slot));
+  if (groups.textSlots) {
+    for (const item of groups.text) delete item.slot;
+    if (label.text) delete label.text.slot;
+  }
+  if (groups.manaSlots) for (const symbol of groups.mana) delete symbol.slot;
   for (const row of label.arr?.rows || []) for (const item of row.items || []) {
     if (item.t === 'grid' || (item.t === 'symbol' && !ownSym(item))) {
       delete item.slot; delete item.slot2;
-    } else if (item.t === 'text' && singleTextSlot !== null) delete item.slot;
-    else if (item.t === 'mana' && singleManaSlot !== null)
-      for (const symbol of item.syms || []) delete symbol.slot;
+    }
   }
-  if (singleTextSlot !== null && label.text) delete label.text.slot;
+  return { text, mana };
 }
 function drawerLabelAppearanceSlot(label, key) {
   key = key.replace(/_b$/, '');
   if (key === 'base') return { slot:label.base.slot };
   if (key === 'symbol') return { slot:label.symbol.slot };
   if (key === 'symbol2') return { slot:label.symbol.slot2 };
-  if (key === 'text') {
-    const slot = drawerSingleTextSlot(label);
-    return slot === null ? null : { slot };
-  }
   const match = key.match(/^(?:sym|grid)_(\d+)_(\d+)(_2)?$/);
   if (!match) return null;
   const item = label.arr.rows[Number(match[1])]?.items[Number(match[2])];
@@ -155,15 +155,20 @@ function drawerLabelAppearanceSlot(label, key) {
   const style = symStyle(label, item);
   return { slot:match[3] ? style.slot2 : style.slot };
 }
-function applyDrawerSlots(model, d, labels, divider) {
-  model.drawerSlot = d.drawerSlot;
-  model.housingSlot = d.housingSlot;
-  model.handleSlot = d.handleSlot;
+function drawerAppearanceGroups(d, labels, divider) {
   const labelDocs = d.labels.map(selection => {
     const saved = selection && (selection.label || labels[selection.labelId]);
     return saved ? normalizeLabel(clone(saved)) : null;
   });
   const dividerDoc = divider ? normalizeLabel(clone(divider)) : null;
+  return { labelDocs, dividerDoc, labels:labelDocs.map(doc => doc && drawerLabelColorGroups(doc)),
+    divider:dividerDoc && drawerLabelColorGroups(dividerDoc) };
+}
+function applyDrawerSlots(model, d, labels, divider, previous) {
+  model.drawerSlot = d.drawerSlot;
+  model.housingSlot = d.housingSlot;
+  model.handleSlot = d.handleSlot;
+  const current = drawerAppearanceGroups(d, labels, divider);
   for (const part of model.parts.concat(model.meshes)) {
     if (part.role === 'housing') part.slot = d.housingSlot;
     else if (part.role === 'handle') part.slot = d.handleSlot;
@@ -171,20 +176,30 @@ function applyDrawerSlots(model, d, labels, divider) {
     else {
       const match = part.key.match(/^(label|divider)-(\d+)-(.+)$/);
       if (match) {
-        const doc = match[1] === 'label' ? labelDocs[Number(match[2]) - 1] : dividerDoc;
+        const index = Number(match[2]) - 1;
+        const doc = match[1] === 'label' ? current.labelDocs[index] : current.dividerDoc;
         if (!doc) throw new Error('A cached drawer label or divider no longer has a matching design.');
-        const mana = match[3].match(/^mana_s\d+(_b)?$/), manaSlot = mana && drawerSingleManaSlot(doc);
-        if (mana && manaSlot !== null) {
-          part.key = `${match[1]}-${match[2]}-mana_s${manaSlot}${mana[1] || ''}`;
-          part.name = part.name.replace(/^Mana, slot \d+/, `Mana, slot ${manaSlot}`);
-          part.slot = manaSlot;
-          continue;
+        const colorPart = match[3].match(/^(text|mana)(?:_s(\d+))?(_b)?$/);
+        if (colorPart) {
+          const before = match[1] === 'label' ? previous.labels[index] : previous.divider;
+          const after = match[1] === 'label' ? current.labels[index] : current.divider;
+          const field = colorPart[1] === 'text' ? 'textSlots' : 'manaSlots';
+          if (before?.[field] && after?.[field]) {
+            const group = before[field].indexOf(part.slot);
+            if (group < 0 || group >= after[field].length) throw new Error('A cached drawer part no longer matches its filament group.');
+            const slot = after[field][group];
+            part.key = `${match[1]}-${match[2]}-${colorPart[1]}${colorPart[2] ? `_s${slot}` : ''}${colorPart[3] || ''}`;
+            part.name = part.name.replace(/^(Text|Mana), slot \d+/, `$1, slot ${slot}`);
+            part.slot = slot;
+            continue;
+          }
         }
         const appearance = drawerLabelAppearanceSlot(doc, match[3]);
         if (appearance) part.slot = appearance.slot;
       }
     }
   }
+  return current;
 }
 async function buildPreviewDrawer(doc, seq, signal) {
   const project = PROJECT, labels = projectLabelDocs(doc);
@@ -193,16 +208,16 @@ async function buildPreviewDrawer(doc, seq, signal) {
   for (const field of ['drawerSlot', 'housingSlot', 'handleSlot', 'cardImage', 'sleeveColor',
     'cardOpacity', 'sleeveOpacity', 'toploaderOpacity', 'showMagnets']) delete geometryDoc.drawers[field];
   const geometryLabels = clone(labels), geometryDivider = divider && clone(divider);
-  geometryDoc.drawers.labels.forEach(selection => { if (selection) omitDrawerLabelAppearance(selection.label); });
-  Object.values(geometryLabels).forEach(omitDrawerLabelAppearance);
-  omitDrawerLabelAppearance(geometryDivider);
+  const embeddedGroups = geometryDoc.drawers.labels.map(selection => selection && omitDrawerLabelAppearance(selection.label));
+  const projectGroups = Object.values(geometryLabels).map(omitDrawerLabelAppearance);
+  const dividerGroups = omitDrawerLabelAppearance(geometryDivider);
   const shortNames = JSON.stringify(SAVED.presets?.shortNames);
-  const key = JSON.stringify([geometryDoc, geometryLabels, geometryDivider, shortNames]);
+  const key = JSON.stringify([geometryDoc, geometryLabels, geometryDivider, shortNames, embeddedGroups, projectGroups, dividerGroups]);
   if (drawerPreviewCache && drawerPreviewCache.project === project && drawerPreviewCache.library === LIB &&
       drawerPreviewCache.uploads === UPLOADS && drawerPreviewCache.failures === assetLoadFailures && drawerPreviewCache.key === key) {
     geometryDiagnosticCache('drawerPreview', true, 'matching document and assets');
     validateDrawerSystem(doc.drawers);
-    applyDrawerSlots(drawerPreviewCache.model, doc.drawers, labels, divider);
+    drawerPreviewCache.groups = applyDrawerSlots(drawerPreviewCache.model, doc.drawers, labels, divider, drawerPreviewCache.groups);
     return drawerPreviewCache.model;
   }
   geometryDiagnosticCache('drawerPreview', false, drawerPreviewCache ? 'document, project or assets changed' : 'empty cache');
@@ -212,7 +227,8 @@ async function buildPreviewDrawer(doc, seq, signal) {
   geometryDiagnosticDuration('drawerGeneration', started);
   if (!signal.aborted && seq === BUILD_SEQ && project === PROJECT && library === LIB && uploads === UPLOADS &&
       failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
-    drawerPreviewCache = { project, library, uploads, failures, key, model };
+    drawerPreviewCache = { project, library, uploads, failures, key, model,
+      groups:drawerAppearanceGroups(doc.drawers, labels, divider) };
   return model;
 }
 async function runBuild() {
