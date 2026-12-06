@@ -83,6 +83,22 @@ difference in the manifold engine. On the local browser run, collapse took
 This is still experimental: only two handle styles were tested, other
 configurations were not validated, and the algorithm is not used in production.
 
+An experimental adaptive text flattener recursively subdivides Bezier curves
+until their control points lie within 0.01 mm of the segment, before polygon
+quantization and later layout transforms. For "Example label 2026" in one
+font, the 7 mm sample fell from 15,332 to 11,164 printable triangles and the
+20 mm sample from 21,428 to 17,044. Their resulting text regions differed
+from the current fixed-sampling output by 0.229 and 0.438 square mm
+respectively. Two more samples used Patrick Hand with synthetic italic and
+250% item scale, and Cinzel Decorative at 0.5 mm with 1000% item scale. Their
+region differences were 2.375 and 1.506 square mm respectively; all four
+candidate meshes had no indexed topology or winding errors. The pre-transform
+0.01 mm deviation can grow to 0.1 mm at 1000% scale even before rounding and
+other effects. This does not establish a final manufacturing error bound:
+bold offsets, rounding, fitting, item scale, other fonts, narrow details and
+exported solids need separate validation. The experiment is test-only and does
+not change preview or export tessellation.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose
