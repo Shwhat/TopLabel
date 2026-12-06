@@ -449,7 +449,7 @@ while the forced path performed three of each.
 Open the application with `?geometryDiagnostics=1`, then call
 `window.forgeGeometryDiagnostics.snapshot()` in the browser console.
 `reset()` clears the counters. The snapshot reports printable triangle and
-vertex totals and per-mesh counts, cache hits and misses with broad causes,
+vertex totals and per-mesh counts, cache hits and misses with causes,
 generation and worker elapsed times, 2D polygon union, difference and
 intersection timings through `clip`, last-frame submissions and draw calls,
 renderer resources, and render CPU time. Buffer byte counts are estimates;
@@ -459,7 +459,10 @@ based on consecutive application paints, not display FPS, and is unavailable
 when the event-driven renderer is idle. Worker times include startup and
 messaging rather than isolating 3D Boolean operations. Polygon timing excludes
 direct Clipper calls, offsets and stroke operations. Diagnostics are disabled
-unless explicitly requested.
+unless explicitly requested. Label and assembly preview misses report up to
+eight changed dependency paths and changed asset references; this comparison
+is performed only when diagnostics are enabled. Other cache causes may be
+broader.
 
 On the baseline machine and viewport described above, the warmed "Example
 label" benchmark at revision `ed0b805` produced 10,116 triangles in 35.2,

@@ -20,6 +20,24 @@ function scheduleBuild() {
 }
 let drawerPreviewCache = null;
 const labelPreviewCaches = new Map();
+function previewCacheMissReason(cached, key, categories, assets) {
+  if (!GEOMETRY_DIAGNOSTICS) return '';
+  if (!cached) return 'empty cache';
+  const changes = [];
+  const visit = (oldValue, newValue, path) => {
+    if (changes.length >= 8 || JSON.stringify(oldValue) === JSON.stringify(newValue)) return;
+    if (oldValue && newValue && typeof oldValue === 'object' && typeof newValue === 'object' &&
+        Array.isArray(oldValue) === Array.isArray(newValue)) {
+      for (const field of new Set([...Object.keys(oldValue), ...Object.keys(newValue)]))
+        visit(oldValue[field], newValue[field], `${path}.${field}`);
+    } else changes.push(path);
+  };
+  const before = JSON.parse(cached.key), after = JSON.parse(key);
+  categories.forEach((name, i) => visit(before[i], after[i], name));
+  for (const [name, changed] of assets) if (changed) changes.push(name);
+  return changes.length ? `changed: ${changes.join(', ')}` :
+    cached.key !== key ? 'document serialization changed' : 'cached warning changed';
+}
 async function buildPreviewLabel(doc, seq, signal) {
   const shortNames = JSON.stringify(SAVED.presets?.shortNames);
   const geometryDoc = clone(doc);
@@ -103,7 +121,10 @@ async function buildPreviewLabel(doc, seq, signal) {
     cached.textSlots = textSlots;
     return cached;
   }
-  geometryDiagnosticCache('labelPreview', false, cached ? 'document or assets changed' : 'empty cache');
+  geometryDiagnosticCache('labelPreview', false, previewCacheMissReason(cached, key,
+    ['document', 'shortNames', 'manaGroups', 'textGroups'],
+    [['library', cached && cached.library !== library], ['uploads', cached && cached.uploads !== uploads],
+      ['assetFailures', cached && cached.failures !== failures]]));
   const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const model = await buildLabel(doc), meshes = partMeshes(model);
   geometryDiagnosticDuration('labelGenerationAndMeshing', started);
@@ -223,7 +244,12 @@ async function buildPreviewDrawer(doc, seq, signal) {
     drawerPreviewCache.groups = applyDrawerSlots(drawerPreviewCache.model, doc.drawers, labels, divider, drawerPreviewCache.groups);
     return drawerPreviewCache.model;
   }
-  geometryDiagnosticCache('drawerPreview', false, drawerPreviewCache ? 'document, project or assets changed' : 'empty cache');
+  geometryDiagnosticCache('drawerPreview', false, previewCacheMissReason(drawerPreviewCache, key,
+    ['document', 'labels', 'divider', 'shortNames', 'embeddedGroups', 'projectGroups', 'dividerGroups'],
+    [['project', drawerPreviewCache && drawerPreviewCache.project !== project],
+      ['library', drawerPreviewCache && drawerPreviewCache.library !== LIB],
+      ['uploads', drawerPreviewCache && drawerPreviewCache.uploads !== UPLOADS],
+      ['assetFailures', drawerPreviewCache && drawerPreviewCache.failures !== assetLoadFailures]]));
   const library = LIB, uploads = UPLOADS, failures = assetLoadFailures;
   const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   const model = await buildDrawerSystem(doc, labels, divider, signal);

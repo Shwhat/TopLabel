@@ -1,6 +1,6 @@
 # ManaWorks Forge handoff
 
-Version 0.33.10 is under development. The geometry performance specification is
+Version 0.33.11 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
@@ -57,7 +57,8 @@ text, layout and style. A separate bounded SVG cache checks symbol and mana
 contents and style. Transformed geometry and exports still regenerate.
 For opt-in diagnostic snapshots, add `?geometryDiagnostics=1` to the URL and
 call `window.forgeGeometryDiagnostics.snapshot()` in the browser console.
-See the investigation for metric limitations.
+Label and assembly preview misses report changed dependency paths and asset
+references. See the investigation for metric limitations.
 
 ## Guidance migration (2026-12-04)
 

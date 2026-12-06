@@ -114,6 +114,16 @@ export const tests = {
     await t.prop('size.w', width + 1);
     const changed = await t.eval(() => window.forgeGeometryDiagnostics.snapshot());
     t.ok(changed.caches.labelPreview.misses > 0, 'geometry changes report a cache miss');
+    t.ok(changed.caches.labelPreview.lastReason.includes('document.size.w'), 'label misses identify the changed field');
+    const categories = await t.eval(() => {
+      const cached = { key: JSON.stringify([{ a:1, b:2 }]) };
+      return {
+        reordered: previewCacheMissReason(cached, JSON.stringify([{ b:2, a:1 }]), ['document'], []),
+        asset: previewCacheMissReason(cached, cached.key, ['document'], [['library', true]])
+      };
+    });
+    t.eq(categories.reordered, 'document serialization changed', 'serialization-only misses are identified');
+    t.ok(categories.asset.includes('library'), 'changed asset references are identified');
     t.ok(changed.timings.labelGenerationAndMeshing.count > 0 && changed.timings.labelGenerationAndMeshing.lastMs >= 0,
       'label generation and meshing are timed');
     const booleans = await t.eval(() => {
@@ -138,6 +148,10 @@ export const tests = {
     const drawer = await t.eval(() => window.forgeGeometryDiagnostics.snapshot());
     t.ok(drawer.timings.trayConstructionWorker.count > 0 && drawer.timings.shapeWorker.count > 0, 'worker stages are timed');
     t.ok(drawer.caches.tray.misses > 0 && drawer.caches.drawerPreview.misses > 0, 'drawer cache misses are counted');
+    const housingWall = await t.eval(() => L.drawers.housingWall);
+    await t.prop('drawers.housingWall', housingWall + 0.1);
+    const drawerReason = await t.eval(() => window.forgeGeometryDiagnostics.snapshot().caches.drawerPreview.lastReason);
+    t.ok(drawerReason.includes('document.drawers.housingWall'), 'assembly misses identify the changed field');
     const reasons = await t.eval(async () => {
       const doc = drawerDefaults(), d = doc.drawers;
       Object.assign(d, { columns: 1, rows: 1, labelMode: 'none' });

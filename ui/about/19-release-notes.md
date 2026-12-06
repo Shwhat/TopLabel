@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.11 (unreleased): Geometry diagnostics
+
+- Identify changed label and assembly preview dependencies in opt-in cache diagnostics.
+
 ## 0.33.10 (unreleased): Layout metadata performance
 
 - Avoid rebuilding assemblies when only the name or preset identity of an assigned row-based layout changes.
