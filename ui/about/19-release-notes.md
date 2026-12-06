@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.21 (unreleased): Geometry diagnostics
+
+- Report lazy Manifold evaluation and mesh extraction time in opt-in geometry diagnostics, including worker operations.
+
 ## 0.33.20 (unreleased): Selective drawer shaping
 
 - Reuse unchanged front and handle shaping groups when drawer quantities or other shaping inputs change.

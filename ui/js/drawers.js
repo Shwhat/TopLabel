@@ -542,7 +542,12 @@ function drawerFrontEnvelope(M,s) {
   return M.hull(pts);
 }
 const drawerMeshToSolid = (e,m) => new e.Manifold(new e.Mesh({numProp:3,vertProperties:m.pos,triVerts:m.idx}));
-function drawerSolidToMesh(m,solid) { const r=solid.getMesh(); m.pos=new Float32Array(r.vertProperties); m.idx=new Uint32Array(r.triVerts); }
+function drawerSolidToMesh(m,solid) {
+  const started=GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
+  const r=solid.getMesh();
+  if(GEOMETRY_DIAGNOSTICS) geometryDiagnosticDuration('manifoldEvaluationAndExtraction',started);
+  m.pos=new Float32Array(r.vertProperties); m.idx=new Uint32Array(r.triVerts);
+}
 async function blendDrawerHousingEdges(model, d, dims, edge) {
   const radius = Math.min(edge, d.housingWall/2, d.housingRearWall/2,
     drawerFrameActive(d) ? d.frameWidth : Infinity);
@@ -708,14 +713,15 @@ async function drawerGeometryWorker(helpers, operation, input, signal, useThree 
   const declarations=Object.entries(helpers).map(([name,fn])=>`const ${name} = ${fn.toString()};`).join('\n');
   const triangulation=useThree ? `${three.textContent}\nconst TRI_TURN=${JSON.stringify(TRI_TURN)};` : '';
   const polygons=useClipper ? `(function(navigator){${clipper.textContent}\n})(${JSON.stringify({userAgent:navigator.userAgent,appName:navigator.appName})});
-    const GU=${GU}, CL=ClipperLib;
+    const GU=${GU}, CL=ClipperLib;` : '';
+  const diagnostics=`
     const GEOMETRY_DIAGNOSTICS=${GEOMETRY_DIAGNOSTICS ? '{timings:{}}' : 'null'};
-    const geometryDiagnosticDuration=${geometryDiagnosticDuration.toString()};` : '';
-  const script=`const window=self; const document={baseURI:${JSON.stringify(document.baseURI)}};\n${triangulation}\n${source.textContent}\n${polygons}\n${declarations}
+    const geometryDiagnosticDuration=${geometryDiagnosticDuration.toString()};`;
+  const script=`const window=self; const document={baseURI:${JSON.stringify(document.baseURI)}};\n${triangulation}\n${source.textContent}\n${polygons}\n${diagnostics}\n${declarations}
     self.onmessage=async event=>{
       try {
         const result=await (${operation.toString()})(event.data);
-        self.postMessage({result, timings:${useClipper ? 'GEOMETRY_DIAGNOSTICS && GEOMETRY_DIAGNOSTICS.timings' : 'null'}});
+        self.postMessage({result, timings:GEOMETRY_DIAGNOSTICS && GEOMETRY_DIAGNOSTICS.timings});
       } catch(error) { self.postMessage({error:error.message || String(error)}); }
     };`;
   const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));

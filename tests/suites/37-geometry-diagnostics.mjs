@@ -147,6 +147,9 @@ export const tests = {
     await t.act('newDrawers');
     const drawer = await t.eval(() => window.forgeGeometryDiagnostics.snapshot());
     t.ok(drawer.timings.trayConstructionWorker.count > 0 && drawer.timings.shapeWorker.count > 0, 'worker stages are timed');
+    t.ok(drawer.timings.manifoldEvaluationAndExtraction.count > 0 &&
+      drawer.timings.manifoldEvaluationAndExtraction.lastMs >= 0,
+      'lazy Manifold evaluation and mesh extraction in workers are timed');
     t.ok(drawer.caches.tray.misses > 0 && drawer.caches.drawerPreview.misses > 0, 'drawer cache misses are counted');
     const housingWall = await t.eval(() => L.drawers.housingWall);
     await t.prop('drawers.housingWall', housingWall + 0.1);

@@ -870,7 +870,10 @@ available only in browsers that expose it. The recent paint-rate estimate is
 based on consecutive application paints, not display FPS, and is unavailable
 when the event-driven renderer is idle. Worker times include startup and
 messaging rather than isolating 3D Boolean operations. Polygon timing excludes
-direct Clipper calls, offsets and stroke operations. Diagnostics are disabled
+direct Clipper calls, offsets and stroke operations. The
+`manifoldEvaluationAndExtraction` timing measures `getMesh` locally and in
+workers, including lazy solid evaluation and extraction together; it is not a
+Boolean-only measurement. Diagnostics are disabled
 unless explicitly requested. Label and assembly preview misses report up to
 eight changed dependency paths and changed asset references; this comparison
 is performed only when diagnostics are enabled. Other cache causes may be

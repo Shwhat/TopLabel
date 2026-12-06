@@ -85,7 +85,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Prepare perforated trays, trim tray fronts and shape fronts and handles in cancellable background workers.
 - Reuse assembly geometry when changing drawer filament colors, assigned label or divider base, symbol and grid colors, text or mana colors that preserve grouping, and unused default text colors.
 - Keep assembly geometry when assigned row-based layout names or preset identities change without changing their rows.
-- Opt-in browser-console geometry diagnostics report mesh, cache and renderer measurements, including changed preview-cache dependencies.
+- Opt-in browser-console geometry diagnostics report mesh, cache and renderer measurements, including changed preview-cache dependencies and lazy Manifold evaluation and mesh extraction time.
 - Reuse matching label and project-divider templates across drawer rebuilds while keeping each printable placement independent.
 - Share matching tray preview buffers across independently positioned and visible drawers without changing printable meshes.
 - Share matching repeated-label preview buffers while keeping each label's position, color and printable mesh independent.

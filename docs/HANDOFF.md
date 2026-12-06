@@ -1,9 +1,18 @@
 # ManaWorks Forge handoff
 
-Version 0.33.20 is under development. The geometry performance specification is
+Version 0.33.21 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
+
+Opt-in diagnostics now include time spent in Manifold `getMesh`, both locally
+and in drawer workers. Manifold evaluates lazy operations there, so this is a
+combined evaluation and extraction measurement, not an isolated Boolean time.
+The assembled 0.33.21 standalone HTML built a one-drawer loop-handle model
+with valid indexed topology and reported the new worker timing.
+An earlier Bambu CLI probe overwrote a pre-existing untracked `result.json` in
+the original checkout; no exact backup was found. Preserve its current state.
+Run future slicer probes in a dedicated session-local working directory.
 
 Assembly preview keys omit assigned label and divider base, symbol and grid
 slots, and text or mana slots when all groups have valid slots and their membership is unchanged. Cache hits update the
