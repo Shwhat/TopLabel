@@ -680,6 +680,10 @@ async function drawerShapeEdgesLocal(model,d,dims,shapes) {
   } finally { for(const x of temp) try { x.delete(); } catch(err) {} }
 }
 let drawerShapeCache = null;
+function drawerCachedSettings(d) {
+  const { labels, ...settings } = d;
+  return settings;
+}
 function sameDrawerShapeMeshes(a,b) {
   return a.length===b.length && a.every((mesh,i)=>{
     const other=b[i];
@@ -695,7 +699,7 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
   const source=document.getElementById('manifold-source');
   if(!source || !source.textContent) throw new Error('The drawer geometry worker could not load its engine.');
   const selected=model.meshes.filter(m=>/^(front|holder|handle)-\d+$/.test(m.key) || m.role==='housing');
-  const key=JSON.stringify([d,dims,shapes]);
+  const key=JSON.stringify([drawerCachedSettings(d),dims,shapes]);
   if(drawerShapeCache && drawerShapeCache.key===key && sameDrawerShapeMeshes(selected,drawerShapeCache.input)) {
     drawerShapeCache.output.forEach((mesh,i)=>{selected[i].pos=mesh.pos.slice();selected[i].idx=mesh.idx.slice();});
     model.warnings.push(...drawerShapeCache.warnings);
@@ -1155,7 +1159,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
   const trayName = 'Drawer 1-1';
-  const trayKey = JSON.stringify([d, dims]);
+  const trayKey = JSON.stringify([drawerCachedSettings(d), dims]);
   let trayTemplate = drawerTrayCache?.key === trayKey ? drawerTrayCache.template : null;
   if (!trayTemplate) {
     const trayMesh = d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall

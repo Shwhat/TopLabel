@@ -1,4 +1,51 @@
 export const tests = {
+  'embedded label edits reuse only unchanged tray and shaping inputs': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns: 2, rows: 1, slotCount: 0 });
+      const label = newLabel();
+      label.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'First' }], slot: 2 })];
+      d.labels = [{ label: clone(label) }, { label: clone(label) }];
+      syncDrawerDepth(d);
+      const OriginalWorker = window.Worker, detailed = drawerDetailedTray;
+      let workers = 0, trays = 0;
+      window.Worker = class extends OriginalWorker {
+        constructor(...args) { super(...args); workers++; }
+      };
+      drawerDetailedTray = (...args) => { trays++; return detailed(...args); };
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) => {
+        const other = right[i];
+        return mesh.key === other.key && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      try {
+        const first = await buildDrawerSystem(doc);
+        d.labels[0].label.arr.rows[0].items[0].lines[0].text = 'Changed embedded label';
+        let start = performance.now();
+        const updated = await buildDrawerSystem(doc);
+        const reusedMs = performance.now() - start;
+        const reused = [workers, trays];
+        d.showMagnets = !d.showMagnets;
+        start = performance.now();
+        const fresh = await buildDrawerSystem(doc);
+        const freshMs = performance.now() - start;
+        return { reused, invalidated: [workers, trays], reusedMs, freshMs,
+          labelChanged: !same(first.meshes.filter(m => m.role === 'label'), updated.meshes.filter(m => m.role === 'label')),
+          equal: same(updated.meshes, fresh.meshes),
+          warnings: JSON.stringify(updated.warnings) === JSON.stringify(fresh.warnings) };
+      } finally {
+        window.Worker = OriginalWorker;
+        drawerDetailedTray = detailed;
+      }
+    });
+    t.eq(result.reused, [1, 1], 'embedded label content does not invalidate unrelated tray or shaping work');
+    t.eq(result.invalidated, [2, 2], 'other settings still invalidate both caches');
+    t.ok(result.labelChanged && result.equal && result.warnings, 'updated printable meshes match a fresh build');
+    console.log(`        embedded label update: reused ${Math.round(result.reusedMs)} ms, fresh ${Math.round(result.freshMs)} ms`);
+  },
   'unchanged shaping inputs reuse worker output after a label edit': async t => {
     await t.open();
     const result = await t.eval(async () => {

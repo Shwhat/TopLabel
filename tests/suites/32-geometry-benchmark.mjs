@@ -73,6 +73,57 @@ export const tests = {
     }));
     console.log('        APPEARANCE_BENCHMARK ' + JSON.stringify({ elapsed, ...result }));
   },
+  'exact-position weld experiment reports handle solid equivalence': async t => {
+    await t.open();
+    const results = await t.eval(async () => {
+      const engine = await drawerManifold(), results = [];
+      for (const style of ['loop', 'square', 'angled', 'bar', 'knob', 'recessed']) {
+        const doc = drawerDefaults(), d = doc.drawers;
+        Object.assign(d, { handle: style, labelMode: 'none', pullOut: 0 });
+        applyDrawerAutoEdges(d);
+        syncDrawerDepth(d);
+        const model = await buildDrawerSystem(doc);
+        for (const mesh of model.meshes.filter(m => m.role === 'handle')) {
+          const vertices = new Map(), pos = [], remap = [], idx = [];
+          for (let i = 0; i < mesh.pos.length; i += 3) {
+            const point = [mesh.pos[i], mesh.pos[i + 1], mesh.pos[i + 2]], key = point.join(':');
+            if (!vertices.has(key)) { vertices.set(key, pos.length / 3); pos.push(...point); }
+            remap.push(vertices.get(key));
+          }
+          for (let i = 0; i < mesh.idx.length; i += 3) {
+            const face = [remap[mesh.idx[i]], remap[mesh.idx[i + 1]], remap[mesh.idx[i + 2]]];
+            if (new Set(face).size === 3) idx.push(...face);
+          }
+          const welded = { ...mesh, pos: new Float32Array(pos), idx: new Uint32Array(idx) };
+          const original = drawerMeshToSolid(engine, mesh), candidate = drawerMeshToSolid(engine, welded);
+          let missing, added;
+          try {
+            const originalStatus = original.status(), candidateStatus = candidate.status();
+            const result = { style, name: mesh.name, originalStatus, candidateStatus,
+              collapsed: (mesh.idx.length - idx.length) / 3, topology: meshTopology(welded),
+              originalVolume: originalStatus === 'NoError' ? original.volume() : null,
+              candidateVolume: candidateStatus === 'NoError' ? candidate.volume() : null };
+            if (originalStatus === 'NoError' && candidateStatus === 'NoError') {
+              missing = original.subtract(candidate);
+              added = candidate.subtract(original);
+              result.differenceStatus = [missing.status(), added.status()];
+              result.differenceVolume = [missing.volume(), added.volume()];
+            }
+            results.push(result);
+          } finally {
+            if (missing) missing.delete();
+            if (added) added.delete();
+            candidate.delete();
+            original.delete();
+          }
+        }
+      }
+      return results;
+    });
+    t.eq([...new Set(results.map(result => result.style))], ['loop', 'square', 'angled', 'bar', 'knob', 'recessed'],
+      'every handle style was examined');
+    console.log('        WELD_EXPERIMENT ' + JSON.stringify(results));
+  },
   'drawer generation stage profile reports mesh and render metrics': async t => {
     await t.open();
     await t.act('newDrawers');

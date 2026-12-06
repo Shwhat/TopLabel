@@ -64,6 +64,13 @@ Two other handle faces still met the near-zero-area threshold. This probe
 does not modify exported geometry and is not proof of watertightness in a
 slicer, Boolean equivalence, or manufacturing validity.
 
+The same experimental weld was then applied to six handle styles in the
+default two-drawer layout. The manifold engine reported identical volumes and
+near-zero Boolean differences, but the second knob had one invalid indexed
+edge after welding. Exact-position welding alone is therefore not safe as a
+general export optimization. The probe does not exercise slicers or prove
+manufacturing validity.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose
@@ -98,11 +105,11 @@ identical label documents are
 generated once within a single drawer build and independently copied for
 placement. Cache entries are not retained after that build and asset failures
 are not cached. A separate bounded, single-entry shaping cache compares the
-complete drawer settings, dimensions, shape descriptors and input mesh data.
+drawer settings except label assignments, dimensions, shape descriptors and input mesh data.
 It reuses the worker's exact results when those inputs match, including after
 a project-label edit. One separately cached tray template skips tray
-generation and front-wall trimming when the complete drawer settings and
-dimensions match. Placed trays still have independent arrays. Other
+generation and front-wall trimming when the drawer settings other than label
+assignments and the dimensions match. Placed trays still have independent arrays. Other
 components are still rebuilt.
 
 ```mermaid
@@ -140,6 +147,10 @@ After adding the tray cache, another single sample measured 56 ms for reuse
 and 463 ms for the conservative cache misses. Both tray generation and worker
 shaping are reused in the first measurement, so this does not isolate the
 tray cache's contribution.
+For an embedded-label edit on the same 1 x 2 setup, a single local direct
+build measured 90 ms with reuse and 479 ms with conservative cache misses.
+The regression compares every printable mesh against the fresh build; these
+timings do not measure end-to-end UI responsiveness.
 
 Remaining work includes the rest of the dependency graph, distinct preview
 and manufacturing quality with a defensible accuracy bound, geometry-stage

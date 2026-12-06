@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.2 (unreleased): Drawer label performance
+
+- Reuse unchanged tray and shaped-front geometry after edits to embedded drawer labels.
+
 ## 0.33.1 (unreleased): Drawer preview performance
 
 - Reuse drawer geometry for filament and card appearance changes.
