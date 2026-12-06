@@ -154,6 +154,7 @@ export const tests = {
         const reusedMs = performance.now() - start;
         const reused = [workers, trays];
         d.showMagnets = !d.showMagnets;
+        drawerTrayCache = null;
         start = performance.now();
         const fresh = await buildDrawerSystem(doc);
         const freshMs = performance.now() - start;

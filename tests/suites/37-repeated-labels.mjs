@@ -24,12 +24,20 @@ export const tests = {
         const second = await buildDrawerSystem(doc);
         const reused = [builds, trims];
         d.showMagnets = !d.showMagnets;
+        d.handleDepth += 0.5;
+        let started = performance.now();
+        const appearance = await buildDrawerSystem(doc);
+        const reusedMs = performance.now() - started;
+        const unrelated = [builds, trims];
+        drawerTrayCache = null;
+        started = performance.now();
         const fresh = await buildDrawerSystem(doc);
+        const freshMs = performance.now() - started;
         const invalidated = [builds, trims];
         d.width += 1;
         await buildDrawerSystem(doc);
-        return { reused, invalidated, changedDimensions: [builds, trims],
-          equal: same(expected, trays(second)) && same(trays(second), trays(fresh)),
+        return { reused, unrelated, invalidated, reusedMs, freshMs, changedDimensions: [builds, trims],
+          equal: same(expected, trays(second)) && same(trays(second), trays(appearance)) && same(trays(appearance), trays(fresh)),
           warnings: JSON.stringify(second.warnings) === JSON.stringify(fresh.warnings),
           independent: trays(second).every((mesh, i) => mesh.pos !== trays(first)[i].pos && mesh.idx !== trays(first)[i].idx) };
       } finally {
@@ -37,9 +45,55 @@ export const tests = {
       }
     });
     t.eq(result.reused, [1, 1], 'unchanged settings skip tray generation and trimming');
-    t.eq(result.invalidated, [2, 2], 'changed settings invalidate the template');
+    t.eq(result.unrelated, [1, 1], 'handle and display settings do not rebuild the tray');
+    t.eq(result.invalidated, [2, 2], 'clearing the cache rebuilds the template');
     t.eq(result.changedDimensions, [3, 3], 'changed dimensions invalidate the template');
     t.ok(result.equal && result.warnings && result.independent, 'reused trays match fresh, independent geometry');
+    console.log(`        unrelated settings update: reused ${Math.round(result.reusedMs)} ms, fresh ${Math.round(result.freshMs)} ms`);
+  },
+  'tray geometry changes invalidate the template': async t => {
+    await t.open();
+    const results = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns: 1, rows: 1, labelMode: 'none', handle: 'none' });
+      syncDrawerDepth(d);
+      const worker = drawerGeometryWorker;
+      let builds = 0;
+      drawerGeometryWorker = async (...args) => {
+        if (args[2].traySettings || args[2].mesh) builds++;
+        return worker(...args);
+      };
+      const tray = model => model.meshes.find(mesh => mesh.role === 'tray');
+      try {
+        drawerTrayCache = null;
+        await buildDrawerSystem(doc);
+        const changes = [
+          () => { d.slotWidth += 0.1; },
+          () => { d.drawerRearWall += 0.1; },
+          () => { d.insideRadius = 0; },
+          () => { d.magnetCount = 2; },
+          () => { d.perforation.floor = 'square'; }
+        ];
+        const samples = [];
+        for (const change of changes) {
+          change();
+          const before = builds, updated = await buildDrawerSystem(doc), after = builds;
+          drawerTrayCache = null;
+          const fresh = await buildDrawerSystem(doc);
+          const a = tray(updated), b = tray(fresh);
+          samples.push({ invalidated: after === before + 1,
+            equal: a.pos.length === b.pos.length && a.idx.length === b.idx.length &&
+              a.pos.every((value, i) => value === b.pos[i]) && a.idx.every((value, i) => value === b.idx[i]),
+            warnings: JSON.stringify(updated.warnings) === JSON.stringify(fresh.warnings) });
+        }
+        return samples;
+      } finally {
+        drawerGeometryWorker = worker;
+        drawerTrayCache = null;
+      }
+    });
+    t.ok(results.every(sample => sample.invalidated && sample.equal && sample.warnings),
+      'slots, rear wall, radii, magnets and perforations rebuild to the same geometry as an uncached build');
   },
   'drawer quantity and position changes reuse tray generation without changing placed meshes': async t => {
     await t.open();

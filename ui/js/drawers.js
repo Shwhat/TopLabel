@@ -1164,6 +1164,11 @@ function drawerAddPart(model, mesh, quantity = 1, role = 'part') {
   model.meshes.push(mesh);
 }
 let drawerTrayCache = null, drawerLabelCache = null, drawerDividerCache = null;
+// Keep these dependencies aligned with drawerTray, drawerDetailedHoles and drawerDetailedTray.
+const DRAWER_TRAY_FIELDS = ['width','height','depth','wall','floor','perforation','drawerRearWall',
+  'insideRadius','outsideRadius','insideCorner','outsideCorner','insideRim',
+  'slotCount','slotMode','slotPositions','slotWidth','slotHeight','slotDepth',
+  'magnetCount','magnetDiameter','magnetThickness','magnetTolerance','magnetSkin'];
 // projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
 async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null, signal = null) {
   const d = doc.drawers; validateDrawerSystem(d);
@@ -1197,8 +1202,8 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     drawerAddPart(model,drawerHousing('housing','Housing',0,0,dims.housingW,dims.housingD,dims.housingH,wall,d.columns,d.rows,d),1,'housing');
   }
   const trayName = 'Drawer 1-1';
-  const { columns, rows, pullOut, ...traySettings } = drawerCachedSettings(d);
-  const trayKey = JSON.stringify([traySettings, trayW, trayD, trayH]);
+  const trayKey = JSON.stringify([trayW,trayD,trayH,front,d.frontOverlap&&d.alignFront,
+    DRAWER_TRAY_FIELDS.map(field=>d[field])]);
   let trayTemplate = drawerTrayCache?.key === trayKey ? drawerTrayCache.template : null;
   geometryDiagnosticCache('tray', !!trayTemplate, trayTemplate ? 'matching settings' : drawerTrayCache ? 'settings changed' : 'empty cache');
   if (!trayTemplate) {
