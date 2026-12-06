@@ -13,7 +13,8 @@ build; each placed label has independent arrays. Manufacturing resolution is
 unchanged. Shaped-front and handle worker results are reused only when their
 relevant settings, descriptors and input meshes match. This is a partial optimization,
 not a complete dependency graph. A single tray template is also reused when
-drawer settings other than label assignments and dimensions match, with independent
+drawer settings other than label assignments and row and column counts match and
+tray dimensions match, with independent
 placed mesh arrays. Shaping also excludes label assignments from its settings key
 but checks its actual input meshes and shape descriptors.
 

@@ -13,7 +13,7 @@
 - Reuse drawer geometry for filament and card appearance changes.
 - Reuse identical label generation within a drawer assembly while preserving printable placements.
 - Reuse unchanged shaped fronts and handles when editing assigned project labels.
-- Reuse unchanged tray templates across drawer builds.
+- Reuse unchanged tray templates across drawer builds, including row and column count changes.
 
 ## 0.33.0 (unreleased) ManaWorks Forge
 

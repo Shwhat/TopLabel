@@ -73,7 +73,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Optional rear magnet pockets drive both rear wall thicknesses from magnet dimensions and enclosed filament skin; preview-only magnets and reported pause heights help setup. Slicer and physical print verification are necessary.
 - Keep several labels and dividers in a project: add, duplicate, rename and delete them, copy in saved designs, and create one label per set, land or watermark that fills the drawers top row first. Choose a project label for each drawer and view it straight on in its slot. Resize every project label and divider for the holder and grooves. Raised symbols and text are excluded from label dimensions and holder-depth checks; unsupported base fits and handle collisions are rejected.
 - Select separate drawer and housing filament colors, including in color-capable exports. Preview cards show the bundled WUBRG card back (the default) or a plain Generic card.
-- Reuse unchanged drawer geometry when changing drawer filament colors or card preview appearance, and reuse matching trays, shaped fronts and handles after project or embedded label edits.
+- Reuse unchanged drawer geometry when changing drawer filament colors or card preview appearance, and reuse matching trays, shaped fronts and handles after project or embedded label edits. Tray templates also survive row and column count changes.
 - Trim drawer tray fronts and shape fronts and handles in cancellable background workers.
 - Opt-in browser-console geometry diagnostics report mesh, cache and renderer measurements.
 - Reuse a matching label template across drawer rebuilds while keeping each printable placement independent.

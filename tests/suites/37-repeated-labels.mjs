@@ -39,6 +39,62 @@ export const tests = {
     t.eq(result.changedDimensions, [3, 3], 'changed dimensions invalidate the template');
     t.ok(result.equal && result.warnings && result.independent, 'reused trays match fresh, independent geometry');
   },
+  'drawer quantity changes reuse tray generation without changing placed meshes': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc = drawerDefaults(), d = doc.drawers;
+      Object.assign(d, { columns: 1, rows: 1, labelMode: 'none', handle: 'none' });
+      syncDrawerDepth(d);
+      const detailed = drawerDetailedTray, worker = drawerGeometryWorker;
+      let builds = 0, trims = 0;
+      drawerDetailedTray = (...args) => { builds++; return detailed(...args); };
+      drawerGeometryWorker = async (...args) => { if (args[2].mesh) trims++; return worker(...args); };
+      const trays = model => model.meshes.filter(mesh => mesh.role === 'tray');
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
+        mesh.key === right[i].key && mesh.slot === right[i].slot &&
+        mesh.pos.length === right[i].pos.length && mesh.idx.length === right[i].idx.length &&
+        mesh.pos.every((value, j) => value === right[i].pos[j]) &&
+        mesh.idx.every((value, j) => value === right[i].idx[j]));
+      try {
+        drawerTrayCache = null;
+        await buildDrawerSystem(doc);
+        const samples = [];
+        for (const [columns, rows] of [[2, 1], [2, 2], [1, 1]]) {
+          d.columns = columns; d.rows = rows;
+          const cached = await buildDrawerSystem(doc);
+          const beforeFresh = [builds, trims];
+          drawerTrayCache = null;
+          const fresh = await buildDrawerSystem(doc);
+          samples.push({ beforeFresh, equal: same(trays(cached), trays(fresh)),
+            independent: trays(cached).every((mesh, i, all) => all.every((other, j) => i === j || (mesh.pos !== other.pos && mesh.idx !== other.idx))),
+            warnings: JSON.stringify(cached.warnings) === JSON.stringify(fresh.warnings) });
+        }
+        return samples;
+      } finally {
+        drawerDetailedTray = detailed;
+        drawerGeometryWorker = worker;
+        drawerTrayCache = null;
+      }
+    });
+    t.eq(result.map(sample => sample.beforeFresh), [[1, 1], [2, 2], [3, 3]], 'quantity changes do not regenerate or trim trays');
+    t.ok(result.every(sample => sample.equal && sample.independent && sample.warnings), 'placed printable trays match fresh independent builds');
+  },
+  'drawer column control retains its tray template': async t => {
+    await t.open();
+    await t.act('newDrawers');
+    const columns = await t.eval(() => {
+      const original = drawerDetailedTray;
+      window.quantityTrayBuilds = 0;
+      drawerDetailedTray = (...args) => { window.quantityTrayBuilds++; return original(...args); };
+      return L.drawers.columns;
+    });
+    await t.prop('drawers.columns', columns + 1);
+    const result = await t.eval(() => ({ builds: window.quantityTrayBuilds,
+      count: MODEL.meshes.filter(mesh => mesh.role === 'tray').length,
+      expected: L.drawers.columns * L.drawers.rows }));
+    t.eq(result.builds, 0, 'changing columns in the UI does not rebuild the template');
+    t.eq(result.count, result.expected, 'preview has the new number of independently placed trays');
+  },
   'repeated drawer labels reuse generation without changing printable meshes': async t => {
     await t.open();
     const result = await t.eval(async () => {
