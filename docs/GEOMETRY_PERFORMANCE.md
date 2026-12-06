@@ -128,6 +128,18 @@ the intersection reported `NoError`. The consequences in slicers and physical
 multi-color prints are unverified and need investigation before changing or
 removing geometry.
 
+For a label with the NEO symbol and a text row, an experimental alternating
+comparison of six text edits rebuilt all printable meshes, then compared
+matching mesh metadata and vertex and index bytes. Each edit retained the
+592-triangle symbol and its 10,704 bytes of source arrays. Comparisons took
+0.0 to 0.3 ms. CPU time for the direct preview redraw was 2.1 to 13.3 ms with
+fresh meshes and 0.4 to 0.5 ms with the matching symbol retained. Test order
+alternated between the two paths. This local headless Chromium/SwiftShader
+experiment includes rendering and is sensitive to scheduling; it is not an
+input-to-paint or physical presentation measurement. It does not show avoided
+symbol generation. The production preview now reuses only meshes whose keys,
+names, slots, vertex bytes and index bytes match; exports remain unchanged.
+
 In an isolated Bambu Studio 2.9.1.70 CLI test, a control STL sliced with
 official P2S profiles and a Forge standard 3MF passed `--info`. Forge Bambu
 projects for a label and for the original and test-subtracted drawer crashed

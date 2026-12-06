@@ -38,6 +38,28 @@ function previewCacheMissReason(cached, key, categories, assets) {
   return changes.length ? `changed: ${changes.join(', ')}` :
     cached.key !== key ? 'document serialization changed' : 'cached warning changed';
 }
+function reuseMatchingLabelMeshes(meshes, previous) {
+  if (!previous) return meshes;
+  const candidates = new Map();
+  for (const mesh of previous) {
+    if (!candidates.has(mesh.key)) candidates.set(mesh.key, []);
+    candidates.get(mesh.key).push(mesh);
+  }
+  const sameBytes = (a, b) => {
+    if (a.byteLength !== b.byteLength) return false;
+    const left = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    const right = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false;
+    return true;
+  };
+  return meshes.map(mesh => {
+    const matches = candidates.get(mesh.key);
+    if (!matches) return mesh;
+    const index = matches.findIndex(old => old.name === mesh.name && old.slot === mesh.slot &&
+      sameBytes(old.pos, mesh.pos) && sameBytes(old.idx, mesh.idx));
+    return index < 0 ? mesh : matches.splice(index, 1)[0];
+  });
+}
 async function buildPreviewLabel(doc, seq, signal) {
   const shortNames = JSON.stringify(SAVED.presets?.shortNames);
   const geometryDoc = clone(doc);
@@ -126,7 +148,7 @@ async function buildPreviewLabel(doc, seq, signal) {
     [['library', cached && cached.library !== library], ['uploads', cached && cached.uploads !== uploads],
       ['assetFailures', cached && cached.failures !== failures]]));
   const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
-  const model = await buildLabel(doc), meshes = partMeshes(model);
+  const model = await buildLabel(doc), meshes = reuseMatchingLabelMeshes(partMeshes(model), cached?.meshes);
   geometryDiagnosticDuration('labelGenerationAndMeshing', started);
   const result = { key, library, uploads, failures, manaSlots, textSlots, model, meshes };
   if (!signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&

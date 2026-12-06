@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.12 (unreleased): Label preview buffers
+
+- Retain byte-identical label and divider preview meshes across geometry edits.
+
 ## 0.33.11 (unreleased): Geometry diagnostics
 
 - Identify changed label and assembly preview dependencies in opt-in cache diagnostics.

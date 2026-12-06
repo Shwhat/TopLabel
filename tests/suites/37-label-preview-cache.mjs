@@ -134,6 +134,55 @@ export const tests = {
     t.ok(result.equal, 'cached outlines produce identical printable meshes after a width edit');
     t.eq(result.cacheSize, 8, 'text outline cache remains bounded');
   },
+  'local text edits retain only byte-identical preview meshes': async t => {
+    await t.open();
+    await t.pickSet('NEO');
+    await t.eval(() => {
+      L.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
+      window.localEditBefore = { model:MODEL, meshes:MESHES.slice(), geometries:new Map(previewGeometries) };
+      L.arr.rows[1].items[0].lines[0].text = 'Another label';
+      render();
+    });
+    await t.built();
+    const edited = await t.eval(async () => {
+      const prior = window.localEditBefore, symbol = MESHES.find(mesh => mesh.key === 'symbol');
+      const text = MESHES.find(mesh => mesh.key === 'text');
+      const fresh = partMeshes(await buildLabel(clone(L)));
+      const equal = fresh.length === MESHES.length && fresh.every((mesh, i) => {
+        const other = MESHES[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.name === other.name &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => Object.is(value, other.pos[j])) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      return { rebuilt:MODEL !== prior.model, retained:symbol === prior.meshes.find(mesh => mesh.key === 'symbol'),
+        geometry:previewGeometries.get(symbol) === prior.geometries.get(symbol),
+        changedText:text !== prior.meshes.find(mesh => mesh.key === 'text'), equal };
+    });
+    t.ok(edited.rebuilt && edited.retained && edited.geometry && edited.changedText && edited.equal,
+      'the unaffected symbol and its preview buffer survive while changed text matches a fresh build');
+    await t.eval(() => { window.symbolBeforeShape = MESHES.find(mesh => mesh.key === 'symbol'); });
+    await t.prop('symbol.style', 'silhouette');
+    t.ok(await t.eval(() => MESHES.find(mesh => mesh.key === 'symbol') !== window.symbolBeforeShape),
+      'changed symbol geometry does not retain the old mesh');
+    const edgeCases = await t.eval(() => {
+      const mesh = { key:'x', name:'X', slot:1, pos:new Float32Array([0, 1, 2]), idx:new Uint32Array([0, 1, 2]) };
+      const copy = () => ({ ...mesh, pos:mesh.pos.slice(), idx:mesh.idx.slice() });
+      const a = copy(), b = copy(), changed = copy(), changedIndex = copy(), otherName = copy(), otherSlot = copy();
+      changed.pos[0] = -0; changedIndex.idx[0] = 2; otherName.name = 'Other'; otherSlot.slot = 2;
+      const result = reuseMatchingLabelMeshes([a, b], [mesh]);
+      return result[0] === mesh && result[1] === b &&
+        reuseMatchingLabelMeshes([changed], [mesh])[0] === changed &&
+        reuseMatchingLabelMeshes([changedIndex], [mesh])[0] === changedIndex &&
+        reuseMatchingLabelMeshes([otherName], [mesh])[0] === otherName &&
+        reuseMatchingLabelMeshes([otherSlot], [mesh])[0] === otherSlot;
+    });
+    t.ok(edgeCases, 'matching consumes each candidate once and rejects changed data or metadata');
+  },
   'label redraws and base colors reuse geometry while dimensions rebuild it': async t => {
     await t.open();
     await t.eval(() => {

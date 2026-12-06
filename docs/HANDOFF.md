@@ -1,6 +1,6 @@
 # ManaWorks Forge handoff
 
-Version 0.33.11 is under development. The geometry performance specification is
+Version 0.33.12 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
@@ -52,6 +52,9 @@ designs and base, symbol and grid filament changes, and text or mana filament
 changes that preserve grouping, reuse those meshes. Changes to grouping and
 other slot changes still rebuild. Text and mana color changes also rebuild if
 existing warnings name an old slot.
+After a geometry edit, byte-identical label and divider meshes with matching
+identity and filament retain their preview buffers, although they are still
+generated and compared.
 Text blocks additionally use an eight-entry bounded outline cache keyed by font,
 text, layout and style. A separate bounded SVG cache checks symbol and mana
 contents and style. Transformed geometry and exports still regenerate.

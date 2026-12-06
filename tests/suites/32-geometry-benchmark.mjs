@@ -1,4 +1,49 @@
 export const tests = {
+  'label text edits profile unchanged preview buffer reuse': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const saved = { doc: VIEW_DOC, model: VIEW_MODEL, meshes: VIEW_MESHES };
+      const label = newLabel();
+      label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      const build = async () => {
+        const model = await buildLabel(label);
+        return { model, meshes:partMeshes(model) };
+      };
+      const samples = [];
+      try {
+        let previous = await build();
+        for (const [sampleIndex, text] of ['Another label', 'Example label', 'Another label',
+          'Example label', 'Another label', 'Example label'].entries()) {
+          label.arr.rows[1].items[0].lines[0].text = text;
+          const current = await build();
+          const start = performance.now();
+          const reused = reuseMatchingLabelMeshes(current.meshes, previous.meshes);
+          const comparisonMs = performance.now() - start;
+          const draw = meshes => {
+            VIEW_DOC = label; VIEW_MODEL = previous.model; VIEW_MESHES = previous.meshes; draw3D();
+            VIEW_MODEL = current.model; VIEW_MESHES = meshes;
+            const started = performance.now(); draw3D();
+            return performance.now() - started;
+          };
+          let baselineMs, candidateMs;
+          if (sampleIndex % 2) { candidateMs = draw(reused); baselineMs = draw(current.meshes); }
+          else { baselineMs = draw(current.meshes); candidateMs = draw(reused); }
+          samples.push({ comparisonMs, baselineMs, candidateMs, first:sampleIndex % 2 ? 'candidate' : 'baseline',
+            retained: reused.filter((mesh, i) => mesh !== current.meshes[i]).map(mesh => ({
+              key:mesh.key, triangles:mesh.idx.length / 3, bytes:mesh.pos.byteLength + mesh.idx.byteLength
+            })) });
+          previous = { model:current.model, meshes:reused };
+        }
+      } finally {
+        VIEW_DOC = saved.doc; VIEW_MODEL = saved.model; VIEW_MESHES = saved.meshes; draw3D();
+      }
+      return samples;
+    });
+    t.ok(report.every(sample => sample.retained.some(mesh => mesh.key === 'symbol')),
+      'text edits retain a byte-equivalent symbol candidate');
+    console.log('        LABEL_PREVIEW_BUFFER_REUSE_AUDIT ' + JSON.stringify(report));
+  },
   'label text edits report unchanged part meshing opportunities': async t => {
     await t.open();
     const report = await t.eval(async () => {
