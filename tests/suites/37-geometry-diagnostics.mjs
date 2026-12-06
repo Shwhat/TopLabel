@@ -32,7 +32,7 @@ export const tests = {
       t.ok(booleans[operation].count === 1 && booleans[operation].lastMs >= 0, `${operation} is measured independently`);
     await t.act('newDrawers');
     const drawer = await t.eval(() => window.forgeGeometryDiagnostics.snapshot());
-    t.ok(drawer.timings.trayTrimWorker.count > 0 && drawer.timings.shapeWorker.count > 0, 'worker stages are timed');
+    t.ok(drawer.timings.trayConstructionWorker.count > 0 && drawer.timings.shapeWorker.count > 0, 'worker stages are timed');
     t.ok(drawer.caches.tray.misses > 0 && drawer.caches.drawerPreview.misses > 0, 'drawer cache misses are counted');
   }
 };

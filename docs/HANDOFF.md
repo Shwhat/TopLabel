@@ -22,8 +22,9 @@ Version 0.33.2 retains one label template across builds, invalidating it for
 document, short-name, library, upload or asset-load-failure changes. Failed or
 aborted builds do not populate it. Drawer preview caching also includes short
 names so updated text cannot leave a stale assembly.
-Tray front-wall trimming runs in a cancellable worker; the same Manifold
-operation and geometry are used for printable output.
+Detailed tray construction and front-wall trimming run in a cancellable worker;
+perforation outlines are prepared on the main thread. The same triangulation
+and Manifold operation are used for printable output.
 One project-divider template is retained across drawer builds and invalidated
 by document, short-name or asset changes. Placed meshes remain independent.
 Label and divider previews retain separate model and mesh caches. Unchanged

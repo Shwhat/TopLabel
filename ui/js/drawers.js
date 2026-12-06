@@ -692,13 +692,16 @@ function sameDrawerShapeMeshes(a,b) {
       mesh.pos.every((value,j)=>value===other.pos[j]) && mesh.idx.every((value,j)=>value===other.idx[j]);
   });
 }
-async function drawerGeometryWorker(helpers, operation, input, signal) {
+async function drawerGeometryWorker(helpers, operation, input, signal, useThree = false) {
   const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
   if(signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
   const source=document.getElementById('manifold-source');
   if(!source || !source.textContent) throw new Error('The drawer geometry worker could not load its engine.');
+  const three=useThree && document.getElementById('three-source');
+  if(useThree && (!three || !three.textContent)) throw new Error('The drawer geometry worker could not load its triangulation library.');
   const declarations=Object.entries(helpers).map(([name,fn])=>`const ${name} = ${fn.toString()};`).join('\n');
-  const script=`const window=self; const document={baseURI:${JSON.stringify(document.baseURI)}};\n${source.textContent}\n${declarations}
+  const triangulation=useThree ? `${three.textContent}\nconst TRI_TURN=${JSON.stringify(TRI_TURN)};` : '';
+  const script=`const window=self; const document={baseURI:${JSON.stringify(document.baseURI)}};\n${triangulation}\n${source.textContent}\n${declarations}
     self.onmessage=async event=>{
       try {
         const result=await (${operation.toString()})(event.data);
@@ -721,7 +724,7 @@ async function drawerGeometryWorker(helpers, operation, input, signal) {
     return result;
   } finally {
     worker.terminate();
-    geometryDiagnosticDuration(input.mesh ? 'trayTrimWorker' : 'shapeWorker', started);
+    geometryDiagnosticDuration(input.traySettings ? 'trayConstructionWorker' : input.mesh ? 'trayTrimWorker' : 'shapeWorker', started);
   }
 }
 async function drawerShapeEdges(model,d,dims,shapes,signal) {
@@ -886,15 +889,20 @@ function drawerMagnetCavity(W,x,y,z,d) {
 function drawerMagnetXs(d) {
   return Array.from({length:d.magnetCount},(_,i)=>d.wall+d.width*(i+1)/(d.magnetCount+1));
 }
-function drawerDetailedTray(key,name,slot,w,dep,h,wall,floor,pattern,d) {
+function drawerDetailedHoles(w,dep,h,wall,floor,pattern,d) {
+  const depth=dep-wall-d.drawerRearWall, centerY=(wall+dep-d.drawerRearWall)/2;
+  return {
+    floor:drawerPatternHoles(pattern,pattern.floor,w-2*wall,depth,w/2,centerY),
+    sides:drawerPatternHoles(pattern,pattern.sides,depth,h-floor,centerY,(h+floor)/2)
+  };
+}
+function drawerDetailedTray(key,name,slot,w,dep,h,wall,floor,pattern,d,preparedHoles=null) {
   const W=drawerWelder(key,name,slot), p=(x,y,z)=>[x,y,z];
   const outer=drawerCornerRing(0,0,w,dep,d.outsideRadius,d.outsideCorner,d.frontOverlap&&d.alignFront);
   const inner=drawerCornerRing(wall,wall,w-wall,dep-d.drawerRearWall,d.insideRadius,d.insideCorner,d.frontOverlap&&d.alignFront);
   const slots=drawerSlotPositions(d).map(y=>wall+y);
   const bottom=h-d.slotHeight, half=d.slotWidth/2, rim=Math.max(d.insideRadius,d.outsideRadius), rimBase=h-rim;
-  const interiorDepth=dep-wall-d.drawerRearWall, centerY=(wall+dep-d.drawerRearWall)/2;
-  const floorHoles=drawerPatternHoles(pattern,pattern.floor,w-2*wall,interiorDepth,w/2,centerY);
-  const allSideHoles=drawerPatternHoles(pattern,pattern.sides,interiorDepth,h-floor,centerY,(h+floor)/2);
+  const {floor:floorHoles,sides:allSideHoles}=preparedHoles || drawerDetailedHoles(w,dep,h,wall,floor,pattern,d);
   const sideHoles=allSideHoles.filter(r=>Math.max(...r.map(q=>q[1]))<rimBase-0.001 && (!slots.length || Math.max(...r.map(q=>q[1]))<bottom-0.001));
   const notched=(ring,inset)=>{
     const out=[];
@@ -1194,12 +1202,21 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   let trayTemplate = drawerTrayCache?.key === trayKey ? drawerTrayCache.template : null;
   geometryDiagnosticCache('tray', !!trayTemplate, trayTemplate ? 'matching settings' : drawerTrayCache ? 'settings changed' : 'empty cache');
   if (!trayTemplate) {
-    const trayMesh = d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall
-      ? drawerDetailedTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation,d)
-      : drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
-    trayTemplate = front ? await drawerGeometryWorker({drawerMeshIsClosed,drawerTrimFrontWall},
-      ({mesh,width,height,wall})=>drawerTrimFrontWall(mesh,width,height,wall),
-      {mesh:trayMesh,width:trayW,height:trayH,wall:d.wall},signal) : trayMesh;
+    if (d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall) {
+      const holes=drawerDetailedHoles(trayW,trayD,trayH,d.wall,d.floor,d.perforation,d);
+      const helpers={drawerWelder,drawerCornerRing,drawerSlotGap,drawerSlotPositions,drawerMagnetXs,
+        drawerMagnetCavity,drawerFaceWithHoles,drawerHoleWalls,triangulate,drawerDetailedTray,drawerMeshIsClosed,drawerTrimFrontWall};
+      trayTemplate=await drawerGeometryWorker(helpers,async ({traySettings,holes,front})=>{
+        const {name,width,depth,height,wall,floor,pattern,drawers}=traySettings;
+        const mesh=drawerDetailedTray('drawer-1',name,1,width,depth,height,wall,floor,pattern,drawers,holes);
+        return front ? await drawerTrimFrontWall(mesh,width,height,wall) : mesh;
+      },{traySettings:{name:trayName,width:trayW,depth:trayD,height:trayH,wall:d.wall,floor:d.floor,pattern:d.perforation,drawers:d},holes,front},signal,true);
+    } else {
+      const trayMesh=drawerTray('drawer-1',trayName,1,trayW,trayD,trayH,d.wall,d.floor,d.perforation);
+      trayTemplate=front ? await drawerGeometryWorker({drawerMeshIsClosed,drawerTrimFrontWall},
+        ({mesh,width,height,wall})=>drawerTrimFrontWall(mesh,width,height,wall),
+        {mesh:trayMesh,width:trayW,height:trayH,wall:d.wall},signal) : trayMesh;
+    }
     if (!signal?.aborted) drawerTrayCache = { key: trayKey, template: trayTemplate };
   }
   for (const surface of ['floor', 'sides']) {

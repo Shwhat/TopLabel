@@ -5,10 +5,13 @@ export const tests = {
       const doc = drawerDefaults(), d = doc.drawers;
       Object.assign(d, { columns: 2, rows: 1, labelMode: 'none', handle: 'none' });
       syncDrawerDepth(d);
-      const detailed = drawerDetailedTray, worker = drawerGeometryWorker;
+      const worker = drawerGeometryWorker;
       let builds = 0, trims = 0;
-      drawerDetailedTray = (...args) => { builds++; return detailed(...args); };
-      drawerGeometryWorker = async (...args) => { if (args[2].mesh) trims++; return worker(...args); };
+      drawerGeometryWorker = async (...args) => {
+        if (args[2].traySettings) { builds++; if (args[2].front) trims++; }
+        else if (args[2].mesh) trims++;
+        return worker(...args);
+      };
       const trays = model => model.meshes.filter(m => m.role === 'tray');
       const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
         mesh.pos.length === right[i].pos.length && mesh.idx.length === right[i].idx.length &&
@@ -30,7 +33,6 @@ export const tests = {
           warnings: JSON.stringify(second.warnings) === JSON.stringify(fresh.warnings),
           independent: trays(second).every((mesh, i) => mesh.pos !== trays(first)[i].pos && mesh.idx !== trays(first)[i].idx) };
       } finally {
-        drawerDetailedTray = detailed;
         drawerGeometryWorker = worker;
       }
     });
@@ -45,10 +47,13 @@ export const tests = {
       const doc = drawerDefaults(), d = doc.drawers;
       Object.assign(d, { columns: 1, rows: 1, labelMode: 'none', handle: 'none' });
       syncDrawerDepth(d);
-      const detailed = drawerDetailedTray, worker = drawerGeometryWorker;
+      const worker = drawerGeometryWorker;
       let builds = 0, trims = 0;
-      drawerDetailedTray = (...args) => { builds++; return detailed(...args); };
-      drawerGeometryWorker = async (...args) => { if (args[2].mesh) trims++; return worker(...args); };
+      drawerGeometryWorker = async (...args) => {
+        if (args[2].traySettings) { builds++; if (args[2].front) trims++; }
+        else if (args[2].mesh) trims++;
+        return worker(...args);
+      };
       const trays = model => model.meshes.filter(mesh => mesh.role === 'tray');
       const same = (left, right) => left.length === right.length && left.every((mesh, i) =>
         mesh.key === right[i].key && mesh.slot === right[i].slot &&
@@ -71,7 +76,6 @@ export const tests = {
         }
         return samples;
       } finally {
-        drawerDetailedTray = detailed;
         drawerGeometryWorker = worker;
         drawerTrayCache = null;
       }
@@ -83,9 +87,12 @@ export const tests = {
     await t.open();
     await t.act('newDrawers');
     const columns = await t.eval(() => {
-      const original = drawerDetailedTray;
+      const original = drawerGeometryWorker;
       window.quantityTrayBuilds = 0;
-      drawerDetailedTray = (...args) => { window.quantityTrayBuilds++; return original(...args); };
+      drawerGeometryWorker = (...args) => {
+        if (args[2].traySettings) window.quantityTrayBuilds++;
+        return original(...args);
+      };
       return L.drawers.columns;
     });
     await t.prop('drawers.columns', columns + 1);
