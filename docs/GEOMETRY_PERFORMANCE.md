@@ -510,7 +510,12 @@ changes. Failed or aborted builds do not populate it. A separate bounded,
 single-entry shaping cache compares the shaping-specific drawer settings,
 dimensions, shape descriptors and input mesh data. It reuses the worker's
 exact results when those inputs match, including after a project-label or
-display edit. One separately cached tray template skips tray
+display edit. When no housing shaping is needed, the previous build also
+retains each drawer group's exact input and output meshes and warnings.
+Matching descriptors, handle settings and input arrays reuse that group;
+the worker receives only unmatched groups. Shaped housings still use the
+whole-set path, and storage remains bounded to the previous shaping result.
+One separately cached tray template skips tray
 generation and front-wall trimming when tray dimensions, front trimming and
 the settings used by tray construction match. Handle, display, label,
 quantity and placement changes do not invalidate the template.
@@ -530,6 +535,17 @@ is a single sample rather than a statistical benchmark.
 In a separate direct two-drawer build, a magnet-display change took 7 ms
 with shaping reuse versus 405 ms after explicitly clearing the shaping
 cache. This also compares total build calls, not physical presentation times.
+For a loop-handle, no-label quantity sequence in headless Chromium on the same
+machine, the pre-change 1 x 1, 2 x 1, 2 x 2 and 1 x 1 builds took 370.5,
+410.6, 722.1 and 201.4 ms respectively. One post-change run took 363.5,
+200.5, 381.4 and 2.4 ms, submitting 1, 1, 2 and 0 groups to the worker.
+Forced fresh post-change builds took 236.0, 374.7, 740.4 and 202.5 ms.
+All updated printable arrays and warnings matched those fresh builds.
+In a second post-change sequence the same builds took 362.5, 202.8, 380.9
+and 2.3 ms; forced fresh builds took 228.7, 375.9, 713.3 and 199.0 ms.
+These are total-build samples, not paint latency or statistically
+representative results. A separate 2 x 2 regression also compared a changed
+handle group's result with the original whole-set algorithm.
 When diagnostics are enabled, tray and shaping cache misses identify changed
 settings or input categories; other caches still report broader causes.
 The preview now keeps indexed positions and indices and uses fragment-based

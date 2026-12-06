@@ -767,18 +767,53 @@ async function drawerShapeEdges(model,d,dims,shapes,signal) {
   }
   geometryDiagnosticCache('shaping', false, reason);
   const helpers={hasPrintedDrawerHandle,drawerFrontRing,drawerFrontEnvelope,drawerMeshToSolid,drawerSolidToMesh,drawerFrontBounds,drawerNeedsHousingShaping,drawerShapeEdgesLocal};
-  const result=await drawerGeometryWorker(helpers,async ({meshes,d,dims,shapes})=>{
-    const model={meshes,warnings:[]};
-    await drawerShapeEdgesLocal(model,d,dims,shapes);
-    return model;
-  },{meshes:selected,d,dims,shapes},signal);
-  if(!signal?.aborted) drawerShapeCache={
-    key,
-    input:selected.map(mesh=>({key:mesh.key,name:mesh.name,role:mesh.role,pos:mesh.pos.slice(),idx:mesh.idx.slice()})),
-    output:result.meshes.map(mesh=>({pos:mesh.pos.slice(),idx:mesh.idx.slice()})),
-    warnings:result.warnings.slice()
+  const groups=shapeHousing ? null : live.map(shape=>{
+    const indices=selected.map((mesh,index)=>({mesh,index}))
+      .filter(({mesh})=>['front','holder','handle'].some(role=>mesh.key===`${role}-${shape.i+1}`))
+      .map(({index})=>index);
+    const input=indices.map(index=>selected[index]);
+    const groupKey=JSON.stringify([shape,d.handle,d.handleFillet]);
+    const previous=drawerShapeCache?.groups?.find(group=>group.i===shape.i);
+    const reused=previous && previous.key===groupKey && sameDrawerShapeMeshes(input,previous.input) ? previous : null;
+    return {i:shape.i,shape,indices,input,key:groupKey,reused};
+  });
+  let result;
+  if(!groups) {
+    result=await drawerGeometryWorker(helpers,async ({meshes,d,dims,shapes})=>{
+      const model={meshes,warnings:[]};
+      await drawerShapeEdgesLocal(model,d,dims,shapes);
+      return model;
+    },{meshes:selected,d,dims,shapes},signal);
+  } else {
+    const missing=groups.filter(group=>!group.reused);
+    const shaped=missing.length ? await drawerGeometryWorker(helpers,async ({meshes,d,dims,shapes})=>{
+      const groups=[];
+      for(const shape of shapes) {
+        const group={i:shape.i,meshes:meshes.filter(mesh=>['front','holder','handle'].some(role=>mesh.key===`${role}-${shape.i+1}`)),warnings:[]};
+        await drawerShapeEdgesLocal(group,d,dims,[shape]);
+        groups.push(group);
+      }
+      return groups;
+    },{meshes:missing.flatMap(group=>group.input),d,dims,shapes:missing.map(group=>group.shape)},signal) : [];
+    result={meshes:selected.slice(),warnings:[]};
+    for(const group of groups) {
+      const output=group.reused || shaped.find(part=>part.i===group.i);
+      group.output=output.meshes || output.output;
+      group.warnings=output.warnings;
+      group.indices.forEach((index,i)=>{result.meshes[index]=group.output[i];});
+      result.warnings.push(...group.warnings);
+    }
+  }
+  if(signal?.aborted) throw new DOMException('The drawer build was cancelled.', 'AbortError');
+  const input=selected.map(mesh=>({key:mesh.key,name:mesh.name,role:mesh.role,pos:mesh.pos.slice(),idx:mesh.idx.slice()}));
+  const output=result.meshes.map(mesh=>({pos:mesh.pos.slice(),idx:mesh.idx.slice()}));
+  drawerShapeCache={
+    key,input,output,
+    warnings:result.warnings.slice(),
+    groups:groups?.map(group=>({i:group.i,key:group.key,
+      input:group.indices.map(index=>input[index]),output:group.indices.map(index=>output[index]),warnings:group.warnings.slice()}))
   };
-  result.meshes.forEach((mesh,i)=>{selected[i].pos=mesh.pos;selected[i].idx=mesh.idx;});
+  result.meshes.forEach((mesh,i)=>{selected[i].pos=mesh.pos.slice();selected[i].idx=mesh.idx.slice();});
   model.warnings.push(...result.warnings);
 }
 function drawerHandleOffset(d, dims) { return d.handleAlignBottom ? -dims.drawerH/2+(d.handle==='knob'?Math.min(d.handleWidth,d.handleHeight):d.handleHeight)/2 : d.handleZ; }

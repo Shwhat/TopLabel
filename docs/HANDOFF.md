@@ -1,6 +1,6 @@
 # ManaWorks Forge handoff
 
-Version 0.33.19 is under development. The geometry performance specification is
+Version 0.33.20 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
@@ -33,6 +33,9 @@ actual input meshes and shape descriptors. Update the shaping dependency list
 if the worker or front-bounds function starts using additional drawer settings.
 Housing meshes are included only when the worker shapes framed recessed
 housing corners; the same predicate is used by the worker and its cache.
+Without housing shaping, the previous build's per-drawer groups also retain
+results only for matching descriptors, handle settings and exact input meshes.
+Update those dependencies if per-drawer shaping starts using other settings.
 Assembly preview and tray keys exclude inactive magnet dimensions when the
 magnet count is zero. Validation still runs on preview hits; enabling magnets
 and changing active magnet inputs invalidate the relevant caches.

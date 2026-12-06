@@ -928,6 +928,41 @@ export const tests = {
       'sampled coordinates, picking and pixels are retained');
     console.log('        SHARED_LABEL_PREVIEW_EXPERIMENT ' + JSON.stringify(report));
   },
+  'drawer quantity changes profile unchanged shaping inputs': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const doc=drawerDefaults(), d=doc.drawers, original=drawerGeometryWorker, samples=[];
+      Object.assign(d,{columns:1,rows:1,labelMode:'none',handle:'loop'});
+      const sameMeshes=(left,right)=>left.length===right.length && left.every((mesh,i)=>
+        mesh.key===right[i].key && mesh.name===right[i].name && mesh.role===right[i].role && mesh.slot===right[i].slot &&
+        mesh.pos.length===right[i].pos.length && mesh.idx.length===right[i].idx.length &&
+        mesh.pos.every((value,j)=>value===right[i].pos[j]) && mesh.idx.every((value,j)=>value===right[i].idx[j]));
+      let submitted=[];
+      drawerGeometryWorker=async (...args)=>{
+        const input=args[2];
+        if(input.shapes) submitted.push(input.shapes.filter(Boolean).length);
+        return original(...args);
+      };
+      try {
+        drawerShapeCache=null;
+        for(const [columns,rows] of [[1,1],[2,1],[2,2],[1,1]]) {
+          Object.assign(d,{columns,rows}); syncDrawerDepth(d);
+          submitted=[];
+          const started=performance.now(), updated=await buildDrawerSystem(doc), ms=performance.now()-started;
+          const groups=submitted.slice(), saved=drawerShapeCache;
+          drawerShapeCache=null;
+          const freshStarted=performance.now(), fresh=await buildDrawerSystem(doc), freshMs=performance.now()-freshStarted;
+          drawerShapeCache=saved;
+          samples.push({columns,rows,ms,freshMs,groups,
+            equal:sameMeshes(updated.meshes,fresh.meshes) && JSON.stringify(updated.warnings)===JSON.stringify(fresh.warnings)});
+        }
+        return samples;
+      } finally { drawerGeometryWorker=original; drawerShapeCache=null; }
+    });
+    t.eq(report.map(sample=>sample.groups),[[1],[1],[2],[]], 'only changed groups enter the worker');
+    t.ok(report.every(sample=>sample.equal), 'each updated model and its warnings match a fresh build');
+    console.log('        SHAPING_QUANTITY_INPUT_PROFILE '+JSON.stringify(report));
+  },
   'holder batching experiment reports preview fidelity and draw calls': async t => {
     await t.open();
     await t.act('newDrawers');

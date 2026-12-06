@@ -16,6 +16,7 @@ Drawer preview geometry is reused when only drawer filament slots, assigned labe
 
 Assigned row-based layout names and preset identities do not affect assembly geometry; their rows still do. Legacy layouts retain those fields in the key because normalization uses them.
 Shaping includes housing meshes as inputs only when it rounds a framed recessed housing. Other housing changes, including magnet cavities, do not invalidate unchanged fronts and handles; changes to actual shaping inputs still do.
+When housing shaping is not needed, front and handle results are also retained per drawer for the previous build. A group is reused only when its shape descriptor, handle settings and input meshes match exactly. Framed recessed housings keep the whole-set path.
 Assembly preview and tray template keys omit magnet dimensions when the magnet count is zero. Settings remain validated, and enabling magnets or changing active dimensions invalidates the relevant geometry.
 Perforated tray outlines and construction, detailed tray construction, tray front-wall trimming and front and handle shaping use cancellable background workers.
 The 3D preview keeps indexed geometry with flat shading when the browser supports the required WebGL features; other browsers retain the previous non-indexed path. Printable and export meshes are unchanged.

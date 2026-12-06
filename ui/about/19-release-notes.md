@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.20 (unreleased): Selective drawer shaping
+
+- Reuse unchanged front and handle shaping groups when drawer quantities or other shaping inputs change.
+
 ## 0.33.19 (unreleased): Repeated label preview buffers
 
 - Share preview geometry for matching labels assigned to multiple drawers without changing printable parts.

@@ -264,6 +264,79 @@ export const tests = {
     t.ok(result.recessedInvalidated && result.recessedHousingChanged && result.recessedEqual,
       'a shaped recessed housing remains a dependency and matches a fresh build');
   },
+  'shaping reuses only unchanged drawer groups': async t => {
+    await t.open();
+    const result = await t.eval(async () => {
+      const doc=drawerDefaults(), d=doc.drawers;
+      Object.assign(d,{columns:2,rows:2,labelMode:'none',handle:'loop'});
+      syncDrawerDepth(d);
+      const originalShape=drawerShapeEdges, originalWorker=drawerGeometryWorker;
+      let mutate=false, local=false, submitted=[];
+      drawerGeometryWorker=async (...args)=>{
+        if(args[2].shapes) submitted.push(args[2].shapes.map(shape=>shape.i));
+        return originalWorker(...args);
+      };
+      drawerShapeEdges=async (model,d,dims,shapes,signal)=>{
+        if(mutate) {
+          const handle=model.meshes.find(mesh=>mesh.key==='handle-2');
+          for(let i=0;i<handle.pos.length;i+=3) handle.pos[i]+=0.1;
+        }
+        return local ? drawerShapeEdgesLocal(model,d,dims,shapes) : originalShape(model,d,dims,shapes,signal);
+      };
+      const same=(left,right)=>left.length===right.length && left.every((mesh,i)=>
+        mesh.key===right[i].key && mesh.slot===right[i].slot &&
+        mesh.pos.length===right[i].pos.length && mesh.idx.length===right[i].idx.length &&
+        mesh.pos.every((value,j)=>value===right[i].pos[j]) && mesh.idx.every((value,j)=>value===right[i].idx[j]));
+      try {
+        drawerShapeCache=null;
+        await buildDrawerSystem(doc);
+        mutate=true; submitted=[];
+        const updated=await buildDrawerSystem(doc), changed=submitted.slice();
+        drawerShapeCache=null;
+        const fresh=await buildDrawerSystem(doc);
+        local=true;
+        const baseline=await buildDrawerSystem(doc);
+        return {changed,equal:same(updated.meshes,fresh.meshes) && same(updated.meshes,baseline.meshes),
+          warnings:JSON.stringify(updated.warnings)===JSON.stringify(fresh.warnings) &&
+            JSON.stringify(updated.warnings)===JSON.stringify(baseline.warnings)};
+      } finally {
+        drawerShapeEdges=originalShape; drawerGeometryWorker=originalWorker; drawerShapeCache=null;
+      }
+    });
+    t.eq(result.changed,[[1]],'only the modified handle group is shaped again');
+    t.ok(result.equal && result.warnings,'partial reuse matches fresh and original whole-set shaping');
+  },
+  'partial shaping retains warning order and rejects stale results': async t => {
+    await t.open();
+    const result=await t.eval(async () => {
+      const original=drawerGeometryWorker, d=drawerDefaults().drawers;
+      Object.assign(d,{handle:'loop',handleFillet:1});
+      const shapes=[{i:0,edge:0,corner:0},{i:1,edge:0,corner:0}];
+      const makeModel=()=>({meshes:shapes.map(shape=>({key:`handle-${shape.i+1}`,name:`Handle ${shape.i+1}`,
+        role:'handle',pos:new Float32Array([shape.i,0,0]),idx:new Uint32Array([0])})),warnings:[]});
+      let pending;
+      drawerGeometryWorker=async (_helpers,_operation,input)=>input.shapes.map(shape=>({
+        i:shape.i,meshes:input.meshes.filter(mesh=>mesh.key===`handle-${shape.i+1}`),warnings:[`warning ${shape.i}`]
+      }));
+      try {
+        drawerShapeCache=null;
+        await drawerShapeEdges(makeModel(),d,{},shapes);
+        const updated=makeModel(); updated.meshes[1].pos[0]+=1;
+        await drawerShapeEdges(updated,d,{},shapes);
+        const saved=drawerShapeCache, stale=makeModel(), controller=new AbortController();
+        stale.meshes[1].pos[0]+=2;
+        drawerGeometryWorker=()=>new Promise(resolve=>{pending=resolve;});
+        const build=drawerShapeEdges(stale,d,{},shapes,controller.signal).then(()=>'',error=>error.name);
+        controller.abort();
+        pending([{i:1,meshes:[stale.meshes[1]],warnings:[]}]);
+        const error=await build;
+        return {warnings:updated.warnings,error,cacheRetained:drawerShapeCache===saved};
+      } finally { drawerGeometryWorker=original; drawerShapeCache=null; }
+    });
+    t.eq(result.warnings,['warning 0','warning 1'],'reused warnings retain drawer order');
+    t.eq(result.error,'AbortError','an aborted partial build rejects its worker result');
+    t.ok(result.cacheRetained,'an aborted partial build does not replace the cache');
+  },
   'unchanged shaping inputs reuse worker output after a label edit': async t => {
     await t.open();
     const result = await t.eval(async () => {
