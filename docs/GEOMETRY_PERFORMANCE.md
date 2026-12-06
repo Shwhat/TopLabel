@@ -50,8 +50,8 @@ and 48-segment round offsets, followed by hulls and Boolean unions.
 An indexed-face scan of that build found no duplicate faces with identical
 vertex indices. It counted eight housing faces and 880 handle faces with
 cross-product magnitude below `1e-10` square mm, a near-zero-area test on
-Float32 positions, not proof that deleting those faces is safe. Coincident
-faces with different indices and overlapping volumes were not checked.
+Float32 positions, not proof that deleting those faces is safe. That indexed
+scan did not check coincident faces with different indices or overlapping volumes.
 Inspected near-zero examples contain distinct vertex indices with identical
 Float32 positions, including on the housing and worker-shaped handles. A
 stage probe found zero such handle faces before shaping and 880 afterward.
@@ -59,6 +59,16 @@ The eight housing faces appeared during the anti-tip guide operation. The
 separately displayed default drawer preview reported 44 draw calls, 42,064
 triangles in the last renderer frame and 44 active renderer geometries. That
 viewport is not the 2 x 2 model used for the stage profile.
+
+A later exact-coordinate scan of the 95,340-triangle 2 x 2 repeated-label
+sample found 443 repeated vertex positions and 886 exactly zero-area faces
+within individual meshes. It found 222 repeated geometric faces regardless of
+winding; all 222 were themselves zero-area faces. Eight of the zero-area faces
+were in the housing and 878 were in handles. The sampled box and text label
+had none of these exact duplicates or zero-area faces. This scan does not
+detect partially overlapping coplanar faces, faces shared between components,
+or overlapping volumes. It is repeatable with `32-geometry-benchmark` and
+does not establish that removing these faces preserves indexed topology.
 
 An experimental exact-Float32-position weld on that 2 x 2 output collapsed
 878 handle faces and eight housing faces. The four welded handles and housing

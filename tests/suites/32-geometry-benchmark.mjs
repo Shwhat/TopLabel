@@ -1,4 +1,55 @@
 export const tests = {
+  'mesh audit reports exact duplicate vertices and faces': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const inspect = mesh => {
+        const points = [], distinct = new Set(), faces = new Set();
+        let duplicateVertices = 0, duplicateFaces = 0, zeroAreaFaces = 0, duplicateZeroAreaFaces = 0, zeroExample = null;
+        for (let i = 0; i < mesh.pos.length; i += 3) {
+          const point = [mesh.pos[i], mesh.pos[i + 1], mesh.pos[i + 2]], key = point.join(',');
+          points.push(point);
+          if (distinct.has(key)) duplicateVertices++; else distinct.add(key);
+        }
+        for (let i = 0; i < mesh.idx.length; i += 3) {
+          const [a, b, c] = [points[mesh.idx[i]], points[mesh.idx[i + 1]], points[mesh.idx[i + 2]]];
+          const ab = b.map((value, j) => value - a[j]), ac = c.map((value, j) => value - a[j]);
+          const normal = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
+          const zeroArea = normal.every(value => value === 0);
+          if (zeroArea) {
+            zeroAreaFaces++;
+            if (!zeroExample) zeroExample = { indices: Array.from(mesh.idx.slice(i, i + 3)), points: [a, b, c] };
+          }
+          const key = [a.join(','), b.join(','), c.join(',')].sort().join('|');
+          if (faces.has(key)) { duplicateFaces++; if (zeroArea) duplicateZeroAreaFaces++; } else faces.add(key);
+        }
+        return { key: mesh.key, triangles: mesh.idx.length / 3, vertices: mesh.pos.length / 3,
+          duplicateVertices, duplicateFaces, zeroAreaFaces, duplicateZeroAreaFaces, zeroExample };
+      };
+      const summarize = meshes => {
+        const components = meshes.map(inspect);
+        return { triangles: components.reduce((sum, item) => sum + item.triangles, 0),
+          duplicateVertices: components.reduce((sum, item) => sum + item.duplicateVertices, 0),
+          duplicateFaces: components.reduce((sum, item) => sum + item.duplicateFaces, 0),
+          zeroAreaFaces: components.reduce((sum, item) => sum + item.zeroAreaFaces, 0),
+          duplicateZeroAreaFaces: components.reduce((sum, item) => sum + item.duplicateZeroAreaFaces, 0),
+          affected: components.filter(item => item.duplicateVertices || item.duplicateFaces || item.zeroAreaFaces) };
+      };
+      const box = drawerBox('box', 'Box', 1, 0, 0, 0, 10, 20, 30);
+      const label = newLabel();
+      label.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'Example label' }], slot: 2 })];
+      const text = partMeshes(await buildLabel(label));
+      const drawer = drawerDefaults();
+      const single = await buildDrawerSystem(drawer);
+      const repeated = drawerDefaults();
+      Object.assign(repeated.drawers, { columns: 2, rows: 2, labels: Array.from({ length: 4 }, () => ({ label: clone(label) })) });
+      syncDrawerDepth(repeated.drawers);
+      const multi = await buildDrawerSystem(repeated);
+      return { box: summarize([box]), text: summarize(text), drawer: summarize(single.meshes), repeated: summarize(multi.meshes) };
+    });
+    t.eq([report.box.triangles, report.box.duplicateVertices, report.box.duplicateFaces, report.box.zeroAreaFaces],
+      [12, 0, 0, 0], 'primitive audit has no exact duplication or zero-area faces');
+    console.log('        MESH_DUPLICATION_AUDIT ' + JSON.stringify(report));
+  },
   'geometry benchmark reports primitive, label and drawer costs': async t => {
     await t.open();
     const result = await t.eval(async () => {
