@@ -90,8 +90,15 @@ loop and two knob handles it removed 236, 274, 14 and 66 triangles respectively.
 The results retained their original volume and had no measurable Boolean
 difference in the manifold engine. On the local browser run, collapse took
 1,173 and 1,351 ms for the loop handles and 30 and 115 ms for the knobs.
-This is still experimental: only two handle styles were tested, other
-configurations were not validated, and the algorithm is not used in production.
+Batching independent edge collapses reduced the same local experiment to
+107 and 99 ms for the loop handles and 9 and 15 ms for the knobs, with the
+same respective triangle reductions. One subsequent run covered all six
+handle styles in the default two-drawer layout; the indexed topology and
+Manifold solid status remained valid, volumes matched, and Boolean differences
+were below 1e-8 cubic mm. These are individual local samples, not a statistical
+benchmark. This remains experimental: other dimensions, housing, slicers and
+manufacturing exports were not validated, and the algorithm is not used in
+production. Even the batched timings can block the main thread.
 
 An experimental adaptive text flattener recursively subdivides Bezier curves
 until their control points lie within 0.01 mm of the segment, before polygon

@@ -19,29 +19,42 @@ export const tests = {
             const [a, b, c] = indices.slice(i, i + 3);
             link(a, b); link(b, a); link(b, c); link(c, b); link(c, a); link(a, c);
           }
-          let found = false;
+          const candidates = [], chosen = [], occupied = new Set();
           for (const { a, b, count } of edges.values()) {
             if (count !== 4 || !samePosition(a, b)) continue;
             const common = [...neighbors.get(a)].filter(vertex => neighbors.get(b).has(vertex));
             if (common.length !== 2) continue;
+            const edge = { a, b };
+            candidates.push(edge);
+            const affected = new Set([a, b, ...neighbors.get(a), ...neighbors.get(b)]);
+            if ([...affected].some(vertex => occupied.has(vertex))) continue;
+            chosen.push(edge);
+            affected.forEach(vertex => occupied.add(vertex));
+          }
+          const tryCollapse = group => {
+            const replacements = new Map(group.map(({ a, b }) => [b, a]));
             const next = [];
             for (let i = 0; i < indices.length; i += 3) {
-              const face = indices.slice(i, i + 3).map(vertex => vertex === b ? a : vertex);
+              const face = indices.slice(i, i + 3).map(vertex => replacements.get(vertex) ?? vertex);
               if (new Set(face).size === 3) next.push(...face);
             }
-            if (indices.length - next.length !== 6) continue;
+            if (indices.length - next.length !== group.length * 6) return false;
             const issue = meshTopology({ idx: new Uint32Array(next) });
-            if (issue.invalid || issue.winding) continue;
+            if (issue.invalid || issue.winding) return false;
             indices = next;
-            removed += 2;
-            found = true;
-            break;
+            removed += group.length * 2;
+            return true;
+          };
+          if (!chosen.length) break;
+          if (!tryCollapse(chosen)) {
+            let found = false;
+            for (const candidate of candidates) if (tryCollapse([candidate])) { found = true; break; }
+            if (!found) break;
           }
-          if (!found) break;
         }
         return { ...mesh, idx: new Uint32Array(indices), removed };
       };
-      for (const style of ['loop', 'knob']) {
+      for (const style of ['loop', 'square', 'angled', 'bar', 'knob', 'recessed']) {
         const doc = drawerDefaults(), d = doc.drawers;
         Object.assign(d, { handle: style, labelMode: 'none', pullOut: 0 });
         applyDrawerAutoEdges(d);
@@ -73,6 +86,8 @@ export const tests = {
       }
       return results;
     });
+    t.eq([...new Set(results.map(result => result.style))], ['loop', 'square', 'angled', 'bar', 'knob', 'recessed'],
+      'all six handle styles are evaluated');
     t.ok(results.some(result => result.removed > 0), 'the experiment collapses coincident edges');
     for (const result of results) {
       t.eq([result.originalStatus, result.candidateStatus, result.topology.invalid, result.topology.winding],
