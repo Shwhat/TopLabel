@@ -99,6 +99,16 @@ bold offsets, rounding, fitting, item scale, other fonts, narrow details and
 exported solids need separate validation. The experiment is test-only and does
 not change preview or export tessellation.
 
+The experiment also reduces the subdivision tolerance according to item
+scale and a conservative italic-shear factor, allowing for the first polygon
+rounding. The resulting scaled curve-and-first-rounding bound is below
+0.01 mm for all four samples, but it does not include subsequent offsets,
+unions, fitting or further rounding. The 1000% Cinzel sample then used
+10,484 triangles versus 11,820 baseline, while the 250% Patrick Hand sample
+grew from 21,392 to 23,552. Its final region still differed from baseline
+by 1.039 square mm. A valid final error bound and export safety remain open,
+and adaptive generation can increase rather than decrease mesh size.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose

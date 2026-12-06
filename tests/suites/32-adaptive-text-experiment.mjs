@@ -2,7 +2,8 @@ export const tests = {
   'adaptive text subdivision reports bounded curve error and mesh differences': async t => {
     await t.open();
     const results = await t.eval(async () => {
-      const original = flattenCommands, tolerance = 0.01;
+      const original = flattenCommands;
+      let tolerance = 0.01;
       const midpoint = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const distance = (p, a, b) => {
         const dx = b[0] - a[0], dy = b[1] - a[1], length = dx * dx + dy * dy;
@@ -63,22 +64,35 @@ export const tests = {
           flattenCommands = original;
           const baseline = await buildLabel(label), baselineMeshes = partMeshes(baseline);
           flattenCommands = adaptive;
+          tolerance = 0.01;
           maxBound = 0;
           const candidate = await buildLabel(label), candidateMeshes = partMeshes(candidate);
           const baselinePaths = baseline.parts.find(part => part.key === 'text').paths;
           const candidatePaths = candidate.parts.find(part => part.key === 'text').paths;
+          const fixedBound = maxBound;
+          const scaleFactor = scale / 100 * (italic ? 1.105 : 1);
+          tolerance = 0.01 / scaleFactor - Math.SQRT2 / (2 * GU);
+          if (tolerance <= 0) throw new Error('Polygon resolution cannot support the requested scaled bound.');
+          maxBound = 0;
+          const scaled = await buildLabel(label), scaledMeshes = partMeshes(scaled);
+          const scaledPaths = scaled.parts.find(part => part.key === 'text').paths;
           results.push({ font, size, scale, italic, maxBound,
             baselineTriangles: meshStats(baselineMeshes).tris, candidateTriangles: meshStats(candidateMeshes).tris,
             differenceArea: gTotalArea(gDiff(baselinePaths, candidatePaths)) + gTotalArea(gDiff(candidatePaths, baselinePaths)),
             baselineTopology: baselineMeshes.map(mesh => ({ key: mesh.key, ...meshTopology(mesh) })),
-            topology: candidateMeshes.map(mesh => ({ key: mesh.key, ...meshTopology(mesh) })) });
+            topology: candidateMeshes.map(mesh => ({ key: mesh.key, ...meshTopology(mesh) })),
+            fixedBound, scaledTolerance: tolerance, initialQuantizationBound: (maxBound + Math.SQRT2 / (2 * GU)) * scaleFactor,
+            scaledTriangles: meshStats(scaledMeshes).tris,
+            scaledDifferenceArea: gTotalArea(gDiff(baselinePaths, scaledPaths)) + gTotalArea(gDiff(scaledPaths, baselinePaths)),
+            scaledTopology: scaledMeshes.map(mesh => ({ key: mesh.key, ...meshTopology(mesh) })) });
         }
       } finally {
         flattenCommands = original;
       }
       return results;
     });
-    t.ok(results.every(result => result.maxBound <= 0.01), 'every subdivided curve meets the control-hull distance bound');
+    t.ok(results.every(result => result.fixedBound <= 0.01 && result.initialQuantizationBound <= 0.01 + 1e-12),
+      'subdivided curves meet their pre-transform and initial-quantization bounds');
     console.log('        ADAPTIVE_TEXT_EXPERIMENT ' + JSON.stringify(results));
   }
 };
