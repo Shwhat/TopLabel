@@ -484,6 +484,19 @@ rejects it. This pre-existing manufacturing case requires separate
 investigation. Neither the sampled distances nor those invalid edges justify
 shipping adaptive tessellation.
 
+For that original rotated-text case, 0.157919 square mm of pocket lies outside
+the base mesher's 0.05 mm safe inset. The optimized base path declines it and
+the fallback independently caps two adjacent slabs whose shared area is
+11,186.129711 square mm. Three outer edges then each have four incident
+faces. A test-only interface-difference construction instead produced 1,676
+invalid edges, so it is not a safe repair. A second test-only probe relaxed the
+inset guard: its mesh passed indexed topology and Manifold status, but a
+Boolean comparison with the union of the independently extruded slabs measured
+0.05263 cubic mm missing and 0.05066 cubic mm added. These volume differences
+do not establish an acceptable dimensional bound. Neither prototype is used
+in production; preserve the export rejection until a general, validated repair
+handles boundary matching and manufacturing accuracy.
+
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a
 real Properties-panel color interaction with a wall clock. It does not impose

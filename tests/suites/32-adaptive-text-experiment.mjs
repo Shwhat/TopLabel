@@ -128,5 +128,100 @@ export const tests = {
     t.ok(results.every(result => Number.isFinite(result.sampledBoundaryDistance)),
       'each final-outline comparison has measurable boundaries');
     console.log('        ADAPTIVE_TEXT_EXPERIMENT ' + JSON.stringify(results));
+  },
+  'profile the existing rotated bold text topology failure': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const label=newLabel();
+      Object.assign(label.size,{w:200,h:60});
+      Object.assign(label.text,{font:'patrick-hand',size:7,italic:true,bold:true});
+      label.arr.rows=[row({t:'text',lines:[{src:'custom',text:'Example label 2026'}],slot:2,scale:250,rot:23})];
+      const model=await buildLabel(label), original=baseSolid;
+      let fallback=false, meshes;
+      baseSolid=(...args)=>{ const result=original(...args); fallback=!result; return result; };
+      try { meshes=partMeshes(model); } finally { baseSolid=original; }
+      const mesh=meshes.find(part=>part.key==='base'), edges=new Map();
+      for(let i=0;i<mesh.idx.length;i+=3) for(let j=0;j<3;j++) {
+        const a=mesh.idx[i+j], b=mesh.idx[i+(j+1)%3], key=a<b?`${a}:${b}`:`${b}:${a}`;
+        if(!edges.has(key)) edges.set(key,[]);
+        edges.get(key).push(i/3);
+      }
+      const coordinates=index=>Array.from(mesh.pos.slice(index*3,index*3+3));
+      const invalid=[...edges].filter(([,faces])=>faces.length!==2).map(([key,faces])=>({
+        vertices:key.split(':').map(Number).map(coordinates),
+        faces:faces.map(face=>Array.from(mesh.idx.slice(face*3,face*3+3)).map(coordinates))
+      }));
+      const base=model.parts.find(part=>part.key==='base'), slabs=base.slabs;
+      const inner=gOffset(base.solid.outline,-0.05,CL.JoinType.jtMiter);
+      const outsideSafeInset=base.solid.pockets.map(pocket=>gTotalArea(gDiff(pocket.paths,inner)));
+      const originalOffset=gOffset;
+      let permissive;
+      gOffset=(paths,mm,...args)=>paths===base.solid.outline && mm===-0.05 ? paths : originalOffset(paths,mm,...args);
+      try { permissive=baseSolid(base.solid); } finally { gOffset=originalOffset; }
+      const permissiveMesh=permissive && {pos:new Float32Array(permissive.pos),idx:new Uint32Array(permissive.idx)};
+      const permissiveTopology=permissiveMesh && meshTopology(permissiveMesh,true);
+      let permissiveStatus='not attempted: invalid topology', permissiveVolume=null, solidDifference=null;
+      if(permissiveTopology && !permissiveTopology.invalid && !permissiveTopology.winding) {
+        const engine=await drawerManifold(), solid=drawerMeshToSolid(engine,permissiveMesh);
+        try {
+          permissiveStatus=solid.status(); permissiveVolume=permissiveStatus==='NoError' ? solid.volume() : null;
+          const pieces=slabs.map(slab=>{
+            const builder=welder(); slabSolid(builder,slab);
+            return {pos:new Float32Array(builder.pos),idx:new Uint32Array(builder.idx)};
+          });
+          const topology=pieces.map(piece=>meshTopology(piece,true));
+          if(topology.every(issue=>!issue.invalid && !issue.winding)) {
+            const solids=pieces.map(piece=>drawerMeshToSolid(engine,piece));
+            const expected=engine.Manifold.union(solids), missing=expected.subtract(solid), added=solid.subtract(expected);
+            try { solidDifference={status:[expected.status(),missing.status(),added.status()],
+              missing:missing.volume(),added:added.volume()}; }
+            finally { missing.delete(); added.delete(); expected.delete(); solids.forEach(item=>item.delete()); }
+          } else solidDifference={topology};
+        }
+        finally { solid.delete(); }
+      }
+      const W=welder();
+      const draw=(paths, action)=>{
+        const walk=outer=>{
+          action({outer:outer.ring,holes:outer.holes.map(hole=>hole.ring)});
+          outer.holes.forEach(hole=>hole.outers.forEach(walk));
+        };
+        ringTree(paths).forEach(walk);
+      };
+      slabs.forEach((slab,i)=>{
+        draw(slab.paths,ex=>wallsOf(W,ex,slab.z0,slab.z1,true));
+        const previous=slabs[i-1], next=slabs[i+1];
+        const bottom=previous && previous.z1===slab.z0 ? gDiff(slab.paths,previous.paths) : slab.paths;
+        const top=next && next.z0===slab.z1 ? gDiff(slab.paths,next.paths) : slab.paths;
+        draw(bottom,ex=>faceAt(W,ex,slab.z0,false));
+        draw(top,ex=>faceAt(W,ex,slab.z1,true));
+      });
+      const candidate={pos:new Float32Array(W.pos),idx:new Uint32Array(W.idx)};
+      const candidateTopology=meshTopology(candidate,true);
+      const candidateEdges=new Map();
+      for(let i=0;i<candidate.idx.length;i+=3) for(let j=0;j<3;j++) {
+        const a=candidate.idx[i+j], b=candidate.idx[i+(j+1)%3], key=a<b?`${a}:${b}`:`${b}:${a}`;
+        candidateEdges.set(key,(candidateEdges.get(key)||0)+1);
+      }
+      const unmatched=[...candidateEdges].filter(([,count])=>count!==2);
+      const unmatchedCounts=unmatched.reduce((counts,[,count])=>{counts[count]=(counts[count]||0)+1;return counts;},{});
+      const unmatchedExamples=unmatched.slice(0,6).map(([key,count])=>({count,
+        vertices:key.split(':').map(Number).map(index=>Array.from(candidate.pos.slice(index*3,index*3+3)))}));
+      let candidateStatus='not attempted: invalid topology', candidateVolume=null;
+      if(!candidateTopology.invalid && !candidateTopology.winding) {
+        const engine=await drawerManifold(), solid=drawerMeshToSolid(engine,candidate);
+        try { candidateStatus=solid.status(); candidateVolume=candidateStatus==='NoError' ? solid.volume() : null; }
+        finally { solid.delete(); }
+      }
+      return {invalid,warnings:model.warnings,fallback,
+        slabs:slabs.map(slab=>({z0:slab.z0,z1:slab.z1,area:gTotalArea(slab.paths)})),
+        commonArea:gTotalArea(gInter(slabs[0].paths,slabs[1].paths)),
+        outsideSafeInset,permissiveTopology,permissiveStatus,permissiveVolume,solidDifference,
+        candidateTopology,unmatchedCounts,unmatchedExamples,candidateStatus,candidateVolume,
+        expectedVolume:slabs.reduce((sum,slab)=>sum+gTotalArea(slab.paths)*(slab.z1-slab.z0),0)};
+    });
+    t.ok(report.invalid.length>0,'the baseline topology failure is reproducible');
+    t.ok(report.fallback && report.commonArea>0,'fallback independently extrudes overlapping adjacent slab faces');
+    console.log('        ROTATED_TEXT_TOPOLOGY_PROFILE '+JSON.stringify(report));
   }
 };
