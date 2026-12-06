@@ -134,6 +134,73 @@ export const tests = {
     t.ok(result.equal, 'cached outlines produce identical printable meshes after a width edit');
     t.eq(result.cacheSize, 8, 'text outline cache remains bounded');
   },
+  'repeated text edits reuse exact part meshing without stale warnings': async t => {
+    await t.open();
+    await t.pickSet('NEO');
+    await t.eval(() => {
+      clearPreviewPartMeshCache();
+      L.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      render();
+    });
+    await t.built();
+    await t.eval(() => {
+      const original = baseSolid;
+      window.partMeshBuilds = 0;
+      baseSolid = (...args) => { window.partMeshBuilds++; return original(...args); };
+      L.arr.rows[1].items[0].lines[0].text = 'Another label';
+      render();
+    });
+    await t.built();
+    const afterChange = await t.eval(() => window.partMeshBuilds);
+    await t.eval(() => { L.arr.rows[1].items[0].lines[0].text = 'Example label'; render(); });
+    await t.built();
+    const result = await t.eval(async () => {
+      const builds = window.partMeshBuilds, freshModel = await buildLabel(clone(L));
+      const fresh = partMeshes(freshModel);
+      const equal = fresh.length === MESHES.length && fresh.every((mesh, i) => {
+        const other = MESHES[i];
+        return mesh.key === other.key && mesh.name === other.name && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => Object.is(value, other.pos[j])) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      return { builds, equal, warnings:JSON.stringify(MODEL.warnings) === JSON.stringify(freshModel.warnings) };
+    });
+    t.ok(afterChange > 0 && result.builds === afterChange, 'returning to previous text reuses the affected host mesh');
+    t.ok(result.equal && result.warnings, 'cached printable meshes and warnings match a fresh build');
+    const edgeCases = await t.eval(() => {
+      clearPreviewPartMeshCache();
+      const original = baseSolid;
+      baseSolid = () => ({ pos:[0,0,0, 1,0,0, 0,1,0], idx:[0,1,2] });
+      try {
+        const part = { key:'invalid', name:'First', slot:1, solid:{ t:1 }, slabs:[] };
+        const first = { parts:[part], warnings:[] }, second = { parts:[{ ...part, name:'Second', slot:2 }], warnings:[] };
+        const a = partMeshes(first, true), b = partMeshes(second, true);
+        const safe = previewPartMeshKey(part) !== null;
+        const invalidInputs = [NaN, Infinity, -0, undefined].every(value =>
+          previewPartMeshKey({ ...part, solid:{ t:value } }) === null);
+        for (let i = 0; i < 20; i++) partMeshes({ parts:[{ ...part, key:`part-${i}` }], warnings:[] }, true);
+        const bounded = previewPartMeshCache.size <= 12 && previewPartMeshCacheBytes <= PREVIEW_PART_CACHE_LIMIT;
+        clearPreviewPartMeshCache();
+        baseSolid = solid => {
+          if (solid.t === 2) throw new Error('test meshing failure');
+          return { pos:[0,0,0, 1,0,0, 0,1,0], idx:[0,1,2] };
+        };
+        const failed = { parts:[part, { ...part, solid:{ t:2 } }], warnings:[] };
+        let threw = false;
+        try { partMeshes(failed, true); } catch (error) {
+          if (error.message !== 'test meshing failure') throw error;
+          threw = true;
+        }
+        return { safe, invalidInputs, warning:first.warnings[0]?.includes('First') &&
+          second.warnings[0]?.includes('Second'), shared:a[0].pos === b[0].pos,
+          slot:b[0].slot, bounded, atomic:threw && !failed.warnings.length && !previewPartMeshCache.size };
+      } finally { baseSolid = original; clearPreviewPartMeshCache(); }
+    });
+    t.ok(edgeCases.safe && edgeCases.invalidInputs && edgeCases.warning && edgeCases.shared &&
+      edgeCases.slot === 2 && edgeCases.bounded && edgeCases.atomic,
+    'cache guards inputs, preserves warnings, stays bounded and does not commit failed builds');
+  },
   'local text edits retain only byte-identical preview meshes': async t => {
     await t.open();
     await t.pickSet('NEO');

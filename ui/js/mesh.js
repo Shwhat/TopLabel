@@ -184,14 +184,67 @@ function meshTopology(mesh,repair=false) {
 function validatePrintableMeshes(meshes) {
   for(const mesh of meshes){const issue=meshTopology(mesh);if(issue.invalid||issue.winding)throw new Error(`${mesh.name||mesh.key} has invalid mesh topology or winding and cannot be exported for printing. Change the design or symbol.`);}
 }
-function partMeshes(model) {
-  const meshes=model.parts.map(p => {
-    let W = p.solid ? baseSolid(p.solid) : null;
-    if (!W) { W = welder(); for (const s of p.slabs) slabSolid(W, s); }
-    const pos = W.pos, idx = W.idx;
-    return { key: p.key, name: p.name, slot: p.slot, pos: new Float32Array(pos), idx: new Uint32Array(idx) };
-  }).filter(m => m.idx.length);
-  for(const mesh of meshes){const issue=meshTopology(mesh,true);if(issue.invalid||issue.winding){const warning=`${mesh.name} has invalid mesh topology and needs repair before printing.`;if(!model.warnings.includes(warning))model.warnings.push(warning);}}
+const PREVIEW_PART_CACHE_LIMIT = 8 * 1024 * 1024;
+const previewPartMeshCache = new Map();
+let previewPartMeshCacheBytes = 0;
+function previewPartMeshKey(part) {
+  let safe = true;
+  const key = JSON.stringify([part.key, part.solid || null, part.slabs], (_, value) => {
+    if (value === undefined || typeof value === 'function' || typeof value === 'symbol' ||
+        (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0)))) safe = false;
+    return value;
+  });
+  return safe ? key : null;
+}
+function clearPreviewPartMeshCache() {
+  previewPartMeshCache.clear();
+  previewPartMeshCacheBytes = 0;
+}
+function partMeshes(model, previewCache = false) {
+  const meshes = [], warnings = [], additions = [];
+  for (const p of model.parts) {
+    const key = previewCache ? previewPartMeshKey(p) : null;
+    let entry = key === null ? null : previewPartMeshCache.get(key);
+    if (previewCache) geometryDiagnosticCache('labelPartMesh', !!entry, entry ? 'matching mesh inputs' : 'mesh inputs changed or not cacheable');
+    let mesh, invalid;
+    if (entry) {
+      previewPartMeshCache.delete(key);
+      previewPartMeshCache.set(key, entry);
+      mesh = { key:p.key, name:p.name, slot:p.slot, pos:entry.pos, idx:entry.idx };
+      invalid = entry.invalid;
+    } else {
+      let W = p.solid ? baseSolid(p.solid) : null;
+      if (!W) { W = welder(); for (const s of p.slabs) slabSolid(W, s); }
+      mesh = { key:p.key, name:p.name, slot:p.slot, pos:new Float32Array(W.pos), idx:new Uint32Array(W.idx) };
+      if (!mesh.idx.length) continue;
+      const issue = meshTopology(mesh, true);
+      invalid = !!(issue.invalid || issue.winding);
+      if (key !== null) {
+        const bytes = key.length * 2 + mesh.pos.byteLength + mesh.idx.byteLength;
+        if (bytes <= PREVIEW_PART_CACHE_LIMIT) additions.push({ key, entry:{ pos:mesh.pos, idx:mesh.idx, invalid, bytes } });
+      }
+    }
+    if (invalid) {
+      const warning = `${mesh.name} has invalid mesh topology and needs repair before printing.`;
+      if (!model.warnings.includes(warning) && !warnings.includes(warning)) warnings.push(warning);
+    }
+    meshes.push(mesh);
+  }
+  for (const { key, entry } of additions) {
+    if (previewPartMeshCache.has(key)) {
+      previewPartMeshCacheBytes -= previewPartMeshCache.get(key).bytes;
+      previewPartMeshCache.delete(key);
+    }
+    while (previewPartMeshCache.size && (previewPartMeshCache.size >= 12 ||
+        previewPartMeshCacheBytes + entry.bytes > PREVIEW_PART_CACHE_LIMIT)) {
+      const oldest = previewPartMeshCache.keys().next().value;
+      previewPartMeshCacheBytes -= previewPartMeshCache.get(oldest).bytes;
+      previewPartMeshCache.delete(oldest);
+    }
+    previewPartMeshCache.set(key, entry);
+    previewPartMeshCacheBytes += entry.bytes;
+  }
+  model.warnings.push(...warnings);
   return meshes;
 }
 function meshStats(meshes) { return { tris: meshes.reduce((s, m) => s + m.idx.length / 3, 0), verts: meshes.reduce((s, m) => s + m.pos.length / 3, 0) }; }

@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.13 (unreleased): Label part mesh reuse
+
+- Reuse matching label and divider part meshes across preview edits with bounded storage.
+
 ## 0.33.12 (unreleased): Label preview buffers
 
 - Retain byte-identical label and divider preview meshes across geometry edits.

@@ -61,6 +61,26 @@ model, not necessarily the immediately previous edit. This does not justify
 adding that comparison-based cache for this case; more complex symbols and
 GPU-buffer savings need separate measurement.
 
+A subsequent production-cache benchmark alternated fresh and cached part
+meshing order on seven text edits of the same symbol-and-text label. The first
+edit filled the cache; the next introduced another text; the next two returned
+to previous texts; the final three introduced unique texts. Label construction
+is excluded. Times are headless CPU samples, in milliseconds:
+
+| Edit | Fresh meshing | Cached meshing | Matching parts |
+| --- | ---: | ---: | --- |
+| Initial | 24.1 | 26.3 | None |
+| New text | 23.4 | 23.3 | Symbol |
+| Return to first text | 21.1 | 1.4 | Base, symbol, text |
+| Return to second text | 21.9 | 1.6 | Base, symbol, text |
+| Three other new texts | 18.1, 18.7, 15.6 | 17.9, 20.6, 16.6 | Symbol |
+
+All seven cached meshes and warnings matched fresh output. The cache retains at
+most 12 entries and estimates 8 MiB for serialized keys and typed arrays;
+JavaScript object overhead and GPU resources are not included. It helps
+repeated edits but can add overhead on first-time inputs. These samples do not
+establish representative hardware or end-to-end interaction targets.
+
 For a row-based assembly label with no text and a divider whose text has an
 explicit slot, changing their unused default text slots caused no assembly
 rebuild in the regression test. Adding text without an explicit slot rebuilt

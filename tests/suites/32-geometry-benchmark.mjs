@@ -1,4 +1,49 @@
 export const tests = {
+  'repeated text edits profile a bounded part meshing cache': async t => {
+    await t.open();
+    const report = await t.eval(async () => {
+      const label = newLabel();
+      label.set = clone(LIB.sets.find(set => set.code === 'NEO'));
+      label.arr.rows = [row(symItem()), row({ t:'text', lines:[{ src:'custom', text:'Example label' }], slot:2 })];
+      clearPreviewPartMeshCache();
+      const samples = [];
+      const same = (left, right) => left.length === right.length && left.every((mesh, i) => {
+        const other = right[i];
+        return mesh.key === other.key && mesh.name === other.name && mesh.slot === other.slot &&
+          mesh.pos.length === other.pos.length && mesh.idx.length === other.idx.length &&
+          mesh.pos.every((value, j) => Object.is(value, other.pos[j])) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      for (const [index, text] of ['Example label', 'Another label', 'Example label', 'Another label',
+        'Third label', 'Fourth label', 'Fifth label'].entries()) {
+        label.arr.rows[1].items[0].lines[0].text = text;
+        const model = await buildLabel(label), freshWarnings = model.warnings.slice(), cachedWarnings = model.warnings.slice();
+        let fresh, reused, hits;
+        const baseline = () => {
+          const started = performance.now();
+          fresh = partMeshes({ parts:model.parts, warnings:freshWarnings });
+          return performance.now() - started;
+        };
+        const candidate = () => {
+          hits = model.parts.filter(part => previewPartMeshCache.has(previewPartMeshKey(part))).map(part => part.key);
+          const started = performance.now();
+          reused = partMeshes({ parts:model.parts, warnings:cachedWarnings }, true);
+          return performance.now() - started;
+        };
+        let baselineMs, candidateMs;
+        if (index % 2) { candidateMs = candidate(); baselineMs = baseline(); }
+        else { baselineMs = baseline(); candidateMs = candidate(); }
+        samples.push({ baselineMs, candidateMs, hits, cacheSize:previewPartMeshCache.size,
+          equal:same(fresh, reused) && JSON.stringify(freshWarnings) === JSON.stringify(cachedWarnings) });
+      }
+      clearPreviewPartMeshCache();
+      return samples;
+    });
+    t.ok(report.every(sample => sample.equal), 'candidate meshes and warnings match fresh output');
+    t.ok(report[2].hits.includes('base') && report[2].hits.includes('text'),
+      'returning to a previous text retains its matching host and text');
+    console.log('        LABEL_PART_MESH_CACHE_BENCHMARK ' + JSON.stringify(report));
+  },
   'label text input reports preview buffer reuse frame opportunities': async t => {
     await t.open();
     await t.pickSet('NEO');
@@ -573,7 +618,7 @@ export const tests = {
       partMeshes = (...args) => { window.labelBenchmark.meshBuilds++; return originalMeshes(...args); };
       const originalPreview = buildPreviewLabel;
       buildPreviewLabel = async (...args) => {
-        if (window.labelBenchmark.force) labelPreviewCaches.clear();
+        if (window.labelBenchmark.force) { labelPreviewCaches.clear(); clearPreviewPartMeshCache(); }
         return originalPreview(...args);
       };
     });
@@ -689,7 +734,7 @@ export const tests = {
       const originalPreview = buildPreviewLabel, originalDraw = draw3D;
       window.frameBenchmark = { force: false, start: null, target: null, samples: [] };
       buildPreviewLabel = async (...args) => {
-        if (window.frameBenchmark.force) labelPreviewCaches.clear();
+        if (window.frameBenchmark.force) { labelPreviewCaches.clear(); clearPreviewPartMeshCache(); }
         return originalPreview(...args);
       };
       document.addEventListener('change', event => {
@@ -801,7 +846,7 @@ export const tests = {
       window.textGroupBenchmark = { force: false, start: null, target: null, samples: [], builds: 0 };
       buildLabel = async (...args) => { window.textGroupBenchmark.builds++; return originalBuild(...args); };
       buildPreviewLabel = async (...args) => {
-        if (window.textGroupBenchmark.force) labelPreviewCaches.clear();
+        if (window.textGroupBenchmark.force) { labelPreviewCaches.clear(); clearPreviewPartMeshCache(); }
         return originalPreview(...args);
       };
       draw3D = (...args) => {

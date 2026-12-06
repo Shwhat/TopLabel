@@ -46,6 +46,7 @@ function reuseMatchingLabelMeshes(meshes, previous) {
     candidates.get(mesh.key).push(mesh);
   }
   const sameBytes = (a, b) => {
+    if (a === b) return true;
     if (a.byteLength !== b.byteLength) return false;
     const left = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
     const right = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
@@ -148,12 +149,13 @@ async function buildPreviewLabel(doc, seq, signal) {
     [['library', cached && cached.library !== library], ['uploads', cached && cached.uploads !== uploads],
       ['assetFailures', cached && cached.failures !== failures]]));
   const started = GEOMETRY_DIAGNOSTICS ? performance.now() : 0;
-  const model = await buildLabel(doc), meshes = reuseMatchingLabelMeshes(partMeshes(model), cached?.meshes);
+  const model = await buildLabel(doc);
+  const cacheable = !signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&
+    failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames);
+  const meshes = reuseMatchingLabelMeshes(partMeshes(model, cacheable), cached?.meshes);
   geometryDiagnosticDuration('labelGenerationAndMeshing', started);
   const result = { key, library, uploads, failures, manaSlots, textSlots, model, meshes };
-  if (!signal.aborted && seq === BUILD_SEQ && library === LIB && uploads === UPLOADS &&
-      failures === assetLoadFailures && shortNames === JSON.stringify(SAVED.presets?.shortNames))
-    labelPreviewCaches.set(doc.kind, result);
+  if (cacheable) labelPreviewCaches.set(doc.kind, result);
   return result;
 }
 function drawerLabelColorGroups(label) {
