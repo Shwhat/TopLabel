@@ -326,15 +326,43 @@ export const tests = {
           mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
           mesh.idx.every((value, j) => value === other.idx[j]);
       });
+      doc.arr.rows.forEach(row => { row.items[0].slot = 2; });
+      const recolored = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const recoloredFresh = partMeshes(await buildLabel(doc));
+      const recoloredEqual = recoloredFresh.length === recolored.meshes.length && recoloredFresh.every((mesh, i) => {
+        const other = recolored.meshes[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
+      const recoloredSlots = ['text', 'text_b'].map(key => recolored.meshes.find(mesh => mesh.key === key)?.slot);
+      delete doc.arr.rows[0].items[0].slot;
+      doc.text.slot = 2;
+      const sharedFallback = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      doc.text.slot = 3;
+      const split = await buildPreviewLabel(doc, BUILD_SEQ, signal);
+      const splitFresh = partMeshes(await buildLabel(doc));
+      const splitEqual = splitFresh.length === split.meshes.length && splitFresh.every((mesh, i) => {
+        const other = split.meshes[i];
+        return mesh.key === other.key && mesh.slot === other.slot && mesh.pos.length === other.pos.length &&
+          mesh.idx.length === other.idx.length && mesh.pos.every((value, j) => value === other.pos[j]) &&
+          mesh.idx.every((value, j) => value === other.idx[j]);
+      });
       return { reused: cached === initial, equal, slots, fallbackReused: fallback === initial, fallbackEqual,
         defaultReused: unchanged === separate, rebuilt: merged !== separate, mergedEqual,
-        separateKeys: separate.meshes.map(mesh => mesh.key), mergedKeys: merged.meshes.map(mesh => mesh.key) };
+        separateKeys: separate.meshes.map(mesh => mesh.key), mergedKeys: merged.meshes.map(mesh => mesh.key),
+        recoloredReused: recolored === merged, recoloredEqual, recoloredSlots, sharedFallbackReused: sharedFallback === recolored,
+        splitRebuilt: split !== recolored, splitEqual };
     });
     t.ok(result.reused && result.equal, 'single text front and back match freshly generated printable meshes');
     t.eq(result.slots, [1, 1]);
     t.ok(result.fallbackReused && result.fallbackEqual && result.defaultReused, 'fallback and unused default slots retain correct geometry');
     t.ok(result.rebuilt && result.mergedEqual, 'changing text grouping rebuilds exact printable geometry');
     t.ok(result.separateKeys.includes('text_s2') && !result.mergedKeys.includes('text_s2'));
+    t.ok(result.recoloredReused && result.recoloredEqual, 'recoloring a shared text group reuses exact printable geometry');
+    t.eq(result.recoloredSlots, [2, 2], 'shared group updates front and back slots');
+    t.ok(result.sharedFallbackReused, 'shared groups may combine explicit and default slots');
+    t.ok(result.splitRebuilt && result.splitEqual, 'splitting a shared text group rebuilds exact printable geometry');
   },
   'label and divider caches retain independent printable geometry': async t => {
     await t.open();

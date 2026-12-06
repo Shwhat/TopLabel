@@ -174,9 +174,9 @@ template is also retained across drawer builds; document, short-name and
 asset changes invalidate it, while placed meshes remain independent. Other
 components are still rebuilt. Standalone label and divider previews retain
 one model and mesh set each. An unchanged document, a base or label-symbol
-filament change, or a single text item's filament change reuses that geometry.
-Multiple text items can be grouped by filament, so changing their assignments
-still triggers a rebuild.
+filament change, or a filament change shared by all text items reuses that
+geometry. Changes that split or merge text filament groups still trigger a
+rebuild.
 An eight-entry least-recently-used text-outline cache also retains unchanged
 font and text layout work when other geometry changes. Subsequent layout and
 extrusion still run; the printable outlines and tessellation are unchanged.

@@ -29,9 +29,11 @@ async function buildPreviewLabel(doc, seq, signal) {
   delete geometryDoc.arr.id;
   delete geometryDoc.arr.name;
   const textItems = geometryDoc.arr.rows.flatMap(row => row.items.filter(item => item.t === 'text'));
-  const textSlot = textItems.length === 1 ? textItems[0].slot || geometryDoc.text.slot : null;
-  if (textItems.length === 1) {
-    delete textItems[0].slot;
+  const firstTextSlot = textItems.length ? textItems[0].slot || geometryDoc.text.slot : null;
+  const textSlot = textItems.length && textItems.every(item => (item.slot || geometryDoc.text.slot) === firstTextSlot)
+    ? firstTextSlot : null;
+  if (textSlot !== null) {
+    textItems.forEach(item => delete item.slot);
     delete geometryDoc.text.slot;
   } else if (textItems.every(item => item.slot)) {
     delete geometryDoc.text.slot;

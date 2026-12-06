@@ -27,8 +27,8 @@ operation and geometry are used for printable output.
 One project-divider template is retained across drawer builds and invalidated
 by document, short-name or asset changes. Placed meshes remain independent.
 Label and divider previews retain separate model and mesh caches. Unchanged
-designs and base, label-symbol or single-text filament changes reuse those
-meshes, while other slot changes still rebuild because slots can affect grouping.
+designs and base, label-symbol or shared text-group filament changes reuse those
+meshes, while changes to text grouping and other slot changes still rebuild.
 Text blocks additionally use an eight-entry bounded outline cache keyed by font,
 text, layout and style. A separate bounded SVG cache checks symbol and mana
 contents and style. Transformed geometry and exports still regenerate.
