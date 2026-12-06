@@ -163,29 +163,44 @@ export const tests = {
         vertices: meshes.reduce((n, m) => n + m.pos.length / 3, 0),
         components: meshes.map(m => ({ key: m.key, triangles: m.idx.length / 3, vertices: m.pos.length / 3 }))
       });
+      const clearCaches = () => {
+        drawerTrayCache = null; drawerShapeCache = null; drawerLabelCache = null; drawerDividerCache = null;
+        textBlockCache.clear(); symbolShapeCache.clear();
+      };
+      const coldSamples = async build => {
+        const samples = [];
+        let value;
+        for (let i = 0; i < 3; i++) {
+          clearCaches();
+          const started = performance.now();
+          value = await build();
+          samples.push(Math.round((performance.now() - started) * 10) / 10);
+        }
+        return { value, samples };
+      };
       let start = performance.now();
       const box = drawerBox('box', 'Box', 1, 0, 0, 0, 10, 20, 30);
       report.box = summarize([box], performance.now() - start);
       const label = newLabel();
       label.arr.rows = [];
-      start = performance.now();
-      report.blankLabel = summarize(partMeshes(await buildLabel(label)), performance.now() - start);
+      let measured = await coldSamples(async () => partMeshes(await buildLabel(label)));
+      report.blankLabel = { ...summarize(measured.value, measured.samples[0]), coldSamplesMs:measured.samples };
       const text = newLabel();
       text.arr.rows = [row({ t: 'text', lines: [{ src: 'custom', text: 'Example label' }], slot: 2 })];
-      start = performance.now();
-      report.textLabel = summarize(partMeshes(await buildLabel(text)), performance.now() - start);
+      measured = await coldSamples(async () => partMeshes(await buildLabel(text)));
+      report.textLabel = { ...summarize(measured.value, measured.samples[0]), coldSamplesMs:measured.samples };
       const symbol = newLabel();
       symbol.arr.rows = [row(symItem())];
       symbol.symbol.src = 'brand-arcane-core';
-      start = performance.now();
-      report.svgLabel = summarize(partMeshes(await buildLabel(symbol)), performance.now() - start);
+      measured = await coldSamples(async () => partMeshes(await buildLabel(symbol)));
+      report.svgLabel = { ...summarize(measured.value, measured.samples[0]), coldSamplesMs:measured.samples };
       for (const [name, columns, rows, magnets] of [['drawer', 1, 1, 0], ['magnets', 1, 1, 2], ['multiDrawer', 2, 2, 0]]) {
         const doc = drawerDefaults();
         Object.assign(doc.drawers, { columns, rows, magnetCount: magnets });
         syncDrawerDepth(doc.drawers);
-        start = performance.now();
-        const model = await buildDrawerSystem(doc);
-        report[name] = summarize(model.meshes, performance.now() - start);
+        measured = await coldSamples(() => buildDrawerSystem(doc));
+        const model = measured.value;
+        report[name] = { ...summarize(model.meshes, measured.samples[0]), coldSamplesMs:measured.samples };
         report[name].preview = summarize(model.previewMeshes, 0);
       }
       const repeated = drawerDefaults();
@@ -195,16 +210,28 @@ export const tests = {
       const originalBuildLabel = buildLabel;
       buildLabel = async (...args) => { labelBuilds++; return originalBuildLabel(...args); };
       try {
+        const builds = [];
+        measured = await coldSamples(async () => {
+          labelBuilds = 0;
+          const model = await buildDrawerSystem(repeated);
+          builds.push(labelBuilds);
+          return model;
+        });
+        report.repeatedLabels = { ...summarize(measured.value.meshes, measured.samples[0]), coldSamplesMs:measured.samples, labelBuilds:builds };
         start = performance.now();
-        const model = await buildDrawerSystem(repeated);
-        report.repeatedLabels = summarize(model.meshes, performance.now() - start);
-        report.repeatedLabels.labelBuilds = labelBuilds;
+        const warm = await buildDrawerSystem(repeated);
+        report.repeatedLabels.warmMs = Math.round((performance.now() - start) * 10) / 10;
+        report.repeatedLabels.warmLabelBuilds = labelBuilds - builds[builds.length - 1];
+        report.repeatedLabels.warmTriangles = warm.meshes.reduce((n, m) => n + m.idx.length / 3, 0);
       } finally {
         buildLabel = originalBuildLabel;
       }
       return report;
     });
     t.eq(result.box.triangles, 12, 'rectangular solid triangle count');
+    t.eq([result.repeatedLabels.labelBuilds, result.repeatedLabels.warmLabelBuilds], [[1, 1, 1], 0],
+      'initial repeated labels build once and the warm build reuses the template');
+    t.eq(result.repeatedLabels.warmTriangles, result.repeatedLabels.triangles, 'warm reuse preserves printable triangle count');
     console.log('        GEOMETRY_BENCHMARK ' + JSON.stringify(result));
   },
   'indexed and legacy preview rotation report frame opportunities': async t => {

@@ -27,6 +27,30 @@ passes, input responsiveness or end-to-end export.
 Standalone labels do not offer magnet cavities; the magnet scenario measures
 the supported drawer and housing cavities instead.
 
+On the continuation branch after the perforation worker changes, the same
+benchmark explicitly clears the tray, shaping, drawer label, divider, text
+outline and SVG outline caches before each of three measurements. Fonts,
+assets, browser and geometry engine may already be warm; these are not
+process-start or input-to-paint measurements. Triangle and vertex counts
+matched the baseline table in every scenario.
+
+| Scenario | Three cache-cleared generation samples (ms) |
+| --- | --- |
+| Blank label | 0.4, 0.3, 0.2 |
+| Text label | 36.9, 36.5, 33.1 |
+| Arcane Core SVG label | 2.2, 1.1, 0.8 |
+| One default drawer | 364.1, 328.2, 289.1 |
+| Drawer with magnets | 289.2, 296.3, 305.5 |
+| 2 x 2 drawer system | 804.2, 812.1, 809.5 |
+| 2 x 2 with repeated labels | 847.4, 844.2, 836.4 |
+
+An immediately repeated build of the last scenario took 9.6 ms and generated
+no label templates, while retaining 95,340 printable triangles. This warm
+sample and the original single-sample baseline are not a controlled latency
+distribution. The earlier benchmark allowed the preceding 2 x 2 scenario to
+warm the repeated-label shape cache; its timing should not be read as an
+initial build.
+
 These are sums of indexed printable mesh triangles, not unique geometry,
 instanced triangles or GPU submissions. The four-label example includes
 30,136 handle triangles, 23,920 tray triangles, and 40,464 label triangles.
