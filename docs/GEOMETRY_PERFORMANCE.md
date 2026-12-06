@@ -507,6 +507,13 @@ through this expensive fallback. These are isolated samples, not proof for
 arbitrary designs, exports or slicers. A viable implementation would need
 to avoid blocking the main thread, validate each input and result, preserve
 warnings and cancellation, and establish manufacturing equivalence.
+In a separate chamfered ten-slab experiment, a cancellable worker produced
+STL bytes identical to the local union. A 10 ms timer fired after 10.9 ms
+while the worker was still running; the worker call took 1,300.9 ms, and an
+immediately aborted call returned `AbortError`. This is a single headless
+sample, not physical input latency. The existing direct chamfer path remains
+preferable. This worker prototype is test-only and does not yet cover the
+production cache, stale builds, all export paths or slicers.
 
 The test runner executes `npm test -- 32-geometry-benchmark`. The benchmark
 uses `performance.now()` around generation and triangulation; it measures a

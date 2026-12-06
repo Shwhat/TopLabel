@@ -263,5 +263,50 @@ export const tests = {
     });
     t.ok(report.every(sample=>sample.slabs>0),'each variant generated slabs to inspect');
     console.log('        SLAB_UNION_VARIANT_PROFILE '+JSON.stringify(report));
+  },
+  'slab union worker matches local geometry and permits cancellation': async t => {
+    await t.open();
+    const report=await t.eval(async () => {
+      const label=newLabel();
+      Object.assign(label.size,{w:200,h:60,edge:'chamfer',edgeR:1});
+      Object.assign(label.text,{font:'patrick-hand',size:7,italic:true,bold:true});
+      label.arr.rows=[row({t:'text',lines:[{src:'custom',text:'Example label 2026'}],slot:2,scale:250,rot:23})];
+      const model=await buildLabel(label), base=model.parts.find(part=>part.key==='base');
+      const meshes=base.slabs.map(slab=>{
+        const builder=welder(); slabSolid(builder,slab);
+        const mesh={pos:new Float32Array(builder.pos),idx:new Uint32Array(builder.idx)};
+        const issue=meshTopology(mesh,true);
+        if(issue.invalid || issue.winding) throw new Error('Experimental slab is not closed.');
+        return mesh;
+      });
+      const helpers={drawerMeshToSolid,drawerSolidToMesh};
+      const operation=async ({meshes})=>{
+        const engine=await drawerManifold(), solids=meshes.map(mesh=>drawerMeshToSolid(engine,mesh));
+        let combined;
+        try {
+          if(solids.some(solid=>solid.status()!=='NoError')) throw new Error('Invalid slab solid.');
+          combined=engine.Manifold.union(solids);
+          if(combined.status()!=='NoError') throw new Error('Slab union failed.');
+          const result={}; drawerSolidToMesh(result,combined); return result;
+        } finally { if(combined) combined.delete(); solids.forEach(solid=>solid.delete()); }
+      };
+      const local=await operation({meshes}), started=performance.now();
+      let done=false;
+      const timer=new Promise(resolve=>setTimeout(()=>resolve({ms:performance.now()-started,pending:!done}),10));
+      const remote=await drawerGeometryWorker(helpers,operation,{meshes}); done=true;
+      const timerResult=await timer, workerMs=performance.now()-started;
+      validatePrintableMeshes([remote]);
+      const localStl=stlBinary([local]), remoteStl=stlBinary([remote]);
+      const equal=localStl.length===remoteStl.length && localStl.every((value,i)=>value===remoteStl[i]);
+      const controller=new AbortController();
+      const pending=drawerGeometryWorker(helpers,operation,{meshes},controller.signal).then(()=>'',error=>error.name);
+      controller.abort();
+      return {equal,timerResult,workerMs,cancelled:await pending,topology:meshTopology(remote),triangles:remote.idx.length/3};
+    });
+    t.ok(report.equal,'worker and local STL bytes match');
+    t.ok(report.timerResult.pending,'the main thread remains available while the worker is running');
+    t.eq(report.cancelled,'AbortError','obsolete slab union is cancelled');
+    t.eq([report.topology.invalid,report.topology.winding],[0,0],'worker output has valid indexed topology');
+    console.log('        SLAB_UNION_WORKER_PROFILE '+JSON.stringify(report));
   }
 };
