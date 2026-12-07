@@ -961,7 +961,6 @@ export const tests = {
     await t.prop('drawers.housing','single');
     await t.prop('drawers.columns',3);
     await t.prop('drawers.rows',2);
-    await t.prop('drawers.connectors',false);
     const r = await t.eval(() => {
       const d=L.drawers,m=MODEL.meshes.find(m=>m.role==='housing'),dim=drawerDimensions(d);
       const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(m.pos,3));geometry.setIndex(new THREE.BufferAttribute(m.idx,1));

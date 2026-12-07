@@ -142,7 +142,7 @@ function propertyTree(el) {
   const contents={assembly:document.createElement('div'),drawers:document.createElement('div'),label:document.createElement('div'),divider:document.createElement('div')};
   for(const child of [...el.childNodes]) {
     let target=L.kind;
-    if(L.kind==='drawers' && child.dataset && ['drawers:Layout','drawers:Housing construction','drawers:Connectors','drawers:Printer and splitting'].includes(child.dataset.group)) target='assembly';
+    if(L.kind==='drawers' && child.dataset && ['drawers:Layout','drawers:Housing construction','drawers:Housing screw joints','drawers:Printer and splitting'].includes(child.dataset.group)) target='assembly';
     contents[target].appendChild(child);
   }
   for(const [kind,name] of [['assembly','Assembly'],['drawers','Drawers'],['label','Labels'],['divider','Dividers']]) {
@@ -344,8 +344,9 @@ propsEl.addEventListener('change', e => {
       if (candidate.magnetCount) {
         const minimum=candidate.magnetThickness+2*candidate.magnetTolerance+2*candidate.magnetSkin;
         candidate.drawerRearWall=minimum;
-        candidate.housingRearWall=minimum;
+        candidate.housingRearWall=candidate.jointEnabled ? Math.max(minimum,drawerJointRearMinimum(candidate)) : minimum;
       }
+      if (candidate.jointEnabled) candidate.housingRearWall=Math.max(candidate.housingRearWall,drawerJointRearMinimum(candidate));
       if (p === 'drawers.holderThicknessLinked' && value) candidate.holderBackThickness = candidate.holderLipThickness;
       if (p === 'drawers.holderLipThickness' && candidate.holderThicknessLinked) candidate.holderBackThickness = value;
       if (p === 'drawers.frontThickness') candidate.holderSlotGap = value-candidate.holderBackThickness-candidate.holderLipThickness;
@@ -380,6 +381,7 @@ propsEl.addEventListener('change', e => {
         fitDrawerFrontAttachments(candidate);
         applyDrawerAutoEdges(candidate);
       }
+      if (candidate.jointEnabled) candidate.housingRearWall=Math.max(candidate.housingRearWall,drawerJointRearMinimum(candidate));
       syncDrawerDepth(candidate); validateDrawerSystem(candidate);
       fits=fitProjectDocuments(candidate,previous);
     }
