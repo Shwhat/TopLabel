@@ -1,9 +1,12 @@
 # ManaWorks Forge handoff
 
-Version 0.33.21 is under development. The geometry performance specification is
+Version 0.33.22 is under development. The geometry performance specification is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.
+
+Optional rear housing screw joints replace bridge connectors. Pilot fit,
+right-angle driver access and joint strength still need physical test prints.
 
 Opt-in diagnostics now include time spent in Manifold `getMesh`, both locally
 and in drawer workers. Manifold evaluates lazy operations there, so this is a

@@ -70,7 +70,7 @@ The server contacts api.github.com and codeload.github.com (symbols), api.scryfa
 - Panels move between three docks or float individually. Named workspaces are stored in per-user preferences.
 - Items move within the label; parts moved outside it are cut off.
 - The 3D preview needs WebGL; without it the 2D layout and exports still work.
-- Drawer-system splitting is limited to tray and housing solids with capped flat butt faces and adhesive assembly. Labels, handles, holders and connectors are not cut; physical fit and joint strength need print testing.
+- Drawer-system splitting is limited to supported tray and housing solids with capped flat butt faces and adhesive assembly. Housings with screw joints or magnet pockets, labels, handles and holders are not cut; physical fit and joint strength need print testing.
 
 ## Third-party components
 

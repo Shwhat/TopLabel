@@ -66,7 +66,7 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 | **Custom artwork and fonts** | Upload SVG symbols or TTF, OTF and WOFF fonts; choose from 33 bundled font families and detailed, silhouette or two-tone symbols. |
 | **Multicolor printing** | Assign base, symbol and text to up to 16 filament slots; choose raised, inlaid, engraved and custom depth profiles. |
 | **Card dividers** | Design adjustable tabbed or patterned dividers with front or double-sided content, including hexagon, circle, square, diamond, slot or solid patterns. |
-| **Drawer systems** | Configure trays, housings, front styles, handles, holders, grooves, clearances, magnets and connectors; build a complete storage assembly. |
+| **Drawer systems** | Configure trays, housings, front styles, handles, holders, grooves, clearances, magnets and optional screw joints; build a complete storage assembly. |
 | **Projects and profiles** | Manage several labels and dividers in a project; assign labels to drawers, reuse saved designs and shared defaults, and save projects locally or on the server. |
 | **Design workspace** | Use dimensioned 2D layouts, orbitable 3D previews, independent Assembly/Drawers/Labels/Dividers views, dockable panels, part visibility and saved workspaces. |
 | **Engineering drawings** | Separate paper-sized workspace with component selection, front/side/top/isometric/section views, overall dimensions, parameter schedules and PDF/SVG/DXF/PNG exports. |
@@ -89,7 +89,7 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 - Choose surface, framed recessed or frameless recessed fronts, top-loading label holders, handles, chamfers, rounded edges and divider grooves.
 - Assign project labels to individual interchangeable drawers; automatically fit labels and dividers where enabled.
 - Preview each drawer opening and the position of its example card and divider independently of the printable geometry.
-- Add optional rear magnet pockets, module connectors and perforated tray floors or side walls.
+- Add optional rear magnet pockets, housing screw joints and perforated tray floors or side walls.
 - Export the whole system or selected assemblies. Tray, face and holder form a printable body; handles remain separately colorable and labels remain separate inserts.
 
 **Printability:** all-axis build-volume checks report oversized parts. Automatic splitting supports certain tray and housing cuts with closed flat faces for adhesive assembly; unsupported cuts stop with an error. Verify tolerances, magnet pause layers, mesh quality and joint strength in a slicer and with physical test prints. Adhesive joint strength has not been physically validated.

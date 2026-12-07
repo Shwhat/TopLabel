@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.33.22 (unreleased): Housing screw joints
+
+- Replace rear bridge connectors with optional configurable rear screw pockets and heat-set insert pilots for matching side-by-side or stacked housings. Preserve inner magnet placement when thickening the rear wall, and report the required screw-length range. Hardware fit, driver access and joint strength require physical test prints.
+
 ## 0.33.21 (unreleased): Geometry diagnostics
 
 - Report lazy Manifold evaluation and mesh extraction time in opt-in geometry diagnostics, including worker operations.
