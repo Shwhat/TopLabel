@@ -1,11 +1,97 @@
 # Release notes
 
+## 0.33.21 (unreleased): Geometry diagnostics
+
+- Report lazy Manifold evaluation and mesh extraction time in opt-in geometry diagnostics, including worker operations.
+
+## 0.33.20 (unreleased): Selective drawer shaping
+
+- Reuse unchanged front and handle shaping groups when drawer quantities or other shaping inputs change.
+
+## 0.33.19 (unreleased): Repeated label preview buffers
+
+- Share preview geometry for matching labels assigned to multiple drawers without changing printable parts.
+
+## 0.33.18 (unreleased): Repeated tray preview buffers
+
+- Share preview geometry between matching drawer trays while keeping their positions, visibility and printable meshes independent.
+
+## 0.33.17 (unreleased): Inactive magnet settings
+
+- Avoid rebuilding assemblies and tray templates when changing magnet dimensions with no magnets enabled.
+
+## 0.33.16 (unreleased): Magnet adjustment performance
+
+- Reuse unaffected front and handle shaping when changing magnet cavities.
+
+## 0.33.15 (unreleased): Label title changes
+
+- Avoid rebuilding label and divider geometry when changing a title while a set is selected.
+
+## 0.33.14 (unreleased): Label ring construction
+
+- Reuse unchanged outline ring trees between label construction and meshing.
+
+## 0.33.13 (unreleased): Label part mesh reuse
+
+- Reuse matching label and divider part meshes across preview edits with bounded storage.
+
+## 0.33.12 (unreleased): Label preview buffers
+
+- Retain byte-identical label and divider preview meshes across geometry edits.
+
+## 0.33.11 (unreleased): Geometry diagnostics
+
+- Identify changed label and assembly preview dependencies in opt-in cache diagnostics.
+
+## 0.33.10 (unreleased): Layout metadata performance
+
+- Avoid rebuilding assemblies when only the name or preset identity of an assigned row-based layout changes.
+
+## 0.33.9 (unreleased): Default text color performance
+
+- Avoid rebuilding assemblies when a default text color is unused by their assigned designs.
+
+## 0.33.8 (unreleased): Assembly grouped color performance
+
+- Reuse assembly geometry when changing text or mana colors without changing group membership.
+
+## 0.33.7 (unreleased): Assembly mana color performance
+
+- Reuse assembly geometry when changing a single mana color group in assigned labels or dividers.
+
+## 0.33.6 (unreleased): Assembly text color performance
+
+- Reuse assembly geometry when changing a single text color group in assigned labels or dividers.
+
+## 0.33.5 (unreleased): Assembly symbol color performance
+
+- Reuse assembly geometry when changing assigned label or divider symbol and grid filament colors.
+
+## 0.33.4 (unreleased): Assembly color performance
+
+- Reuse assembly geometry when changing assigned label or divider base filament colors.
+
+## 0.33.3 (unreleased): Detailed tray responsiveness
+
+- Prepare and build perforated trays in the cancellable geometry worker using the existing polygon operations.
+
+## 0.33.2 (unreleased): Drawer label performance
+
+- Reuse unchanged tray and shaped-front geometry after edits to embedded drawer labels.
+- Reuse matching label and project-divider templates across drawer rebuilds and refresh them when short names or assets change.
+- Build detailed drawer trays and trim tray front walls in a background worker to reduce workspace blocking.
+- Reduce preview geometry buffers with indexed flat shading on supported WebGL devices, without changing printable meshes.
+- Reuse label and divider preview geometry for base, symbol and grid color changes, and text or mana color changes that preserve grouping.
+- Retain unchanged text, symbol and mana outlines across geometry edits with bounded caches.
+- Add opt-in developer diagnostics for geometry, selected 2D Boolean operations, caching and rendering.
+
 ## 0.33.1 (unreleased): Drawer preview performance
 
 - Reuse drawer geometry for filament and card appearance changes.
 - Reuse identical label generation within a drawer assembly while preserving printable placements.
 - Reuse unchanged shaped fronts and handles when editing assigned project labels.
-- Reuse unchanged tray templates across drawer builds.
+- Reuse unchanged tray templates across drawer builds, including row, column and pull-out changes.
 
 ## 0.33.0 (unreleased) ManaWorks Forge
 

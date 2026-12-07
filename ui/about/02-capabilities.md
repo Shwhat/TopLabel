@@ -37,6 +37,12 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - 33 built-in fonts and uploaded fonts, with bold, italic and all capitals.
 - Short set names, automatic or typed once per set for everyone.
 - Depth profiles: standard (2 mm base, symbol and text 0.5 mm sunk and 1 mm above, 3 mm in all), low, bold, flush inlay and engraved, saved as named profiles.
+- Reuse label and divider preview geometry for base, symbol and grid color changes, and text or mana color changes that preserve grouping.
+- Reuse unchanged text, symbol and mana outlines across geometry edits with bounded caches.
+- Reuse unchanged outline ring construction within each label or divider build.
+- Reuse label and divider geometry when changing their title while a set is selected.
+- Reuse matching label and divider part meshes across preview edits with bounded storage.
+- Retain byte-identical label and divider preview buffers after geometry edits.
 - The symbol and the text keep the same depth while Same depth for symbol and text is on, or take their own depths when it is off.
 - Filament palette of 1 to 16 slots with names and colors, saved as named color sets.
 
@@ -72,7 +78,17 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Optional rear magnet pockets drive both rear wall thicknesses from magnet dimensions and enclosed filament skin; preview-only magnets and reported pause heights help setup. Slicer and physical print verification are necessary.
 - Keep several labels and dividers in a project: add, duplicate, rename and delete them, copy in saved designs, and create one label per set, land or watermark that fills the drawers top row first. Choose a project label for each drawer and view it straight on in its slot. Resize every project label and divider for the holder and grooves. Raised symbols and text are excluded from label dimensions and holder-depth checks; unsupported base fits and handle collisions are rejected.
 - Select separate drawer and housing filament colors, including in color-capable exports. Preview cards show the bundled WUBRG card back (the default) or a plain Generic card.
-- Reuse unchanged drawer geometry when changing drawer filament colors or card preview appearance, and reuse matching trays, shaped fronts and handles after label edits.
+- Reuse unchanged drawer geometry when changing drawer filament colors or card preview appearance, and reuse matching trays, shaped fronts and handles after project or embedded label edits. Tray templates also survive row and column count changes.
+- Retain unaffected front and handle shaping when magnet cavity changes do not alter its inputs.
+- Reuse unchanged drawer front and handle shaping groups when changing drawer quantities.
+- Reuse assembly and tray geometry when editing magnet dimensions while magnets are disabled.
+- Prepare perforated trays, trim tray fronts and shape fronts and handles in cancellable background workers.
+- Reuse assembly geometry when changing drawer filament colors, assigned label or divider base, symbol and grid colors, text or mana colors that preserve grouping, and unused default text colors.
+- Keep assembly geometry when assigned row-based layout names or preset identities change without changing their rows.
+- Opt-in browser-console geometry diagnostics report mesh, cache and renderer measurements, including changed preview-cache dependencies and lazy Manifold evaluation and mesh extraction time.
+- Reuse matching label and project-divider templates across drawer rebuilds while keeping each printable placement independent.
+- Share matching tray preview buffers across independently positioned and visible drawers without changing printable meshes.
+- Share matching repeated-label preview buffers while keeping each label's position, color and printable mesh independent.
 - Preview the assembly without resetting the camera on edits. Export a one-piece housing, closed back down, with named drawers and divider parts through the common Export dialog.
 - Set printer width, depth, height and plate margin. Warning mode identifies oversized parts on all three axes. Automatic split mode divides oversized tray and housing solids into closed pieces, verifies each piece fits, and gives flat-face adhesive assembly guidance. It refuses cuts through a tray's usable cavity and refuses to split labels, handles, holders and connectors.
 

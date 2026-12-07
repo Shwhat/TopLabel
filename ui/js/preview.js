@@ -103,6 +103,8 @@ function positionPreviewMesh(source, y, z) {
   const cached = PREVIEW_TRANSFORMS.get(source);
   if (cached && cached.y === y && cached.z === z) {
     cached.mesh.slot = source.slot;
+    cached.mesh.key = source.key;
+    cached.mesh.name = source.name;
     return cached.mesh;
   }
   const pos = new Float32Array(source.pos);
@@ -161,6 +163,15 @@ function refreshPreviewPlacement() {
   for (const child of V3.group.children) {
     const mesh = meshes.get(child.userData.previewSource);
     if (!mesh) continue;
+    if (child.userData.previewShared) {
+      const shared = sharedPreviewGeometry(mesh);
+      if (!shared) {
+        draw3D();
+        return;
+      }
+      child.position.fromArray(shared.offset);
+      continue;
+    }
     const offset = mesh.previewOffset || [0, 0, 0];
     const original = child.userData.previewOffset;
     child.position.set(offset[0] - original[0], offset[1] - original[1], offset[2] - original[2]);
