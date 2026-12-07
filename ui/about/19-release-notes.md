@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.34.1 (2026-12-07): Actionable drawer-stop clearance errors
+
+- Replace the combined anti-tip/peg warning with the specific failing dimension,
+  measured clearance, required limit and corrective setting.
+- Accept exact inclusive wall-thickness and 0.15 mm peg-tip clearance minima
+  despite floating-point rounding; preserve the physical safety limits.
+
 ## 0.34.0 (2026-12-07): Removable drawer stops
 
 - Add optional rear-corner retention pegs, solid mounting pads and blind housing

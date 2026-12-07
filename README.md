@@ -38,10 +38,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.34.0 (December 7, 2026)**
+**Highlights through v0.34.1 (December 7, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.34.1** | Drawer-stop clearance errors identify the failing dimension and correction; exact inclusive minima handle floating-point rounding. |
 | **0.34.0** | Optional removable drawer-stop pegs, blind housing tracks, revised anti-tip capture and a peg-fit coupon. Physical fit and load testing required. |
 | **0.32.0** | Linked Toploader settings, exact label sizing, floor-aligned knob recesses, rounded angled grips, and collapsible drawer part groups. |
 | **0.31.0** | Blended drawer and housing edges, adjustable screw mounts, layered card preview presets and opacity, bundled card backs, and divider-slot controls under Dividers. |

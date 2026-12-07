@@ -63,6 +63,11 @@ front offsets or fit clearances cannot support this mechanism. The app refuses
 incompatible settings. Automatic splitting refuses drawers or housings with stop
 features. Preview opening, in both percent and millimetres, is limited to the
 calculated stop travel; 100% reaches the stop.
+Capture and peg-clearance errors identify the failing dimension, its current
+value, the required limit and the setting to adjust. For example, the default
+0.35 mm tray fit clearance needs at least 2.75 mm tray walls for guide/card
+clearance; the built-in wide divider still needs the 4.1 mm walls noted above.
+Peg tips need at least 0.15 mm clearance above the track bottom.
 
 1. Select **Export peg fit coupon (STL)**. It contains three 5 mm-thick bores and a
    separate nominal 4 mm test peg.

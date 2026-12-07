@@ -178,6 +178,40 @@ export const tests = {
     t.ok(errors.at(-2).includes('guides'));
     t.ok(errors.at(-1).includes('stop features'));
   },
+  'capture errors identify the failing dimension and a working correction': async t => {
+    await t.open();
+    const results=await t.eval(()=>{
+      const cases=[
+        {patch:{wall:2},fix:{wall:2.75},words:['tray walls at least 2.75 mm','current wall is 2 mm','Wall thickness']},
+        {patch:{frontExtraHeight:1.7},fix:{frontExtraHeight:2},words:['space above the tray','0.2 mm available','exceed 0.3 mm']},
+        {patch:{outsideRadius:2},fix:{outsideRadius:1},words:['rounded rim','3 mm guide projection','exceed 3.1 mm']},
+        {patch:{frontThickness:8,insideRadius:1,outsideRadius:1},fix:{stopRetainedDepth:17},words:['retained depth greater than 16.5 mm','current retained depth is 15 mm']},
+        {patch:{clearance:1.2,outsideRadius:0,insideRadius:0,drawerRearWall:4.1,frontThickness:4.8},
+          fix:{clearance:0.35},words:['peg engagement is 0.8 mm','exceed 0.85 mm','Tray fit clearance']},
+        {patch:{clearance:0.1},fix:{clearance:0.15},words:['peg tips have 0.1 mm bottom clearance','at least 0.15 mm']}
+      ];
+      return cases.map(({patch,fix,words})=>{
+        const d=Object.assign(drawerDefaults().drawers,{stopEnabled:true},patch);
+        let error='',correctedError='';
+        try { validateDrawerStops(d); } catch(e) { error=e.message; }
+        Object.assign(d,fix);
+        try { validateDrawerStops(d); } catch(e) { correctedError=e.message; }
+        return {error,correctedError,words};
+      });
+    });
+    for (const result of results) {
+      result.words.forEach(word=>t.ok(result.error.includes(word),result.error+' should identify '+word));
+      t.eq(result.correctedError,'','the suggested dimension correction passes the safety checks');
+    }
+  },
+  'inclusive wall and peg clearance minima tolerate floating point rounding only': async t => {
+    await t.open();
+    const results=await t.eval(()=>[{}, {wall:2.75}, {clearance:0.15}, {wall:2.749}, {clearance:0.149}].map(patch=>{
+      const d=Object.assign(drawerDefaults().drawers,{stopEnabled:true},patch);
+      try { validateDrawerStops(d); return true; } catch { return false; }
+    }));
+    t.eq(results,[true,true,true,false,false]);
+  },
   'new projects report divider interference and build after adding guide clearance': async t => {
     await t.open();await t.act('newProject');
     await t.page.click('[data-design-kind="drawers"] > summary');await t.built();

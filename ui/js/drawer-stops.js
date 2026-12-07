@@ -44,13 +44,24 @@ function validateDrawerStops(d) {
   const inset = (dims.openW - dims.trayW) / 2;
   const capturedY = d.stopRetainedDepth - d.drawerRearWall - Math.max(d.insideRadius, d.outsideRadius) - 1;
   const engagement = s.projection - d.clearance;
-  if (dims.openH - d.clearance - dims.trayH <= guide.gap ||
-      guide.projection <= inset + d.clearance + d.outsideRadius + 0.4 ||
-      guide.projection > inset + d.wall - 0.1 ||
-      capturedY <= s.seating + guide.setback + guide.leadIn ||
-      engagement <= guide.gap * d.stopRetainedDepth / capturedY + 0.4 ||
-      s.trackDepth - engagement < 0.15)
-    throw new Error('Drawer stops need more anti-tip capture or peg clearance. Adjust tray clearance, wall thickness or rounding, opening height, front thickness, or retained depth.');
+  const rimGap = dims.openH - d.clearance - dims.trayH;
+  if (rimGap <= guide.gap)
+    throw new Error(`Drawer stops need more space above the tray: ${r2(rimGap)} mm available; must exceed ${guide.gap} mm. Increase opening height or reduce tray height.`);
+  const requiredProjection = inset + d.clearance + d.outsideRadius + 0.4;
+  if (guide.projection <= requiredProjection)
+    throw new Error(`Drawer stops cannot capture the rounded rim: ${guide.projection} mm guide projection must exceed ${r2(requiredProjection)} mm. Reduce Tray fit clearance or tray outside radius.`);
+  const minimumWall = guide.projection - inset + 0.1;
+  if (d.wall < minimumWall - 1e-6)
+    throw new Error(`Drawer stops need tray walls at least ${r2(minimumWall)} mm thick; current wall is ${r2(d.wall)} mm. Increase Drawer construction > Wall thickness.`);
+  const minimumRetained = d.stopRetainedDepth - capturedY + s.seating + guide.setback + guide.leadIn;
+  if (capturedY <= s.seating + guide.setback + guide.leadIn)
+    throw new Error(`Drawer stops need retained depth greater than ${r2(minimumRetained)} mm to reach the guides; current retained depth is ${r2(d.stopRetainedDepth)} mm. Increase Retained drawer depth.`);
+  const requiredEngagement = guide.gap * d.stopRetainedDepth / capturedY + 0.4;
+  if (engagement <= requiredEngagement)
+    throw new Error(`Drawer stop peg engagement is ${r2(engagement)} mm; must exceed ${r2(requiredEngagement)} mm. Reduce Tray fit clearance or increase Retained drawer depth.`);
+  const bottomGap = s.trackDepth - engagement;
+  if (bottomGap < 0.15 - 1e-6)
+    throw new Error(`Drawer stop peg tips have ${r2(bottomGap)} mm bottom clearance; need at least 0.15 mm. Increase Tray fit clearance.`);
   const padTop = s.mount + s.head;
   if (d.magnetCount && d.floor + d.height / 2 - (d.magnetDiameter + 2 * d.magnetTolerance) / 2 < padTop + d.magnetSkin)
     throw new Error('Drawer stop pads and peg heads need more height below the rear magnets.');

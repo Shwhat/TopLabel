@@ -63,7 +63,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 - Choose each drawer's preview opening in percent or millimeters. Adjust its divider and example card front-to-back and upward, with project-saved positions and live updates.
 
 - Set housing side, top, bottom and shared walls independently of tray walls. Housing wall thickness defaults to 3 mm and stays the same with front overlap on or off.
-- Add optional removable rear-corner stop pegs, reinforced bores and blind housing tracks, with adjustable retained depth starting at 15 mm, required revised anti-tip guides, a fit-coupon STL and separate head-down printable pegs. Stops are not load-rated and require physical fit and strength tests.
+- Add optional removable rear-corner stop pegs, reinforced bores and blind housing tracks, with adjustable retained depth starting at 15 mm, required revised anti-tip guides, measured clearance errors, a fit-coupon STL and separate head-down printable pegs. Stops are not load-rated and require physical fit and strength tests.
 
 - Choose surface fronts, recessed fronts inside adjustable housing frames, or frameless recessed fronts that fit inside full-thickness housing walls; preview cards, magnet cavities and one half-open drawer.
 - Every drawer front is the same size and centered on its tray, so drawers are interchangeable between slots.
