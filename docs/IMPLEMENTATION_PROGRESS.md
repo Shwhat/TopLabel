@@ -1,5 +1,22 @@
 # ManaWorks Forge implementation progress
 
+## Drawer-stop diagnostic follow-up (2026-12-07)
+
+The reported screenshot showed a combined capture/clearance error. The failing
+project was unavailable, so its exact settings could not be reproduced.
+Version 0.34.1 replaces that warning with measured, dimension-specific errors
+without changing physical limits, and tolerates numeric rounding at inclusive
+wall-thickness and peg-tip-clearance minima. Guidance remains
+`ffdbe2b8b2e718d4edc3f4f98b3d3ed19f8134a1`.
+
+- Implementation: complete; no geometry or saved-setting changes.
+- Validation: 10 retention tests and 6 static checks passed, including each
+  measured error, a successful correction and exact inclusive minima. Go
+  vet/tests, dependency audit and 4 screenshot-tool tests passed; the standalone
+  HTML assembles and screenshot inventory/stale checks are current.
+- Delivery: local verification complete; pull-request CI, merge and Docker
+  publication follow. Final integration evidence will be recorded on the PR.
+
 ## Drawer retention stops (2026-12-07)
 
 Source: [drawer stop specification](DRAWER_STOP_SPEC.md), authored in this session
@@ -17,12 +34,11 @@ screenshot-management.
 | DS-03 | Required revised anti-tip guides and explicit invalid-configuration errors | DS-02 | VERIFIED | Guides use 3/0.3/1/2 mm while stops are enabled; disabled designs retain old dimensions. Tests measure the gap and actual guide collision before peg disengagement. Unsafe settings are refused. The built-in project's wide divider clears after increasing tray walls to 4.1 mm, verified by actual solid intersections. |
 | DS-04 | Separate printable pegs, fit coupon, preview movement and color reuse | DS-02 | VERIFIED | Focused tests export an individual peg and coupon STL, measure all three coupon bores and head-down placement, check preview at maximum travel and cached peg recoloring. |
 | DS-05 | Versioned user docs, specification decisions, handoff and regression checks | DS-01 through DS-04 | VERIFIED | Version 0.34.0; About, Capabilities, export/messages guide, README and specification updated. Full `npm test`: 328 passed, including 8 stop tests. Go vet/tests, dependency audit and 4 screenshot-tool tests pass. Standalone HTML builds two separate pegs and validates fused printable output. Screenshot inventory/check: 35 outstanding, 0 release reviews pending. |
-| DS-06 | Push, CI, merge and Docker publication | DS-05 | INTEGRATING | Authorized by the user. Local validation complete; push the feature branch, require green CI before merging and verify the resulting Docker workflow. Final integration evidence will be recorded on the pull request. |
+| DS-06 | Push, CI, merge and Docker publication | DS-05 | VERIFIED | [PR #49](https://github.com/Shwhat/TopLabel/pull/49) merged as `c49bd05`; PR CI passed 328 tests. Docker run `47921725458` published matching latest/0.34.0 OCI indexes for amd64/arm64. Final evidence is recorded on the PR. |
 
 ### Current state / next action
 
-Local regression, Go, standalone and screenshot checks are complete. Commit,
-push and merge only after CI passes, then verify image publication. The feature worktree preserves the original
+Version 0.34.0 was delivered in PR #49. The feature worktree preserves the original
 checkout's unrelated documentation edits/deletions and `result.json`.
 
 Physical prototype testing remains an operator prerequisite, not a software load

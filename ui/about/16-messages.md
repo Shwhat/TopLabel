@@ -51,7 +51,12 @@ printable export until the configuration is corrected.
 | Drawer stops need housing walls at least 3 mm thick to leave 1 mm below the tracks. | Increase Housing wall thickness or disable stops. |
 | Drawer stop pads need a floor no thicker than 5 mm, space for the heads, and side and rear walls no thicker than 4.1 mm. | Reduce the affected thickness, or increase drawer width, depth or height. |
 | Drawer stops do not leave enough travel or material at the track ends. Adjust retained depth, front edges, or housing depth. | Leave space for full closure and a solid front stop. |
-| Drawer stops need more anti-tip capture or peg clearance. Adjust tray clearance, wall thickness or rounding, opening height, front thickness, or retained depth. | Reduce excessive clearance, rounding or front thickness, or increase wall thickness, retained depth or opening height. |
+| Drawer stops need more space above the tray: ... mm available; must exceed 0.3 mm. | Increase opening height or reduce tray height. The message shows the measured vertical gap. |
+| Drawer stops cannot capture the rounded rim: 3 mm guide projection must exceed ... mm. | Reduce Tray fit clearance or tray outside radius so the guide overlaps the rim across lateral movement. |
+| Drawer stops need tray walls at least ... mm thick; current wall is ... mm. | Increase Drawer construction > Wall thickness to the stated minimum. It is 2.75 mm at the default 0.35 mm tray fit clearance; divider clearance may require thicker walls. |
+| Drawer stops need retained depth greater than ... mm to reach the guides; current retained depth is ... mm. | Increase Retained drawer depth past the stated threshold; front seating and rear rounding affect this limit. |
+| Drawer stop peg engagement is ... mm; must exceed ... mm. | Reduce Tray fit clearance or increase Retained drawer depth. |
+| Drawer stop peg tips have ... mm bottom clearance; need at least 0.15 mm. | Increase Tray fit clearance to at least 0.15 mm. |
 | Drawer stop pads and peg heads need more height below the rear magnets. | Increase drawer height or reduce magnet size. |
 | Rear divider slots overlap the drawer stop pads. Move the slots forward or reduce their height. | Keep rear grooves above or forward of the corner pads. |
 | Drawer pull-out exceeds the stop travel of ... mm. | Reduce the saved pull-out value. |

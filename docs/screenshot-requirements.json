@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.34.1": {
+      "reason": "Specific measured drawer-stop validation messages replace a combined warning; existing retention-stop capture requirement covers the unchanged controls.",
+      "screenshots": []
+    },
     "0.34.0": {
       "reason": "Optional retention peg settings, blind tracks, revised guides and separate peg exports change the drawer workflow.",
       "screenshots": ["drawer-retention-stops"]

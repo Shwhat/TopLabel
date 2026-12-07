@@ -1,5 +1,19 @@
 # ManaWorks Forge handoff
 
+## Drawer-stop diagnostics in 0.34.1
+
+A reported combined anti-tip/peg warning did not identify which safety check
+failed. The shared browser was not the failing project and its settings were
+unavailable, so that exact configuration has not been reproduced. Validation now
+reports the specific dimension, current value, required limit and corrective
+setting for all six capture/clearance checks. Physical limits are unchanged;
+inclusive wall and peg-tip minima use the existing 0.000001 mm numeric tolerance
+convention so exact boundary values are not rejected by floating-point rounding.
+Focused tests cover each error and a successful correction, plus inclusive
+boundaries and values 0.001 mm below them. Fit and load testing remain required.
+Local verification passed 10 retention tests, 6 static checks, Go vet/tests,
+dependency audit and 4 screenshot-tool tests. The standalone HTML assembles.
+
 ## Drawer retention stops in 0.34.0
 
 Optional removable retention pegs are under Assembly > Drawer stops. The default
