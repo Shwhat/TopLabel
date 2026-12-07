@@ -43,6 +43,8 @@ Missing Scryfall icons do not stop a refresh; those sets show "No symbol".
 
 Invalid stop settings leave the previous design unchanged. Build errors block
 printable export until the configuration is corrected.
+Retained drawer depth and Peg hole diameter remain editable under
+Assembly > Drawer stops even when an attempted enable is refused.
 
 | Message | Action |
 |---|---|

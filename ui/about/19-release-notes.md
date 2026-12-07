@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.34.2 (2026-12-07): Accessible drawer-stop settings
+
+- Keep retained depth and peg-hole diameter visible and editable while stops are
+  disabled, including after a rejected enable. Correct the dimensions before
+  trying again; inactive settings do not add geometry. Safety checks remain
+  unchanged.
+
 ## 0.34.1 (2026-12-07): Actionable drawer-stop clearance errors
 
 - Replace the combined anti-tip/peg warning with the specific failing dimension,

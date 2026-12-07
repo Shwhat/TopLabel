@@ -6,7 +6,7 @@ Live backlog for the [GitHub front page](../README.md).
 
 **35 screenshots outstanding / 0 covered.**
 
-Latest release in the notes: **v0.34.1**.
+Latest release in the notes: **v0.34.2**.
 
 A screenshot disappears from this list when its registered image exists in the repository and is embedded in the README. A file upload or a text link alone does not count. If an image or its embed is removed, the item returns.
 
@@ -14,7 +14,7 @@ A screenshot disappears from this list when its registered image exists in the r
 
 ### Drawer systems
 
-- [ ] **Removable drawer retention stops** (High) - Assembly with Drawer stops expanded, pegs enabled at 15 mm retention, housing translucent to show both blind tracks and rear pegs, drawer preview at its stop and separate peg export choices. Use fixture data. Expected: `docs/assets/screenshots/drawer-retention-stops.png`.
+- [ ] **Removable drawer retention stops** (High) - Assembly with Drawer stops expanded, retention and bore fields visible while pegs are off, then pegs enabled at 16 mm retention, housing translucent to show both blind tracks and rear pegs, drawer preview at its stop and separate peg export choices. Use fixture data. Expected: `docs/assets/screenshots/drawer-retention-stops.png`.
 - [ ] **Complete drawer assembly** (High) - Full multi-row or multi-column assembly with different labels, one open drawer, cards and divider. Expected: `docs/assets/screenshots/drawer-assembly.png`.
 - [ ] **Housing and tray sizing** (High) - Properties showing independent housing wall thickness, tray clearance and driven dimensions. Expected: `docs/assets/screenshots/drawer-construction.png`.
 - [ ] **Drawer front styles and fit** (High) - Current front style selector and close view of intact housing walls and aligned front/holder/tray bottoms. Expected: `docs/assets/screenshots/drawer-front-styles.png`.

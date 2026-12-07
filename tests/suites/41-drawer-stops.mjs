@@ -178,6 +178,27 @@ export const tests = {
     t.ok(errors.at(-2).includes('guides'));
     t.ok(errors.at(-1).includes('stop features'));
   },
+  'rejected enabling leaves stop dimensions editable so retention can be corrected': async t => {
+    await t.open();await t.act('newDrawers');
+    await t.prop('drawers.autoEdges',false);
+    await t.prop('drawers.outsideRadius',1);
+    await t.prop('drawers.insideRadius',1);
+    await t.prop('drawers.drawerRearWall',3.4);
+    await t.prop('drawers.holderSlotGap',5.4);
+    await t.prop('drawers.stopEnabled',true);
+    t.eq(await t.eval(()=>L.drawers.stopEnabled),false,'unsafe enable is refused');
+    t.ok((await t.page.locator('#st-msg').textContent()).includes('retained depth greater than 15.4 mm'));
+    t.ok(await t.page.locator('[data-p="drawers.stopRetainedDepth"]').isVisible(),'retained depth stays accessible after refusal');
+    t.ok(await t.page.locator('[data-p="drawers.stopHoleDiameter"]').isVisible(),'peg fit stays accessible while stops are off');
+    await t.prop('drawers.stopRetainedDepth',16);
+    await t.prop('drawers.stopHoleDiameter',4.1);
+    t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='stop-peg').length),0,'inactive settings do not enable geometry');
+    await t.prop('drawers.stopEnabled',true);
+    t.eq(await t.eval(()=>[L.drawers.stopEnabled,L.drawers.stopRetainedDepth,L.drawers.stopHoleDiameter,
+      MODEL.meshes.filter(m=>m.role==='stop-peg').length]),[true,16,4.1,4]);
+    await t.prop('drawers.stopEnabled',false);
+    t.ok(await t.page.locator('[data-p="drawers.stopRetainedDepth"]').isVisible(),'dimensions remain editable after disabling');
+  },
   'capture errors identify the failing dimension and a working correction': async t => {
     await t.open();
     const results=await t.eval(()=>{
