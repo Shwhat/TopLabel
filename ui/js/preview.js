@@ -65,7 +65,7 @@ function previewPlacement(model, d, index, settings) {
   const defaults = previewMeasurements(model, d, index);
   const fields = settings?.drawers?.[previewDrawerKey(d, index)] || {};
   const lengths = {
-    opening: defaults.length,
+    opening: d.stopEnabled ? drawerStopLayout(d).maxOpening : defaults.length,
     dividerDepth: defaults.depth,
     cardDepth: defaults.depth,
     dividerLift: defaults.dividerHeight,
@@ -128,7 +128,7 @@ function previewSelection() {
 function previewPositionControls() {
   const selection = previewSelection();
   if (!selection) return "";
-  const { keys, settings, key, placement } = selection;
+  const { d, keys, settings, key, placement } = selection;
   const fields = settings.drawers[key] || {};
   const control = (label, field) => {
     const unit = fields[field]?.unit || "percent";
@@ -146,7 +146,7 @@ function previewPositionControls() {
     <details open data-tree-key="preview:divider"><summary>Divider</summary>${placement.defaults.dividerHeight ? slots + control("Divider lift", "dividerLift") : '<div class="note">Enable divider slots to position a divider.</div>'}</details>
     <details open data-tree-key="preview:card"><summary>Example card</summary>${placement.defaults.cardHeight ? cardSnap + (fields.cardSnap && cardSnap ? "" : control("Card depth from front", "cardDepth")) + control("Card lift", "cardLift") : ""}</details>
     <button type="button" class="btn small" data-preview-reset>Reset this drawer</button>
-    <div class="note">Opening uses the full tray length. Card depth uses the usable interior length. Slots are numbered from the front. Lift uses the displayed object's height.</div></details>`;
+    <div class="note">${d.stopEnabled?'Opening is limited by the retention stops.':'Opening uses the full tray length.'} Card depth uses the usable interior length. Slots are numbered from the front. Lift uses the displayed object's height.</div></details>`;
 }
 function refreshPreviewPlacement() {
   if (!PROJECT) return;

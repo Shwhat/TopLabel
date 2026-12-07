@@ -39,6 +39,27 @@ Shown in the Refresh library window. The current library stays in use after ever
 
 Missing Scryfall icons do not stop a refresh; those sets show "No symbol".
 
+## Drawer-stop validation
+
+Invalid stop settings leave the previous design unchanged. Build errors block
+printable export until the configuration is corrected.
+
+| Message | Action |
+|---|---|
+| Drawer stops need at least 15 mm retained depth and a peg hole diameter from 3.8 to 4.2 mm. | Choose values within those limits. |
+| Drawer stops require anti-tip guides. Remove both pegs to withdraw the drawer. | Keep guides enabled, or disable stops before disabling guides. |
+| Drawer stops need housing walls at least 3 mm thick to leave 1 mm below the tracks. | Increase Housing wall thickness or disable stops. |
+| Drawer stop pads need a floor no thicker than 5 mm, space for the heads, and side and rear walls no thicker than 4.1 mm. | Reduce the affected thickness, or increase drawer width, depth or height. |
+| Drawer stops do not leave enough travel or material at the track ends. Adjust retained depth, front edges, or housing depth. | Leave space for full closure and a solid front stop. |
+| Drawer stops need more anti-tip capture or peg clearance. Adjust tray clearance, wall thickness or rounding, opening height, front thickness, or retained depth. | Reduce excessive clearance, rounding or front thickness, or increase wall thickness, retained depth or opening height. |
+| Drawer stop pads and peg heads need more height below the rear magnets. | Increase drawer height or reduce magnet size. |
+| Rear divider slots overlap the drawer stop pads. Move the slots forward or reduce their height. | Keep rear grooves above or forward of the corner pads. |
+| Drawer pull-out exceeds the stop travel of ... mm. | Reduce the saved pull-out value. |
+| Drawer stops require usable guides. Anti-tip guides need space above the 0.3 mm tray gap, room behind the front, and clearance beside the divider. Use thicker tray walls (up to 4.1 mm), narrow or remove the divider, or disable drawer stops. | The built-in project's wide divider clears after increasing tray wall thickness to 4.1 mm. Other configurations may need housing height or front clearance changes; disabling guides requires disabling stops first. |
+| ... contains drawer stop features and cannot be safely split. Use a larger build volume or disable drawer stops. | Select a larger printer, warning-only mode, or disable stops. |
+| Could not build drawer stop pads and bores. / Drawer stop pads are not a closed mesh. / Could not cut drawer stop tracks in ... / Drawer stop tracks are not a closed mesh. | The geometry engine rejected the model; adjust the design and rebuild before export. |
+| Drawer stops retain ... mm of the drawer. This short retention is not load-rated; secure the cabinet and test fit, anti-tip capture and strength with the intended contents. | Complete physical prototype checks before use. |
+
 ## Confirmations
 
 | Question | Asked when |

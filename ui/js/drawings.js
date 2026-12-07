@@ -323,7 +323,7 @@ function scopedDrawingMeshes(components, settings) {
     switch (settings.scope) {
       case "all": return true;
       case "selected": return !settings.excluded.includes(drawingPartKey(mesh));
-      case "drawer": return mesh.drawingGroup === "drawers" && ["tray", "front", "handle", "holder"].includes(mesh.role) && drawerPartIndex(mesh.key) === "1";
+      case "drawer": return mesh.drawingGroup === "drawers" && ["tray", "front", "handle", "holder", "stop-peg"].includes(mesh.role) && drawerPartIndex(mesh.key) === "1";
       case "housing": return mesh.drawingGroup === "drawers" && mesh.role === "housing";
       default: return mesh.drawingGroup === settings.scope;
     }

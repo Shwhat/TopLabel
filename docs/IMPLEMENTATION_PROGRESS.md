@@ -1,5 +1,35 @@
 # ManaWorks Forge implementation progress
 
+## Drawer retention stops (2026-12-07)
+
+Source: [drawer stop specification](DRAWER_STOP_SPEC.md), authored in this session
+on 2026-12-07; implementation baseline `ac39c0b` on main. The source specification
+was untracked in the original checkout, so no prior specification commit exists.
+Guidance and skills loaded at
+`ffdbe2b8b2e718d4edc3f4f98b3d3ed19f8134a1`: autonomous-development, software-audit,
+shared-ui-development, release-management, program-about-guide and
+screenshot-management.
+
+| ID | Requirement and acceptance | Dependencies | Status | Implementation and evidence |
+| --- | --- | --- | --- | --- |
+| DS-01 | Opt-in settings, valid edits, undo and saved-design compatibility | None | VERIFIED | Stops are off by default; retained depth and bore size persist. Focused Chromium suite saves/reopens a project and exercises undo/redo and migration. |
+| DS-02 | Paired pads, bores, pegs and blind tracks stop at 15 mm in both housing modes | DS-01 | VERIFIED | Shared layout and worker geometry; six 2 x 2 cases cover both housing modes and three front styles with magnets and perforated/solid floors. Actual Boolean intersections check each peg at closed, midpoint, stop and overtravel positions across full lateral play. Track skin, bore radius, pad height and unchanged housing bounds are measured. |
+| DS-03 | Required revised anti-tip guides and explicit invalid-configuration errors | DS-02 | VERIFIED | Guides use 3/0.3/1/2 mm while stops are enabled; disabled designs retain old dimensions. Tests measure the gap and actual guide collision before peg disengagement. Unsafe settings are refused. The built-in project's wide divider clears after increasing tray walls to 4.1 mm, verified by actual solid intersections. |
+| DS-04 | Separate printable pegs, fit coupon, preview movement and color reuse | DS-02 | VERIFIED | Focused tests export an individual peg and coupon STL, measure all three coupon bores and head-down placement, check preview at maximum travel and cached peg recoloring. |
+| DS-05 | Versioned user docs, specification decisions, handoff and regression checks | DS-01 through DS-04 | VERIFIED | Version 0.34.0; About, Capabilities, export/messages guide, README and specification updated. Full `npm test`: 328 passed, including 8 stop tests. Go vet/tests, dependency audit and 4 screenshot-tool tests pass. Standalone HTML builds two separate pegs and validates fused printable output. Screenshot inventory/check: 35 outstanding, 0 release reviews pending. |
+| DS-06 | Push, CI, merge and Docker publication | DS-05 | INTEGRATING | Authorized by the user. Local validation complete; push the feature branch, require green CI before merging and verify the resulting Docker workflow. Final integration evidence will be recorded on the pull request. |
+
+### Current state / next action
+
+Local regression, Go, standalone and screenshot checks are complete. Commit,
+push and merge only after CI passes, then verify image publication. The feature worktree preserves the original
+checkout's unrelated documentation edits/deletions and `result.json`.
+
+Physical prototype testing remains an operator prerequisite, not a software load
+rating. Fit, installation access, wear, stop strength and loaded lift resistance
+cannot be certified from browser geometry tests. This work does not complete the
+separate geometry-performance investigation below.
+
 ## Geometry performance specification (2026-12-05)
 
 Source: [Forge geometry performance specification at 09818859522960046ffda697988025de738ebfdc](https://github.com/Shwhat/Agents/blob/09818859522960046ffda697988025de738ebfdc/specifications/ManaWorks/FORGE-GEOMETRY-PERFORMANCE-SPEC.md).

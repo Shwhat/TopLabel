@@ -57,6 +57,13 @@ In the project, each label is one object named with its set code and name, or wi
 
 ## What the export contains
 
+Drawer systems with **Removable retention pegs** include two separate stop-peg
+objects per drawer. Choose an individual Stop peg in the export scope, Entire
+system, or Separate parts. Pegs are oriented head-down and are never fused to the
+drawer body. **Export peg fit coupon (STL)** under Assembly > Drawer stops
+downloads a separate three-bore coupon and test peg; the coupon is not included
+in the assembly export. See [Dividers](/about/dividers) for fit and installation.
+
 The export uses the label as currently built, including parts hidden in the views. A label is rebuilt before export if a change is still being processed. Engraved elements are cut into the base and are not separate parts.
 
 ## Engineering drawing exports

@@ -4,13 +4,25 @@
 
 Live backlog for the [GitHub front page](../README.md).
 
-**34 screenshots outstanding / 0 covered.**
+**35 screenshots outstanding / 0 covered.**
 
-Latest release in the notes: **v0.32.0**.
+Latest release in the notes: **v0.34.0**.
 
 A screenshot disappears from this list when its registered image exists in the repository and is embedded in the README. A file upload or a text link alone does not count. If an image or its embed is removed, the item returns.
 
 ## Outstanding screenshots
+
+### Drawer systems
+
+- [ ] **Removable drawer retention stops** (High) - Assembly with Drawer stops expanded, pegs enabled at 15 mm retention, housing translucent to show both blind tracks and rear pegs, drawer preview at its stop and separate peg export choices. Use fixture data. Expected: `docs/assets/screenshots/drawer-retention-stops.png`.
+- [ ] **Complete drawer assembly** (High) - Full multi-row or multi-column assembly with different labels, one open drawer, cards and divider. Expected: `docs/assets/screenshots/drawer-assembly.png`.
+- [ ] **Housing and tray sizing** (High) - Properties showing independent housing wall thickness, tray clearance and driven dimensions. Expected: `docs/assets/screenshots/drawer-construction.png`.
+- [ ] **Drawer front styles and fit** (High) - Current front style selector and close view of intact housing walls and aligned front/holder/tray bottoms. Expected: `docs/assets/screenshots/drawer-front-styles.png`.
+- [ ] **Adjustable preview positions** (High) - Open drawer with divider and card at different positions; show percent or millimeter controls. Expected: `docs/assets/screenshots/drawer-preview-positions.png`.
+- [ ] **Handles and edge profiles** (Medium) - Curved pull with blended fillet and rounded/chamfered front edge settings. Expected: `docs/assets/screenshots/drawer-handles.png`.
+- [ ] **Magnet pockets and connectors** (High) - Rear magnet pocket preview and pause-height guidance, with housing hidden if needed. Expected: `docs/assets/screenshots/drawer-magnets.png`.
+- [ ] **Divider grooves and clearance** (Medium) - Tray with individually positioned or equally spaced grooves and a fitted divider. Expected: `docs/assets/screenshots/drawer-grooves.png`.
+- [ ] **Perforated trays** (Medium) - Tray floor and wall patterns visible with their controls. Expected: `docs/assets/screenshots/drawer-perforations.png`.
 
 ### ManaWorks Forge
 
@@ -31,17 +43,6 @@ A screenshot disappears from this list when its registered image exists in the r
 
 - [ ] **Patterned card divider** (High) - Tabbed divider with a patterned body, dimensioned layout and 3D preview. Expected: `docs/assets/screenshots/divider-workspace.png`.
 - [ ] **Double-sided divider** (Medium) - Front/back selector and flush content on both faces. Expected: `docs/assets/screenshots/divider-faces.png`.
-
-### Drawer systems
-
-- [ ] **Complete drawer assembly** (High) - Full multi-row or multi-column assembly with different labels, one open drawer, cards and divider. Expected: `docs/assets/screenshots/drawer-assembly.png`.
-- [ ] **Housing and tray sizing** (High) - Properties showing independent housing wall thickness, tray clearance and driven dimensions. Expected: `docs/assets/screenshots/drawer-construction.png`.
-- [ ] **Drawer front styles and fit** (High) - Current front style selector and close view of intact housing walls and aligned front/holder/tray bottoms. Expected: `docs/assets/screenshots/drawer-front-styles.png`.
-- [ ] **Adjustable preview positions** (High) - Open drawer with divider and card at different positions; show percent or millimeter controls. Expected: `docs/assets/screenshots/drawer-preview-positions.png`.
-- [ ] **Handles and edge profiles** (Medium) - Curved pull with blended fillet and rounded/chamfered front edge settings. Expected: `docs/assets/screenshots/drawer-handles.png`.
-- [ ] **Magnet pockets and connectors** (High) - Rear magnet pocket preview and pause-height guidance, with housing hidden if needed. Expected: `docs/assets/screenshots/drawer-magnets.png`.
-- [ ] **Divider grooves and clearance** (Medium) - Tray with individually positioned or equally spaced grooves and a fitted divider. Expected: `docs/assets/screenshots/drawer-grooves.png`.
-- [ ] **Perforated trays** (Medium) - Tray floor and wall patterns visible with their controls. Expected: `docs/assets/screenshots/drawer-perforations.png`.
 
 ### Projects and workspace
 

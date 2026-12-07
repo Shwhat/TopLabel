@@ -1,5 +1,19 @@
 # Release notes
 
+## 0.34.0 (2026-12-07): Removable drawer stops
+
+- Add optional rear-corner retention pegs, solid mounting pads and blind housing
+  tracks with adjustable retained depth, 15 mm by default. Existing and new
+  designs keep stops disabled until selected.
+- Use revised anti-tip guides while stops are enabled: 3 mm projection, 0.3 mm
+  clearance, 1 mm setback and a 2 mm lead-in. Refuse incompatible guide, wall,
+  magnet, slot and print-splitting configurations.
+- Export separate head-down pegs and a three-bore fit coupon. Keep pegs attached
+  to drawer preview movement and clamp opening at the actual stop.
+- Size tracks for the drawer's full lateral play, giving 4.9 mm width at the
+  default clearance. Fit, installation access, wear and loaded strength require
+  physical tests; the mechanism is not load-rated.
+
 ## 0.33.22 (unreleased): Housing screw joints
 
 - Replace rear bridge connectors with optional configurable rear screw pockets and heat-set insert pilots for matching side-by-side or stacked housings. Preserve inner magnet placement when thickening the rear wall, and report the required screw-length range. Hardware fit, driver access and joint strength require physical test prints.

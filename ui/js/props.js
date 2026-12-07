@@ -17,6 +17,8 @@ function propertyLimits(path) {
     'drawers.housingWall':d && d.frontOverlap && d.alignFront && d.recessFront && d.recessFrame ? `Greater than ${r2(2*(d.frameWidth+d.frontGap))} mm and at most 10 mm; minimum 0.8 mm` : '0.8 to 10 mm',
     'drawers.wall':'Greater than 0 and at most 10 mm','drawers.floor':'Greater than 0 and at most 10 mm',
     'drawers.clearance':'Greater than 0 and at most 5 mm',
+    'drawers.stopRetainedDepth':'At least 15 mm; must leave usable travel and anti-tip capture',
+    'drawers.stopHoleDiameter':'3.8 to 4.2 mm; calibrate using the fit coupon',
     'drawers.drawerRearWall':'Greater than 0 and at most 30 mm',
     'drawers.housingRearWall':'Greater than 0 and at most 30 mm',
     'drawers.frontGap':d?`0 mm or more and less than ${r2(d.frontThickness)} mm`:'',
@@ -142,7 +144,7 @@ function propertyTree(el) {
   const contents={assembly:document.createElement('div'),drawers:document.createElement('div'),label:document.createElement('div'),divider:document.createElement('div')};
   for(const child of [...el.childNodes]) {
     let target=L.kind;
-    if(L.kind==='drawers' && child.dataset && ['drawers:Layout','drawers:Housing construction','drawers:Housing screw joints','drawers:Printer and splitting'].includes(child.dataset.group)) target='assembly';
+    if(L.kind==='drawers' && child.dataset && ['drawers:Layout','drawers:Housing construction','drawers:Drawer stops','drawers:Housing screw joints','drawers:Printer and splitting'].includes(child.dataset.group)) target='assembly';
     contents[target].appendChild(child);
   }
   for(const [kind,name] of [['assembly','Assembly'],['drawers','Drawers'],['label','Labels'],['divider','Dividers']]) {
@@ -265,6 +267,10 @@ propsEl.addEventListener('toggle', e => {
   if(e.target.matches('details[data-tree-key]') && propsEl.contains(e.target)) PROPERTY_DETAIL_OPEN.set(e.target.dataset.treeKey,e.target.open);
 },true);
 propsEl.addEventListener('click', e => {
+  if (e.target.closest('[data-stop-coupon]')) {
+    exportDrawerStopCoupon().catch(error => { console.error(error); flash(error.message); });
+    return;
+  }
   if (e.target.closest('[data-apply-toploader]')) {
     $('[data-drawer-preset]').dispatchEvent(new Event('change', {bubbles:true}));
     return;
@@ -334,6 +340,7 @@ propsEl.addEventListener('change', e => {
         setDrawerFrontStyle(candidate,value);
       }
       else setP(candidate,p.replace(/^drawers\./,''),value);
+      if (p === 'drawers.stopEnabled' && value) candidate.antiTipGuides=true;
       if(p==='drawers.frontExtraWidth') {candidate.frontOverlap=false;candidate.alignFront=false;}
       if (p === 'drawers.aboveCardClearance') { candidate.objectSizing=true; candidate.clearanceSizing=true; }
       if (p === 'drawers.dividerExposedHeight') candidate.dividerEdgeFit=true;
