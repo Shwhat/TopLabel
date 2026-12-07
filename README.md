@@ -38,10 +38,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.32.0 (November 30, 2026)**
+**Highlights through v0.34.0 (December 7, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.34.0** | Optional removable drawer-stop pegs, blind housing tracks, revised anti-tip capture and a peg-fit coupon. Physical fit and load testing required. |
 | **0.32.0** | Linked Toploader settings, exact label sizing, floor-aligned knob recesses, rounded angled grips, and collapsible drawer part groups. |
 | **0.31.0** | Blended drawer and housing edges, adjustable screw mounts, layered card preview presets and opacity, bundled card backs, and divider-slot controls under Dividers. |
 | **0.30.0** | Assembly settings, divider group controls, example card snapping, transparent 3D PNGs, angled pull blending and anti-tip guides. |
@@ -84,6 +85,8 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 6. **Validate and export.** Check mesh warnings and printer build volume, select printable pieces, and open the exported files in your slicer.
 
 ## Drawer systems
+
+- Enable removable rear-corner retention pegs and blind housing tracks, with 15 mm retained depth by default, revised anti-tip guides, separate head-down peg exports and a calibrated-fit STL coupon. This prototype feature requires physical fit and load testing.
 
 - Configure rows and columns, one-piece or modular housings, vertical or horizontal card orientation, independent housing/tray wall thickness, clearances and depth.
 - Choose surface, framed recessed or frameless recessed fronts, top-loading label holders, handles, chamfers, rounded edges and divider grooves.

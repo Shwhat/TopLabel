@@ -61,6 +61,7 @@ function drawerDefaults(source = null) {
       holderLipWidth: 0, holderLipThickness: 0.8, holderBackThickness: 0.8, holderSlotGap: 2.4, holderThicknessLinked: true,
       labels: Array(2).fill(null).map((_, i) => i === 0 ? firstLabel : null),
       antiTipGuides: true, connectors: false, pullOut: 8, depthDriver: 'housing',
+      stopEnabled: false, stopRetainedDepth: 15, stopHoleDiameter: 4,
       jointEnabled: false, jointLeft: 'slot', jointRight: 'insert', jointBottom: 'slot', jointTop: 'insert',
       jointInsertDiameter: 5.6, jointInsertLength: 3.75, jointPilotDiameter: 5, jointPilotExtra: 0.3,
       jointScrewClearance: 3.4, jointHeadDiameter: 5.8, jointGrip: 2, jointSkin: 1.2,
@@ -334,6 +335,7 @@ function validateDrawerSystem(d) {
   if(hasPrintedDrawerHandle(d)&&d.handleFillet>drawerHandleFilletLimit(d)) throw new Error(`Handle fillet must be at most ${r2(drawerHandleFilletLimit(d))} mm for this projection. Reduce the fillet or increase Projection.`);
   if (d.handle === 'purchased') validateDrawerKnobMount(d);
   if (d.antiTipGuides !== undefined && typeof d.antiTipGuides !== 'boolean') throw new Error('Choose whether to include anti-tip guides.');
+  validateDrawerStops(d);
   if (d.handle === 'angled' && (!Number.isFinite(d.handleEdgeBlend) || d.handleEdgeBlend < 0 || d.handleEdgeBlend > drawerHandleBlendLimit(d))) {
     throw new Error(`Angled pull edge blend must be from 0 to ${drawerHandleBlendLimit(d)} mm.`);
   }
@@ -427,6 +429,12 @@ function drawerProps() {
   <div class="pgrp"><h4>Drawer construction</h4>${slotSel('Drawer color', 'drawers.drawerSlot')}${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}</div>
   <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}
     <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray.</div></div>
+  <div class="pgrp"><h4>Drawer stops</h4>${field('Removable retention pegs', 'stopEnabled', 'bool')}
+    ${d.stopEnabled?`${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Peg hole diameter (mm)', 'stopHoleDiameter')}
+    <div class="note">Two 4 mm pegs project 2 mm below reinforced rear corners into blind housing tracks. Track width: ${r2(drawerStopLayout(d,dims).trackWidth)} mm. Requires anti-tip guides and housing walls at least 3 mm thick.</div>
+    <div class="note">Guides use 3 mm projection, 0.3 mm rim clearance, 1 mm setback and a 2 mm lead-in. Install pegs from inside the empty drawer after insertion; remove both for withdrawal. Print pegs head-down.</div>
+    <div class="btnrow"><button class="btn small" type="button" data-stop-coupon>Export peg fit coupon (STL)</button></div>
+    <div class="note">Coupon bores: 1 notch = 3.9 mm, 2 = 4.0 mm, 3 = 4.1 mm. Calibrate removable press fit before printing. The 15 mm retention is experimental, not load-rated; secure the cabinet and test with the intended contents.</div>`:''}</div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
     ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>
@@ -1049,7 +1057,7 @@ function drawerMagnetXs(d) {
 function drawerDetailedHoles(w,dep,h,wall,floor,pattern,d) {
   const depth=dep-wall-d.drawerRearWall, centerY=(wall+dep-d.drawerRearWall)/2;
   return {
-    floor:drawerPatternHoles(pattern,pattern.floor,w-2*wall,depth,w/2,centerY),
+    floor:drawerStopFloorHoles(drawerPatternHoles(pattern,pattern.floor,w-2*wall,depth,w/2,centerY),d,w,dep),
     sides:drawerPatternHoles(pattern,pattern.sides,depth,h-floor,centerY,(h+floor)/2)
   };
 }
@@ -1327,7 +1335,7 @@ const DRAWER_MAGNET_FIELDS = ['magnetDiameter','magnetThickness','magnetToleranc
 const DRAWER_TRAY_FIELDS = ['width','height','depth','wall','floor','perforation','drawerRearWall',
   'insideRadius','outsideRadius','insideCorner','outsideCorner','insideRim',
   'slotCount','slotMode','slotPositions','slotWidth','slotHeight','slotDepth',
-  'magnetCount',...DRAWER_MAGNET_FIELDS];
+  'magnetCount',...DRAWER_MAGNET_FIELDS,'stopEnabled','stopHoleDiameter'];
 function drawerPerforationWorkerHelpers() {
   return {drawerPatternHoles,dividerHoles,holeShape,num,clamp,region,gRect,gTotalArea,gArea,gXform,gInter,gUnion,clip,gExPolys};
 }
@@ -1375,15 +1383,17 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   }
   geometryDiagnosticCache('tray', !!trayTemplate, trayReason);
   if (!trayTemplate) {
-    if (d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall) {
+    if (d.stopEnabled||d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall) {
       const helpers={drawerWelder,drawerCornerRing,drawerSlotGap,drawerSlotPositions,drawerMagnetXs,
         drawerMagnetCavity,drawerFaceWithHoles,drawerHoleWalls,triangulate,drawerDetailedTray,drawerMeshIsClosed,drawerTrimFrontWall,
+        drawerStopFloorHoles,drawerStopLayout,drawerHasFront,addDrawerStopPads,drawerMeshToSolid,drawerSolidToMesh,
         drawerDetailedHoles,...drawerPerforationWorkerHelpers()};
-      trayTemplate=await drawerGeometryWorker(helpers,async ({traySettings,front})=>{
+      trayTemplate=await drawerGeometryWorker(helpers,async ({traySettings,front,dims})=>{
         const {name,width,depth,height,wall,floor,pattern,drawers}=traySettings;
         const mesh=drawerDetailedTray('drawer-1',name,1,width,depth,height,wall,floor,pattern,drawers);
+        if (drawers.stopEnabled) await addDrawerStopPads(mesh,drawers,dims);
         return front ? await drawerTrimFrontWall(mesh,width,height,wall) : mesh;
-      },{traySettings:{name:trayName,width:trayW,depth:trayD,height:trayH,wall:d.wall,floor:d.floor,pattern:d.perforation,drawers:d},front},signal,true,true);
+      },{traySettings:{name:trayName,width:trayW,depth:trayD,height:trayH,wall:d.wall,floor:d.floor,pattern:d.perforation,drawers:d},front,dims},signal,true,true);
     } else if (d.perforation.floor!=='solid' || d.perforation.sides!=='solid') {
       const helpers={drawerWelder,drawerFaceWithHoles,drawerHoleWalls,triangulate,drawerTray,
         drawerMeshIsClosed,drawerTrimFrontWall,...drawerPerforationWorkerHelpers()};
@@ -1419,6 +1429,15 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     for(let k=0;k<tray.pos.length;k+=3){tray.pos[k]+=ox;tray.pos[k+1]+=oy-dims.frontShift;tray.pos[k+2]+=oz;}
     DRAWER_PREVIEW_TEMPLATES.set(tray, { template:trayTemplate, pos:tray.pos, idx:tray.idx, offset:[ox,oy-dims.frontShift,oz] });
     drawerAddPart(model,tray);
+    if (d.stopEnabled) {
+      const stops = drawerStopLayout(d,dims);
+      stops.pads.forEach((pad,side) => {
+        const peg = drawerStopPeg(`stop-peg-${i+1}-${side+1}`,`Stop peg ${suffix} ${side+1}`,d.drawerSlot,
+          ox+pad.x,oy-dims.frontShift+pad.y,oz);
+        peg.assemblyKey=peg.key; peg.assemblyName=peg.name;
+        drawerAddPart(model,peg,1,'stop-peg');
+      });
+    }
     if(dividerMeshes.length) {
       const slots=drawerSlotPositions(d).slice().sort((a,b)=>a-b);
       const slotY=oy-dims.frontShift+d.wall+slots.reduce((best,p)=>Math.abs(p-d.depth/4)<Math.abs(best-d.depth/4)?p:best);
@@ -1597,6 +1616,15 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     if (jointLayout.offsetX > d.jointOffsetX || jointLayout.offsetZ > d.jointOffsetZ)
       model.warnings.push(`Screw-joint corner offsets adjusted to ${r2(jointLayout.offsetX)} mm horizontally and ${r2(jointLayout.offsetZ)} mm vertically to avoid collisions.`);
   }
+  if (d.stopEnabled) {
+    const housings=model.meshes.filter(mesh=>mesh.role==='housing');
+    const cut=await drawerGeometryWorker({drawerStopLayout,drawerHasFront,drawerCornerRing,meshBounds,drawerMeshToSolid,drawerSolidToMesh,drawerMeshIsClosed,cutDrawerStopTracks},
+      ({meshes,d,dims})=>cutDrawerStopTracks(meshes,d,dims),{meshes:housings,d,dims},signal);
+    cut.forEach((mesh,i)=>{housings[i].pos=mesh.pos;housings[i].idx=mesh.idx;});
+    model.info.stopTravel=drawerStopLayout(d,dims).maxOpening;
+    model.info.assembly+=' Print the stop pegs head-down and calibrate the bore with the fit coupon. Insert each empty drawer without pegs, then press both pegs down from inside. Remove both pegs for full withdrawal. Confirm access in the printed housing.';
+    model.warnings.push('Drawer stops retain '+r2(d.stopRetainedDepth)+' mm of the drawer. This short retention is not load-rated; secure the cabinet and test fit, anti-tip capture and strength with the intended contents.');
+  }
   if(d.magnetCount) {
     const drawerPause=d.floor+d.height/2+(d.magnetDiameter+2*d.magnetTolerance)/2;
     const housingPause=d.housingRearWall-d.magnetSkin;
@@ -1703,17 +1731,20 @@ async function cutDrawerJoints(mesh, d, layout) {
   } finally { resources.reverse().forEach(solid=>solid.delete()); }
 }
 async function addDrawerAntiTipGuides(model, d, dims, dividerMeshes) {
-  const projection = 2, gap = 0.4, leadIn = 3;
+  const {projection,gap,leadIn,setback} = drawerGuideDimensions(d);
   const bottom = d.clearance + dims.trayH + gap;
   const height = dims.openH - bottom;
   const back = dims.moduleD - d.housingRearWall;
   const seating = d.frontOverlap ? (d.alignFront && d.recessFront ? d.frontThickness : 0) : d.clearance + (drawerHasFront(d) ? d.frontThickness : 0);
-  const start = seating + 5;
+  const start = seating + setback;
   const divider = dividerMeshes.length ? meshBounds(dividerMeshes) : null;
   const openingInset = (dims.openW - dims.trayW) / 2;
+  const dividerFits = !divider || divider.x1 - divider.x0 + 2 * projection < dims.openW;
   if (height <= 1e-4 || back - start <= leadIn || openingInset >= projection ||
-      (divider && divider.x1 - divider.x0 + 2 * projection >= dims.openW)) {
-    model.warnings.push('Anti-tip guides need space above the 0.4 mm tray gap, room behind the front, and clearance beside the divider. Adjust the housing or disable the guides.');
+      !dividerFits) {
+    const message=`Anti-tip guides need space above the ${gap} mm tray gap, room behind the front, and clearance beside the divider. ${d.stopEnabled ? 'Use thicker tray walls (up to 4.1 mm), narrow or remove the divider, or disable drawer stops.' : 'Adjust the housing or disable the guides.'}`;
+    if (d.stopEnabled) throw new Error('Drawer stops require usable guides. '+message);
+    model.warnings.push(message);
     return;
   }
   const engine = await drawerManifold(), M = engine.Manifold, wall = dims.housingWall;
@@ -1767,6 +1798,11 @@ function addDrawerLabelHolder(model,index,suffix,x0,z0,w,h,frontY,slotDepth,lipD
   add('Label holder lower lip',x0,faceY,z0-0.2,x1,faceY+lipDepth,z0+lip);
 }
 function drawerPrintMesh(mesh) {
+  if (mesh.role==='stop-peg') {
+    const pos=new Float32Array(mesh.pos);
+    for(let i=0;i<pos.length;i+=3){pos[i+1]=-pos[i+1];pos[i+2]=-pos[i+2];}
+    return Object.assign({},mesh,{pos});
+  }
   if (!['housing','divider','label'].includes(mesh.role)) return mesh;
   const pos=new Float32Array(mesh.pos);
   for(let i=0;i<pos.length;i+=3){const y=pos[i+1];pos[i+1]=pos[i+2];pos[i+2]=-y;}
@@ -1793,6 +1829,7 @@ function validateDrawerPrintability(model,d) {
       });
       if(!candidates.length)throw new Error(`${g.name} exceeds the selected build volume and cannot be split without cutting a functional feature. Use a larger build volume or warning-only mode.`);
       const target=candidates[0], housing=target.role==='housing';
+      if(d.stopEnabled && ['tray','housing'].includes(target.role)) throw new Error(`${target.name} contains drawer stop features and cannot be safely split. Use a larger build volume or disable drawer stops.`);
       if (housing && d.jointEnabled) throw new Error(`${target.name} contains screw joints and cannot be safely split. Use a larger build volume or disable the joints.`);
       if(d.magnetCount && ['tray','housing'].includes(target.role)) throw new Error(`${target.name} contains enclosed magnet pockets and cannot be safely split. Use a larger build volume or remove the magnets.`);
       const axis=housing?[0,2,1][printAxis]:printAxis, targetLimits=housing?[maxX,maxZ,maxY]:limits;
@@ -1896,7 +1933,7 @@ function drawerMeshIsClosed(mesh) {
   return edges.size>0&&[...edges.values()].every(n=>n===2);
 }
 function drawerPartIndex(key) {
-  return key.match(/^(?:drawer|front|holder|handle|label|divider|card-preview)-(\d+)(?:-|$)/)?.[1]
+  return key.match(/^(?:drawer|front|holder|handle|label|divider|card-preview|stop-peg)-(\d+)(?:-|$)/)?.[1]
     ?? key.match(/^(?:magnet|cavity)-preview-(\d+)-drawer-/)?.[1];
 }
 function drawerPreviewMeshes(model,d,settings = null) {

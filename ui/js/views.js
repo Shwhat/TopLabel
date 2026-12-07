@@ -221,7 +221,7 @@ function applyDrawerSlots(model, d, labels, divider, previous) {
   for (const part of model.parts.concat(model.meshes)) {
     if (part.role === 'housing') part.slot = d.housingSlot;
     else if (part.role === 'handle') part.slot = d.handleSlot;
-    else if (['tray', 'front', 'holder'].includes(part.role)) part.slot = d.drawerSlot;
+    else if (['tray', 'front', 'holder', 'stop-peg'].includes(part.role)) part.slot = d.drawerSlot;
     else {
       const match = part.key.match(/^(label|divider)-(\d+)-(.+)$/);
       if (match) {
@@ -792,7 +792,7 @@ function partColorTarget(key) {
   const kind=VIEW_DOC.kind;
   if(kind!=='drawers') return labelPartColorTarget(kind,null,key.replace(/_b$/,''),part.slot);
   if(part.role==='housing') return {kind:'drawers',label:'Housing color',slot:part.slot,apply:(d,s)=>{d.drawers.housingSlot=s;}};
-  if(['tray','front','holder'].includes(part.role)) return {kind:'drawers',label:'Drawer color (all drawers)',slot:part.slot,apply:(d,s)=>{d.drawers.drawerSlot=s;}};
+  if(['tray','front','holder','stop-peg'].includes(part.role)) return {kind:'drawers',label:'Drawer color (all drawers)',slot:part.slot,apply:(d,s)=>{d.drawers.drawerSlot=s;}};
   if(part.role==='handle') return {kind:'drawers',label:'Handle color (all handles)',slot:part.slot,apply:(d,s)=>{d.drawers.handleSlot=s;}};
   let m=key.match(/^label-(\d+)-(.+)$/);
   if(m) { const sel=VIEW_DOC.drawers.labels[Number(m[1])-1]; if(!sel) return null;

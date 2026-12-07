@@ -1,6 +1,41 @@
 # ManaWorks Forge handoff
 
-Version 0.33.22 is under development. The geometry performance specification is
+## Drawer retention stops in 0.34.0
+
+Optional removable retention pegs are under Assembly > Drawer stops. The default
+15 mm retained depth is measured from the housing opening plane to the drawer's
+outside rear face. Stops remain off in new and saved designs until selected.
+Two solid rear-corner pads and calibrated bores accept separate head-down pegs;
+blind 2 mm housing tracks retain at least 1 mm of skin. Track width follows the
+full lateral play, giving 4.9 mm at the default clearance instead of the original
+fixed 4.6 mm proposal. Flat contact faces keep stop travel consistent across
+lateral movement. The enabled mechanism requires the revised 3 mm anti-tip
+projection, 0.3 mm gap, 1 mm setback and 2 mm lead-in; disabled designs retain
+their original guide geometry.
+The built-in project's wide divider needs tray wall thickness increased from
+3.1 to 4.1 mm to clear the revised guides. The focused test reproduces the error,
+applies that correction and checks actual divider/housing intersection volumes.
+
+The shared calculations and worker operations live in `ui/js/drawer-stops.js`.
+Stop fields are included in tray-cache dependencies; changed bore sizes rebuild
+the template, and appearance-only edits recolor the separate pegs without
+rebuilding. Pads suppress only nearby perforations. Track cutting runs in a
+cancellable worker after housing blends and screw joints. Oversized stop-bearing
+parts cannot be automatically split. Preview opening stops at the calculated
+limit and the peg objects follow their drawer. A separate STL fit coupon uses
+one, two and three notches for 3.9, 4.0 and 4.1 mm bores.
+
+See [the specification](DRAWER_STOP_SPEC.md) and the drawer-stop section of
+[implementation progress](IMPLEMENTATION_PROGRESS.md) for validation evidence.
+Version 0.34.0 passed all 328 browser regressions, including 8 focused stop tests,
+Go vet/tests, the dependency audit and 4 screenshot-tool tests. The assembled
+standalone HTML built the paired pegs and passed fused printable-mesh validation.
+Screenshot inventory is current; the new documentation capture remains needed.
+Physical installation access, press fit, repeated wear and loaded strength still
+require test prints. The previous guide load test does not rate this revised
+15 mm-retention mechanism.
+
+The separate geometry performance specification, in progress through 0.33.22, is
 not complete. See [the performance investigation](GEOMETRY_PERFORMANCE.md)
 and [implementation progress](IMPLEMENTATION_PROGRESS.md) for measurements,
 remaining requirements and the next action.

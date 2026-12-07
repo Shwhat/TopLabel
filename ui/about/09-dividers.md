@@ -25,6 +25,66 @@ Rows and columns can create individual stackable modules or one housing with rep
 
 **Anti-tip guides** project 2 mm inward above each drawer side wall. They extend from 0.4 mm above the tray to the ceiling of the housing opening. Each guide starts 5 mm behind the front seating plane with a rounded 3 mm lead-in and extends to the rear wall. They start enabled in new drawers and projects. Turn them on in **Assembly > Layout** for older projects. If the opening or divider lacks clearance, Properties explains why the guides could not be added. Test travel and tipping with a loaded print.
 
+### Removable drawer stops
+
+Enable **Removable retention pegs** under **Assembly > Drawer stops** to prevent
+complete withdrawal. This is off for both new and older saved designs. Each
+drawer gains two solid rear-corner pads, through bores, two separately exported
+pegs, and matching closed-ended recesses in its housing floor.
+
+| Setting or dimension | Default and rule |
+|---|---|
+| Retained drawer depth (mm) | 15, measured from the housing front opening plane to the drawer's outside rear face at the stop; at least 15 and limited by available travel and guide engagement |
+| Peg hole diameter (mm) | 4; adjustable from 3.8 to 4.2 after a fit test |
+| Peg shaft and head | 4 mm shaft, 7 mm head diameter, 1 mm head thickness |
+| Peg position | 8 mm from each outside side face and 8 mm forward of the outside rear face |
+| Corner pad and projection | 5 mm total mounting thickness; peg extends 2 mm below the drawer underside |
+| Housing track | 2 mm deep; width is the larger of 4.6 mm and shaft diameter plus twice tray fit clearance plus 0.2 mm, giving 4.9 mm at the default clearance |
+| Housing skin | At least 1 mm remains below every track; housing walls must be at least 3 mm |
+
+With the default 0.35 mm tray fit clearance, each peg enters its track by
+1.65 mm and clears its bottom by 0.35 mm. Solid pads replace only nearby floor
+perforations. Pads and heads occupy a small area in the rear interior corners.
+
+Enabling stops also enables and requires anti-tip guides. While stops are on,
+guides project 3 mm inward, clear the drawer rim by 0.3 mm, start 1 mm behind the
+seated front plane and use a 2 mm lead-in. Turning stops off restores the original
+guide dimensions without disabling the guides. Unusable guides, including
+divider interference, are an error rather than an omitted required feature.
+The built-in project's wide upper divider needs more guide clearance: increase
+**Drawer construction > Wall thickness** from 3.1 to 4.1 mm before using stops,
+or narrow/remove the divider. Automatic divider fitting alone does not account
+for the guides; always confirm the rebuilt assembly.
+
+Stops require a drawer floor no thicker than 5 mm, side and rear walls no thicker
+than 4.1 mm, enough height above the pads, clearance from magnets and rear
+divider grooves, and adequate capture at full extension. Some large rim radii,
+front offsets or fit clearances cannot support this mechanism. The app refuses
+incompatible settings. Automatic splitting refuses drawers or housings with stop
+features. Preview opening, in both percent and millimetres, is limited to the
+calculated stop travel; 100% reaches the stop.
+
+1. Select **Export peg fit coupon (STL)**. It contains three 5 mm-thick bores and a
+   separate nominal 4 mm test peg.
+2. Print the coupon in its supplied orientation and the peg head-down. One notch
+   identifies 3.9 mm, two identify 4.0 mm and three identify 4.1 mm.
+3. Choose a removable press fit and set Peg hole diameter before printing the
+   drawer. Fit depends on the printer, orientation and material.
+4. Insert the empty drawer into the housing without pegs, then press each peg
+   down from inside until its head seats. Confirm access in the actual housing.
+5. Remove both pegs with pliers before withdrawing the drawer completely. Do not
+   glue them in place.
+
+The pegs move with their drawer in the preview, use Drawer color and remain
+separate print objects in Entire system, Separate parts, and individual-part
+exports. They print head-down; the drawer retains its normal print orientation.
+The coupon is exported separately and is not included in the assembly.
+
+This short 15 mm retention is experimental and not load-rated. Secure the
+cabinet, verify that lifting the handle cannot release the pegs over the stops,
+and test repeatedly with the intended contents before use. Anti-tip guides
+restrain the drawer, not the entire cabinet.
+
 ### Drawer perforations
 
 The floor and both long sides can independently use the divider's hexagon, circle, square, diamond, slot or solid patterns. Hole width, height, spacing, stagger and border are shared by both surfaces; choosing a pattern loads its default measurements. New drawers start with a hexagonal floor and solid sides. Older saved drawers remain solid unless changed. Only whole holes inside the solid border are cut; a warning appears if none fit. Perforations may weaken the drawer; test prints before use.
