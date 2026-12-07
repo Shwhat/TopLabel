@@ -1,5 +1,17 @@
 # ManaWorks Forge handoff
 
+## Drawer-stop settings access in 0.34.2
+
+Retained depth and peg bore diameter were hidden until stops were enabled, but
+validation could refuse enabling until retained depth was changed. Both fields
+now remain visible and editable while stops are off. Geometry and safety checks
+are unchanged. The end-to-end regression recreates the reported requirement of
+more than 15.4 mm, refuses the 15 mm enable, edits the visible fields to 16 mm
+and 4.1 mm while disabled, and then enables and builds the pegs successfully.
+It failed against 0.34.1 specifically because the retained-depth field was hidden.
+Local verification passes all 11 stop tests, 6 static checks, Go vet/tests,
+dependency audit and 4 screenshot-tool tests. The standalone HTML assembles.
+
 ## Drawer-stop diagnostics in 0.34.1
 
 A reported combined anti-tip/peg warning did not identify which safety check

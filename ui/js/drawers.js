@@ -430,11 +430,12 @@ function drawerProps() {
   <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}
     <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray.</div></div>
   <div class="pgrp"><h4>Drawer stops</h4>${field('Removable retention pegs', 'stopEnabled', 'bool')}
-    ${d.stopEnabled?`${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Peg hole diameter (mm)', 'stopHoleDiameter')}
+    ${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Peg hole diameter (mm)', 'stopHoleDiameter')}
+    ${d.stopEnabled?`
     <div class="note">Two 4 mm pegs project 2 mm below reinforced rear corners into blind housing tracks. Track width: ${r2(drawerStopLayout(d,dims).trackWidth)} mm. Requires anti-tip guides and housing walls at least 3 mm thick.</div>
     <div class="note">Guides use 3 mm projection, 0.3 mm rim clearance, 1 mm setback and a 2 mm lead-in. Install pegs from inside the empty drawer after insertion; remove both for withdrawal. Print pegs head-down.</div>
     <div class="btnrow"><button class="btn small" type="button" data-stop-coupon>Export peg fit coupon (STL)</button></div>
-    <div class="note">Coupon bores: 1 notch = 3.9 mm, 2 = 4.0 mm, 3 = 4.1 mm. Calibrate removable press fit before printing. The 15 mm retention is experimental, not load-rated; secure the cabinet and test with the intended contents.</div>`:''}</div>
+    <div class="note">Coupon bores: 1 notch = 3.9 mm, 2 = 4.0 mm, 3 = 4.1 mm. Calibrate removable press fit before printing. The 15 mm retention is experimental, not load-rated; secure the cabinet and test with the intended contents.</div>`:'<div class="note">Set retained depth and peg fit before enabling stops. These dimensions do not change the geometry while stops are off.</div>'}</div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
     ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>

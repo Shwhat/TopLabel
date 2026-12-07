@@ -42,6 +42,12 @@ pegs, and matching closed-ended recesses in its housing floor.
 | Housing track | 2 mm deep; width is the larger of 4.6 mm and shaft diameter plus twice tray fit clearance plus 0.2 mm, giving 4.9 mm at the default clearance |
 | Housing skin | At least 1 mm remains below every track; housing walls must be at least 3 mm |
 
+Retained drawer depth and Peg hole diameter stay visible and editable while
+stops are off. If enabling stops is refused, correct those values first, then
+enable Removable retention pegs again. For example, a design requiring retained
+depth greater than 15.4 mm can be set to 16 mm before enabling. Changing these
+values while stops are off does not add stop geometry.
+
 With the default 0.35 mm tray fit clearance, each peg enters its track by
 1.65 mm and clears its bottom by 0.35 mm. Solid pads replace only nearby floor
 perforations. Pads and heads occupy a small area in the rear interior corners.

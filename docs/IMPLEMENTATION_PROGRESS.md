@@ -1,5 +1,22 @@
 # ManaWorks Forge implementation progress
 
+## Drawer-stop settings access follow-up (2026-12-07)
+
+The reported hidden-menu deadlock is reproduced through the real Properties
+controls with a design requiring retained depth greater than 15.4 mm. Enabling
+at 15 mm is refused and the corrective field was hidden. Version 0.34.2 keeps
+retained depth and peg diameter editable while disabled; no safety or geometry
+rules change. Guidance remains
+`ffdbe2b8b2e718d4edc3f4f98b3d3ed19f8134a1`.
+
+- Implementation: complete; inactive fields are visible with explanatory text.
+- Validation: regression failed on the hidden field in 0.34.1 and passes the
+  rejected-enable/edit-to-16-mm/successful-enable workflow in 0.34.2. All 11 stop
+  tests, 6 static checks, Go vet/tests, dependency audit and 4 screenshot-tool
+  tests passed. Standalone HTML assembles; screenshot inventory/check is current.
+- Delivery: local verification complete; pull-request CI, merge and Docker
+  publication follow. Final integration evidence will be recorded on the PR.
+
 ## Drawer-stop diagnostic follow-up (2026-12-07)
 
 The reported screenshot showed a combined capture/clearance error. The failing
