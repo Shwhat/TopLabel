@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.35.0 (2026-12-07): Independent guides and flush stop pegs
+
+- Separate stop and anti-tip switches and expose guide projection, gap, setback
+  and lead-in. Preserve legacy guide dimensions when opening saved designs.
+- Recess peg heads flush with the inside floor, add a removal notch and match
+  peg and coupon height to floor thickness. Previously printed raised-head pegs
+  are not interchangeable. Physically test fit, removal, retention and lift
+  resistance; the mechanism is not load-rated.
+
 ## 0.34.2 (2026-12-07): Accessible drawer-stop settings
 
 - Keep retained depth and peg-hole diameter visible and editable while stops are

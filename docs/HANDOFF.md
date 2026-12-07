@@ -1,5 +1,17 @@
 # ManaWorks Forge handoff
 
+## Independent anti-tip and flush pegs in 0.35.0
+
+Stops and anti-tip guides have independent switches. Guide projection, gap,
+setback and lead-in are adjustable under Assembly > Anti-tip guides; legacy
+stop-enabled documents retain their previous guide geometry. Conflicts omit the
+guides with warnings instead of blocking stops. Peg heads now recess flush with
+the inside floor, with a tool notch and 2 mm projection underneath. The peg and
+fit coupon follow the selected floor thickness; old raised-head pegs are not
+interchangeable. Physical fit, peg removal, retention and loaded anti-lift
+capture remain unverified. See [implementation progress](IMPLEMENTATION_PROGRESS.md)
+for current validation and integration status.
+
 ## Drawer-stop settings access in 0.34.2
 
 Retained depth and peg bore diameter were hidden until stops were enabled, but

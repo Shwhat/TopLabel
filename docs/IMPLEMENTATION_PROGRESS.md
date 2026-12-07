@@ -1,5 +1,26 @@
 # ManaWorks Forge implementation progress
 
+## Independent anti-tip and flush pegs (2026-12-07)
+
+Source: follow-up to [drawer stop specification](DRAWER_STOP_SPEC.md), with the
+user's requested independent controls and flush inside-floor peg heads.
+Guidance loaded at `ffdbe2b8b2e718d4edc3f4f98b3d3ed19f8134a1`.
+
+| ID | Requirement | Status | Evidence / next action |
+| --- | --- | --- | --- |
+| IF-01 | Independent switches, editable guide dimensions and legacy geometry migration | VERIFIED | Persisted fields and non-blocking guide warnings; focused tests cover controls, save/reopen, migration and actual geometry. |
+| IF-02 | Flush inside-floor peg heads with 2 mm underside projection and removal access | VERIFIED | Recess and tool notch, floor-dependent peg and fit coupon; tests measure actual geometry, track contact and print orientation. Physical fit and strength remain unverified. |
+| IF-03 | Existing 80 mm divider and 2 mm slots remain usable | VERIFIED | Synthetic representative geometry verifies the divider clears the housing with independently chosen guides and enabled stops. |
+| IF-04 | Documentation, version, checks, integration and Docker publication | IN PROGRESS | Version 0.35.0; complete checks and record integration evidence on the PR. |
+
+### Current state / next action
+
+Local checks passed: 15 stop, 72 drawer and 6 static tests, Go vet/tests, four
+screenshot-tool tests and the dependency audit. Standalone assembly and the
+screenshot inventory check pass. Integrate only after required PR CI.
+Existing raised-head pegs are incompatible with recessed bores. Print and test
+the new floor-thickness-specific coupon, removal, retention and loaded capture.
+
 ## Drawer-stop settings access follow-up (2026-12-07)
 
 The reported hidden-menu deadlock is reproduced through the real Properties

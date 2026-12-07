@@ -60,7 +60,8 @@ function drawerDefaults(source = null) {
       autoFit: false, labelClearX: 0.1, labelClearY: 0.05, labelClearDepth: 0.01,
       holderLipWidth: 0, holderLipThickness: 0.8, holderBackThickness: 0.8, holderSlotGap: 2.4, holderThicknessLinked: true,
       labels: Array(2).fill(null).map((_, i) => i === 0 ? firstLabel : null),
-      antiTipGuides: true, connectors: false, pullOut: 8, depthDriver: 'housing',
+      antiTipGuides: true, guideProjection: 2, guideGap: 0.4, guideSetback: 5, guideLeadIn: 3,
+      connectors: false, pullOut: 8, depthDriver: 'housing',
       stopEnabled: false, stopRetainedDepth: 15, stopHoleDiameter: 4,
       jointEnabled: false, jointLeft: 'slot', jointRight: 'insert', jointBottom: 'slot', jointTop: 'insert',
       jointInsertDiameter: 5.6, jointInsertLength: 3.75, jointPilotDiameter: 5, jointPilotExtra: 0.3,
@@ -175,6 +176,10 @@ function normalizeDrawerSystem(doc) {
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'aboveCardClearance')) out.drawers.aboveCardClearance=0;
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'clearanceSizing')) out.drawers.clearanceSizing=false;
   if (doc.drawers?.antiTipGuides === undefined) out.drawers.antiTipGuides = false;
+  if (doc.drawers?.stopEnabled) {
+    for (const [key,value] of Object.entries({guideProjection:3,guideGap:0.3,guideSetback:1,guideLeadIn:2}))
+      if (doc.drawers[key] === undefined) out.drawers[key] = value;
+  }
   if (!doc.drawers?.dividerHeightMode) out.drawers.dividerHeightMode = 'manual';
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'dividerExposedHeight')) out.drawers.dividerExposedHeight=0;
   if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'dividerBottomOffset')) out.drawers.dividerBottomOffset=Number(out.drawers.clearance);
@@ -335,6 +340,11 @@ function validateDrawerSystem(d) {
   if(hasPrintedDrawerHandle(d)&&d.handleFillet>drawerHandleFilletLimit(d)) throw new Error(`Handle fillet must be at most ${r2(drawerHandleFilletLimit(d))} mm for this projection. Reduce the fillet or increase Projection.`);
   if (d.handle === 'purchased') validateDrawerKnobMount(d);
   if (d.antiTipGuides !== undefined && typeof d.antiTipGuides !== 'boolean') throw new Error('Choose whether to include anti-tip guides.');
+  if (!Number.isFinite(d.guideProjection) || d.guideProjection <= 0 ||
+      !Number.isFinite(d.guideGap) || d.guideGap < 0 ||
+      !Number.isFinite(d.guideSetback) || d.guideSetback < 0 ||
+      !Number.isFinite(d.guideLeadIn) || d.guideLeadIn <= 0)
+    throw new Error('Anti-tip guide projection and lead-in must be greater than 0 mm; gap and setback must be 0 mm or more.');
   validateDrawerStops(d);
   if (d.handle === 'angled' && (!Number.isFinite(d.handleEdgeBlend) || d.handleEdgeBlend < 0 || d.handleEdgeBlend > drawerHandleBlendLimit(d))) {
     throw new Error(`Angled pull edge blend must be from 0 to ${drawerHandleBlendLimit(d)} mm.`);
@@ -425,15 +435,18 @@ function drawerProps() {
     <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div>
     ${frontPosition}${position!=='custom'?field('Front edge gap (mm)', 'frontGap'):''}
     ${drawerHasFront(d)?select('Front edges', 'frontEdge', [['square','Square'], ['round','Rounded'], ['chamfer','Chamfered']])+(d.frontEdge!=='square'?field('Front edge size (mm)', 'frontEdgeSize'):'')+field('Front corner radius (mm)', 'frontCornerRadius'):''}
-    ${field('Front plate thickness (mm)', 'frontThickness')}${field('Anti-tip guides', 'antiTipGuides', 'bool')}</div>
+    ${field('Front plate thickness (mm)', 'frontThickness')}</div>
+  <div class="pgrp"><h4>Anti-tip guides</h4>${field('Anti-tip guides', 'antiTipGuides', 'bool')}
+    ${field('Projection (mm)', 'guideProjection')}${field('Rim gap (mm)', 'guideGap')}${field('Front setback (mm)', 'guideSetback')}${field('Lead-in length (mm)', 'guideLeadIn')}
+    <div class="note">Guides and drawer stops are independent. Verify guide clearance and loaded anti-tip performance with a physical print.</div></div>
   <div class="pgrp"><h4>Drawer construction</h4>${slotSel('Drawer color', 'drawers.drawerSlot')}${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}</div>
   <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}
     <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray.</div></div>
   <div class="pgrp"><h4>Drawer stops</h4>${field('Removable retention pegs', 'stopEnabled', 'bool')}
     ${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Peg hole diameter (mm)', 'stopHoleDiameter')}
     ${d.stopEnabled?`
-    <div class="note">Two 4 mm pegs project 2 mm below reinforced rear corners into blind housing tracks. Track width: ${r2(drawerStopLayout(d,dims).trackWidth)} mm. Requires anti-tip guides and housing walls at least 3 mm thick.</div>
-    <div class="note">Guides use 3 mm projection, 0.3 mm rim clearance, 1 mm setback and a 2 mm lead-in. Install pegs from inside the empty drawer after insertion; remove both for withdrawal. Print pegs head-down.</div>
+    <div class="note">Two 4 mm pegs project 2 mm below reinforced rear corners into blind housing tracks. Track width: ${r2(drawerStopLayout(d,dims).trackWidth)} mm. Housing walls must be at least 3 mm thick.</div>
+    <div class="note">Stops do not prevent lifting the drawer. Test anti-tip capture separately. Install pegs from inside the empty drawer after insertion; remove both for withdrawal. Print pegs head-down.</div>
     <div class="btnrow"><button class="btn small" type="button" data-stop-coupon>Export peg fit coupon (STL)</button></div>
     <div class="note">Coupon bores: 1 notch = 3.9 mm, 2 = 4.0 mm, 3 = 4.1 mm. Calibrate removable press fit before printing. The 15 mm retention is experimental, not load-rated; secure the cabinet and test with the intended contents.</div>`:'<div class="note">Set retained depth and peg fit before enabling stops. These dimensions do not change the geometry while stops are off.</div>'}</div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
@@ -1434,7 +1447,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       const stops = drawerStopLayout(d,dims);
       stops.pads.forEach((pad,side) => {
         const peg = drawerStopPeg(`stop-peg-${i+1}-${side+1}`,`Stop peg ${suffix} ${side+1}`,d.drawerSlot,
-          ox+pad.x,oy-dims.frontShift+pad.y,oz);
+          ox+pad.x,oy-dims.frontShift+pad.y,oz,d.floor);
         peg.assemblyKey=peg.key; peg.assemblyName=peg.name;
         drawerAddPart(model,peg,1,'stop-peg');
       });
@@ -1609,7 +1622,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     const lowerStop = mount.insetHolder && model.meshes.find(mesh => mesh.key === `holder-${mount.i+1}` && mesh.name.startsWith('Label holder lower stop '));
     await cutDrawerKnobMount(lowerStop ? [mount.plate,lowerStop] : [mount.plate], d, mount);
   }
-  if (d.antiTipGuides) await addDrawerAntiTipGuides(model, d, dims, dividerMeshes);
+  const guidesBuilt = d.antiTipGuides ? await addDrawerAntiTipGuides(model, d, dims, dividerMeshes) : false;
   await blendDrawerHousingEdges(model, d, dims, edge);
   if (jointLayout) {
     for (const mesh of model.meshes.filter(mesh=>mesh.role==='housing')) await cutDrawerJoints(mesh,d,jointLayout);
@@ -1623,7 +1636,10 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       ({meshes,d,dims})=>cutDrawerStopTracks(meshes,d,dims),{meshes:housings,d,dims},signal);
     cut.forEach((mesh,i)=>{housings[i].pos=mesh.pos;housings[i].idx=mesh.idx;});
     model.info.stopTravel=drawerStopLayout(d,dims).maxOpening;
-    model.info.assembly+=' Print the stop pegs head-down and calibrate the bore with the fit coupon. Insert each empty drawer without pegs, then press both pegs down from inside. Remove both pegs for full withdrawal. Confirm access in the printed housing.';
+    model.info.assembly+=' Print the stop pegs head-down and calibrate the bore with the fit coupon. Insert each empty drawer without pegs, then press both pegs down until their heads are flush with the inside floor. Use the small recess beside each head to lift it for removal. Confirm access in the printed housing.';
+    model.warnings.push('Flush peg retention depends on the drawer floor thickness and print fit. Test the coupon, peg removal and retention physically; previously printed raised-head pegs are not interchangeable.');
+    if (!guidesBuilt) model.warnings.push('Drawer stops have no anti-tip guides: lifting the drawer may release the pegs from their tracks. Test the assembly before use.');
+    else if (!drawerStopsHaveGuideCapture(d,dims)) model.warnings.push('Anti-tip capture at the drawer stops is not assured with these dimensions; lifting may release the pegs. Test the assembly before use.');
     model.warnings.push('Drawer stops retain '+r2(d.stopRetainedDepth)+' mm of the drawer. This short retention is not load-rated; secure the cabinet and test fit, anti-tip capture and strength with the intended contents.');
   }
   if(d.magnetCount) {
@@ -1741,13 +1757,13 @@ async function addDrawerAntiTipGuides(model, d, dims, dividerMeshes) {
   const divider = dividerMeshes.length ? meshBounds(dividerMeshes) : null;
   const openingInset = (dims.openW - dims.trayW) / 2;
   const dividerFits = !divider || divider.x1 - divider.x0 + 2 * projection < dims.openW;
-  if (height <= 1e-4 || back - start <= leadIn || openingInset >= projection ||
-      !dividerFits) {
-    const message=`Anti-tip guides need space above the ${gap} mm tray gap, room behind the front, and clearance beside the divider. ${d.stopEnabled ? 'Use thicker tray walls (up to 4.1 mm), narrow or remove the divider, or disable drawer stops.' : 'Adjust the housing or disable the guides.'}`;
-    if (d.stopEnabled) throw new Error('Drawer stops require usable guides. '+message);
+  if (height <= 1e-4 || back - start <= leadIn || openingInset >= projection || !dividerFits) {
+    const message=`Anti-tip guides need space above the ${gap} mm tray gap, room behind the front, and clearance beside the divider. Adjust guide dimensions, drawer or divider, or disable the guides.`;
     model.warnings.push(message);
-    return;
+    return false;
   }
+  if (projection > openingInset + d.wall - 0.1)
+    model.warnings.push('Anti-tip guides may intrude into the drawer card space. Reduce guide projection or adjust the drawer.');
   const engine = await drawerManifold(), M = engine.Manifold, wall = dims.housingWall;
   const [cols, rows] = d.housing === 'single' ? [d.columns, d.rows] : [1, 1];
   const overlap = Math.min(0.1, wall/3, d.housingRearWall/3);
@@ -1785,6 +1801,7 @@ async function addDrawerAntiTipGuides(model, d, dims, dividerMeshes) {
       solids.forEach(solid => solid.delete());
     }
   }
+  return true;
 }
 function addDrawerLabelHolder(model,index,suffix,x0,z0,w,h,frontY,slotDepth,lipDepth,gap,overlap,lipWidth,front) {
   const lip=Number(lipWidth)||Math.min(1.2,w/4,h/4), key=`holder-${index}`, x1=x0+w, z1=z0+h;

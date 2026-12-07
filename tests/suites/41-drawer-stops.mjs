@@ -2,8 +2,15 @@ export const tests = {
   'retention settings are opt-in, undoable and survive project save and reopen': async t => {
     await t.open(); await t.act('newDrawers');
     t.eq(await t.eval(() => L.drawers.stopEnabled),false);
+    await t.prop('drawers.antiTipGuides',false);
     await t.prop('drawers.stopEnabled',true);
-    t.eq(await t.eval(() => [L.drawers.stopEnabled,MODEL.meshes.filter(m=>m.role==='stop-peg').length]),[true,4]);
+    t.eq(await t.eval(() => [L.drawers.stopEnabled,L.drawers.antiTipGuides,MODEL.meshes.filter(m=>m.role==='stop-peg').length]),[true,false,4]);
+    t.ok(await t.eval(()=>MODEL.warnings.some(w=>w.includes('no anti-tip guides'))));
+    for (const [field,value] of [['guideProjection',2.2],['guideGap',0.5],['guideSetback',4],['guideLeadIn',2.5]])
+      await t.prop('drawers.'+field,value);
+    await t.act('undo');
+    t.eq(await t.eval(()=>L.drawers.guideLeadIn),3);
+    await t.act('redo');
     await t.prop('drawers.stopRetainedDepth',20);
     await t.prop('drawers.stopHoleDiameter',4.1);
     await t.act('undo');
@@ -17,13 +24,18 @@ export const tests = {
       openProject(saved.label,saved.id);
     });
     await t.built();
-    t.eq(await t.eval(()=>[L.drawers.stopEnabled,L.drawers.stopRetainedDepth,L.drawers.stopHoleDiameter]),[true,20,4.1]);
+    t.eq(await t.eval(()=>[L.drawers.stopEnabled,L.drawers.antiTipGuides,L.drawers.stopRetainedDepth,L.drawers.stopHoleDiameter,drawerGuideDimensions(L.drawers)]),
+      [true,false,20,4.1,{projection:2.2,gap:0.5,setback:4,leadIn:2.5}]);
     t.eq(await t.eval(()=>{
       const old=drawerDefaults();
       delete old.drawers.stopEnabled; delete old.drawers.stopRetainedDepth; delete old.drawers.stopHoleDiameter;
       const d=normalizeDrawerSystem(old).drawers;
-      return [d.stopEnabled,drawerGuideDimensions(d).gap];
-    }),[false,0.4]);
+      for (const key of ['guideProjection','guideGap','guideSetback','guideLeadIn']) delete old.drawers[key];
+      const disabled=normalizeDrawerSystem(old).drawers;
+      old.drawers.stopEnabled=true;
+      const enabled=normalizeDrawerSystem(old).drawers;
+      return [d.stopEnabled,drawerGuideDimensions(disabled),drawerGuideDimensions(enabled)];
+    }),[false,{projection:2,gap:0.4,setback:5,leadIn:3},{projection:3,gap:0.3,setback:1,leadIn:2}]);
     const file=await t.download(()=>t.eval(()=>exportDrawers('stl','stop-peg-1-1')));
     t.ok(file.bytes.length>84,'individual peg has a printable export');
     await t.prop('drawers.stopEnabled',false);
@@ -36,7 +48,8 @@ export const tests = {
       for (const housing of ['single','modular']) for (const style of ['frameless','surface','framed']) {
         const doc=drawerDefaults(),d=doc.drawers;
         Object.assign(d,{stopEnabled:true,columns:2,rows:2,housing,pullOut:0,handle:'none',labelMode:'none',
-          autoEdges:false,outsideRadius:0.5,insideRadius:0.5,frontEdge:'square',frontCornerRadius:0,magnetCount:1});
+          autoEdges:false,outsideRadius:0.5,insideRadius:0.5,frontEdge:'square',frontCornerRadius:0,magnetCount:1,
+          guideProjection:3,guideGap:0.3,guideSetback:1,guideLeadIn:2});
         setDrawerFrontStyle(d,style);
         d.drawerRearWall=d.magnetThickness+2*d.magnetTolerance+2*d.magnetSkin;
         d.housingRearWall=d.drawerRearWall;
@@ -81,7 +94,7 @@ export const tests = {
         out.push({name:housing+'/'+style,volumes,travel:s.maxOpening,retained:s.closedRear-s.maxOpening,
           count:pegs.length,groups:drawerExportGroups(model).filter(g=>g.meshes.some(m=>m.role==='stop-peg')).length,
           closed:model.meshes.every(drawerMeshIsClosed),guideGap,skin:bottom,projection:tb.z0-pb.z0,
-          printHeight:print.z1-print.z0,headDown:print.z0===-pb.z1,
+          printHeight:print.z1-print.z0,headDown:print.z0===-pb.z1,headAboveFloor:pb.z1-(tb.z0+d.floor),
           outside:[hb.x1-hb.x0,hb.y1-hb.y0,hb.z1-hb.z0],expected:[dims.housingW,dims.housingD,dims.housingH]});
       }
       return out;
@@ -93,7 +106,8 @@ export const tests = {
       t.near(r.projection,2,1e-4,r.name+' peg projection');
       t.near(r.guideGap,0.3,1e-4,r.name+' revised guide gap');
       t.near(r.skin,1,1e-4,r.name+' track floor skin');
-      t.near(r.printHeight,8,1e-4);t.ok(r.headDown);
+      t.near(r.printHeight,4,1e-4);t.ok(r.headDown);
+      t.near(r.headAboveFloor,0,1e-4,r.name+' head flush with inside floor');
       r.outside.forEach((v,i)=>t.near(v,r.expected[i],1e-3,r.name+' unchanged housing size'));
       for (const cases of r.volumes) for(const c of cases) {
         if(c.opening<=r.travel) t.ok(c.volume<0.0001,r.name+' collision-free travel: '+c.volume);
@@ -113,22 +127,66 @@ export const tests = {
       const geo=new THREE.BufferGeometry(),mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
       geo.setAttribute('position',new THREE.BufferAttribute(tray.pos,3));geo.setIndex(new THREE.BufferAttribute(tray.idx,1));
       const surface=new THREE.Mesh(geo,mat),x=tb.x0+8,y=s.closedRear-8;
-      const radius=new THREE.Raycaster(new THREE.Vector3(x,y,tb.z0+3),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance;
+      const radius=new THREE.Raycaster(new THREE.Vector3(x,y,tb.z0+0.35),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance;
       const bore=new THREE.Raycaster(new THREE.Vector3(x,y,tb.z0-1),new THREE.Vector3(0,0,1)).intersectObject(surface);
-      const padTop=new THREE.Raycaster(new THREE.Vector3(x+3,y,tb.z0+10),new THREE.Vector3(0,0,-1)).intersectObject(surface)[0].point.z-tb.z0;
+      const floorTop=new THREE.Raycaster(new THREE.Vector3(x+4.5,y,tb.z0+10),new THREE.Vector3(0,0,-1)).intersectObject(surface)[0].point.z-tb.z0;
+      const pocketTop=new THREE.Raycaster(new THREE.Vector3(x+3,y,tb.z0+10),new THREE.Vector3(0,0,-1)).intersectObject(surface)[0].point.z-tb.z0;
+      const notchTop=new THREE.Raycaster(new THREE.Vector3(x,y-4.5,tb.z0+10),new THREE.Vector3(0,0,-1)).intersectObject(surface)[0].point.z-tb.z0;
       geo.dispose();mat.dispose();
-      return {radius,through:bore.length===0,padTop,original:original.length,remaining:remaining.length};
+      return {radius,through:bore.length===0,floorTop,pocketTop,notchTop,original:original.length,remaining:remaining.length};
     });
     t.near(result.radius,2.05,0.003);
-    t.near(result.padTop,5,0.001);
+    t.near(result.floorTop,2,0.001);
+    t.near(result.pocketTop,1,0.001);
+    t.near(result.notchTop,1,0.001);
     t.ok(result.through);
     t.ok(result.remaining>0 && result.remaining<result.original,'only local perforations are suppressed');
+  },
+  'flush peg heads follow the selected floor thickness and remain removable': async t => {
+    await t.open();await t.act('newDrawers');await t.prop('drawers.stopEnabled',true);
+    for (const floor of [2,3.5]) {
+      if (floor!==2) await t.prop('drawers.floor',floor);
+      const actual=await t.eval(()=>{
+        const tray=MODEL.meshes.find(m=>m.role==='tray'),peg=MODEL.meshes.find(m=>m.role==='stop-peg');
+        const tb=meshBounds([tray]),pb=meshBounds([peg]);
+        return {head:pb.z1-tb.z0,projection:tb.z0-pb.z0,height:pb.z1-pb.z0,closed:drawerMeshIsClosed(tray)};
+      });
+      t.near(actual.head,floor,0.001,'head flush with inside floor');
+      t.near(actual.projection,2,0.001,'projection remains 2 mm');
+      t.near(actual.height,floor+2,0.001,'peg adapts to floor');
+      t.ok(actual.closed,'recessed tray remains closed');
+    }
+  },
+  '80 mm divider clears independent guides without changing its 2 mm slots': async t => {
+    await t.open();
+    const result=await t.eval(async()=>{
+      const doc=drawerDefaults(),d=doc.drawers;
+      Object.assign(d,{width:76.7,depth:135.85,height:65,wall:4,floor:2,clearance:0.35,
+        drawerRearWall:3.4,housingRearWall:3.4,frontThickness:7,frontExtraHeight:46.5,
+        outsideRadius:1,insideRadius:1,slotDepth:2,slotCount:10,slotWidth:2.7,slotHeight:30,
+        columns:1,rows:1,stopRetainedDepth:20,stopEnabled:true,guideProjection:2,handle:'none',labelMode:'none'});
+      const divider=newDivider();Object.assign(divider.size,{w:80,h:87,t:2,r:0.55});
+      Object.assign(divider.div,{tabH:15,tabInset:2});
+      const model=await buildDrawerSystem(doc,{},divider),engine=await drawerManifold(),resources=[];
+      const housing=drawerMeshToSolid(engine,model.meshes.find(m=>m.role==='housing'));resources.push(housing);
+      const volumes=model.meshes.filter(m=>m.role==='divider').map(mesh=>{
+        const solid=drawerMeshToSolid(engine,mesh);resources.push(solid);
+        const hit=housing.intersect(solid);resources.push(hit);return hit.volume();
+      });
+      resources.reverse().forEach(s=>s.delete());
+      return {warnings:model.warnings,slotDepth:d.slotDepth,width:divider.size.w,
+        stops:model.meshes.filter(m=>m.role==='stop-peg').length,volumes};
+    });
+    t.eq([result.width,result.slotDepth,result.stops],[80,2,2]);
+    t.ok(!result.warnings.some(w=>w.includes('clearance beside the divider')),'guide does not conflict');
+    t.ok(result.volumes.length>0 && result.volumes.every(v=>v<0.0001),'divider and housing are disjoint');
   },
   'actual guide solids restrain rear lift before peg tips can clear the tracks': async t => {
     await t.open();
     const result=await t.eval(async()=>{
       const doc=drawerDefaults(),d=doc.drawers;
-      Object.assign(d,{stopEnabled:true,columns:1,pullOut:0,handle:'none',labelMode:'none'});
+      Object.assign(d,{stopEnabled:true,columns:1,pullOut:0,handle:'none',labelMode:'none',
+        guideProjection:3,guideGap:0.3,guideSetback:1,guideLeadIn:2});
       const dims=drawerDimensions(d),s=drawerStopLayout(d,dims),model=await buildDrawerSystem(doc);
       const engine=await drawerManifold(),M=engine.Manifold,resources=[],keep=x=>{resources.push(x);return x;};
       try {
@@ -156,12 +214,51 @@ export const tests = {
     t.ok(result.volumes.every(v=>v>0.001),'the guide already blocks a 3 degree rear-up tilt across lateral play');
     t.ok(result.engagement>1,'the tips still engage the tracks by over 1 mm at that blocked tilt');
   },
-  'invalid retention configurations are refused and required guides cannot silently disappear': async t => {
+  'guide controls change the generated projection, gap and lead-in placement': async t => {
+    await t.open();
+    const results=await t.eval(async()=>{
+      const out=[];
+      for (const patch of [
+        {guideProjection:2,guideGap:0.4,guideSetback:5,guideLeadIn:3},
+        {guideProjection:2.5,guideGap:0.6,guideSetback:7,guideLeadIn:4}
+      ]) {
+        const doc=drawerDefaults(),d=doc.drawers;
+        Object.assign(d,patch,{columns:1,pullOut:0,handle:'none',labelMode:'none'});
+        const dims=drawerDimensions(d),model=await buildDrawerSystem(doc),housing=model.meshes.find(m=>m.role==='housing');
+        const geo=new THREE.BufferGeometry(),mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+        geo.setAttribute('position',new THREE.BufferAttribute(housing.pos,3));geo.setIndex(new THREE.BufferAttribute(housing.idx,1));
+        const surface=new THREE.Mesh(geo,mat),s=drawerStopLayout(d,dims),top=d.housingWall+d.clearance+dims.trayH;
+        const y=s.seating+d.guideSetback+d.guideLeadIn+1,z=top+d.guideGap+0.1;
+        const horizontal=new THREE.Raycaster(new THREE.Vector3(d.housingWall+dims.openW/2,y,z),new THREE.Vector3(-1,0,0)).intersectObject(surface)[0];
+        const vertical=new THREE.Raycaster(new THREE.Vector3(d.housingWall+d.guideProjection-0.1,y,top),new THREE.Vector3(0,0,1)).intersectObject(surface)[0];
+        const entry=new THREE.Raycaster(new THREE.Vector3(d.housingWall+d.guideProjection/2,s.seating,z),new THREE.Vector3(0,1,0)).intersectObject(surface)[0];
+        out.push({projection:horizontal.point.x-d.housingWall,gap:vertical.distance,
+          entry:entry.point.y-s.seating,expectedEntry:d.guideSetback+d.guideLeadIn/2});
+        geo.dispose();mat.dispose();
+      }
+      return out;
+    });
+    for (let i=0;i<results.length;i++) {
+      t.near(results[i].projection,[2,2.5][i],0.001);
+      t.near(results[i].gap,[0.4,0.6][i],0.001);
+      t.near(results[i].entry,results[i].expectedEntry,0.001);
+    }
+  },
+  'invalid guide dimensions are rejected independently of their switch': async t => {
+    await t.open();
+    const results=await t.eval(()=>[false,true].flatMap(antiTipGuides=>
+      [{guideProjection:0},{guideGap:-0.1},{guideSetback:-0.1},{guideLeadIn:0},{guideGap:Infinity}].map(patch=>{
+        const d=Object.assign(drawerDefaults().drawers,{antiTipGuides},patch);
+        try { validateDrawerSystem(d); return false; } catch(e) { return e.message.includes('Anti-tip guide'); }
+      })));
+    t.ok(results.every(Boolean),'invalid dimensions are refused with guides on or off');
+  },
+  'invalid retention configurations are refused without requiring guides': async t => {
     await t.open();
     const errors=await t.eval(async()=>{
       const out=[];
-      for(const patch of [{housingWall:2.9},{floor:6},{stopRetainedDepth:14},{stopHoleDiameter:4.3},
-        {antiTipGuides:false},{clearance:1.9},{drawerRearWall:5},{frontThickness:12},{wall:2}]) {
+      for(const patch of [{housingWall:2.9},{floor:1.9},{stopRetainedDepth:14},{stopHoleDiameter:4.3},
+        {clearance:1.9},{drawerRearWall:5}]) {
         const d=drawerDefaults().drawers;
         Object.assign(d,{stopEnabled:true},patch);
         try { validateDrawerSystem(d);out.push(''); } catch(error) { out.push(error.message); }
@@ -169,29 +266,31 @@ export const tests = {
       const doc=drawerDefaults(),d=doc.drawers;
       Object.assign(d,{stopEnabled:true,columns:1,slotCount:1,handle:'none',labelMode:'none'});
       const divider=newDivider();divider.size.w=drawerDimensions(d).openW;divider.div.tabInset=0;
-      try { await buildDrawerSystem(doc,{},divider);out.push(''); } catch(error) {out.push(error.message);}
+      const model=await buildDrawerSystem(doc,{},divider);
+      const warning=model.warnings.some(w=>w.includes('clearance beside the divider')) &&
+        model.warnings.some(w=>w.includes('no anti-tip guides'));
       Object.assign(d,{slotCount:0,printer:{...d.printer,width:40,mode:'split'}});
       try { await buildDrawerSystem(doc);out.push(''); } catch(error) {out.push(error.message);}
-      return out;
+      return {out,warning};
     });
-    errors.forEach((message,i)=>t.ok(message.length>0,'unsafe case '+i+' rejected'));
-    t.ok(errors.at(-2).includes('guides'));
-    t.ok(errors.at(-1).includes('stop features'));
+    errors.out.forEach((message,i)=>t.ok(message.length>0,'unsafe case '+i+' rejected'));
+    t.ok(errors.warning,'missing guides are reported without blocking stops');
+    t.ok(errors.out.at(-1).includes('stop features'));
   },
   'rejected enabling leaves stop dimensions editable so retention can be corrected': async t => {
     await t.open();await t.act('newDrawers');
     await t.prop('drawers.autoEdges',false);
     await t.prop('drawers.outsideRadius',1);
     await t.prop('drawers.insideRadius',1);
-    await t.prop('drawers.drawerRearWall',3.4);
-    await t.prop('drawers.holderSlotGap',5.4);
+    await t.prop('drawers.clearance',0.1);
     await t.prop('drawers.stopEnabled',true);
     t.eq(await t.eval(()=>L.drawers.stopEnabled),false,'unsafe enable is refused');
-    t.ok((await t.page.locator('#st-msg').textContent()).includes('retained depth greater than 15.4 mm'));
+    t.ok((await t.page.locator('#st-msg').textContent()).includes('at least 0.15 mm'));
     t.ok(await t.page.locator('[data-p="drawers.stopRetainedDepth"]').isVisible(),'retained depth stays accessible after refusal');
     t.ok(await t.page.locator('[data-p="drawers.stopHoleDiameter"]').isVisible(),'peg fit stays accessible while stops are off');
     await t.prop('drawers.stopRetainedDepth',16);
     await t.prop('drawers.stopHoleDiameter',4.1);
+    await t.prop('drawers.clearance',0.35);
     t.eq(await t.eval(()=>MODEL.meshes.filter(m=>m.role==='stop-peg').length),0,'inactive settings do not enable geometry');
     await t.prop('drawers.stopEnabled',true);
     t.eq(await t.eval(()=>[L.drawers.stopEnabled,L.drawers.stopRetainedDepth,L.drawers.stopHoleDiameter,
@@ -199,16 +298,11 @@ export const tests = {
     await t.prop('drawers.stopEnabled',false);
     t.ok(await t.page.locator('[data-p="drawers.stopRetainedDepth"]').isVisible(),'dimensions remain editable after disabling');
   },
-  'capture errors identify the failing dimension and a working correction': async t => {
+  'stop and guide dimension errors identify corrections independently': async t => {
     await t.open();
     const results=await t.eval(()=>{
       const cases=[
-        {patch:{wall:2},fix:{wall:2.75},words:['tray walls at least 2.75 mm','current wall is 2 mm','Wall thickness']},
-        {patch:{frontExtraHeight:1.7},fix:{frontExtraHeight:2},words:['space above the tray','0.2 mm available','exceed 0.3 mm']},
-        {patch:{outsideRadius:2},fix:{outsideRadius:1},words:['rounded rim','3 mm guide projection','exceed 3.1 mm']},
-        {patch:{frontThickness:8,insideRadius:1,outsideRadius:1},fix:{stopRetainedDepth:17},words:['retained depth greater than 16.5 mm','current retained depth is 15 mm']},
-        {patch:{clearance:1.2,outsideRadius:0,insideRadius:0,drawerRearWall:4.1,frontThickness:4.8},
-          fix:{clearance:0.35},words:['peg engagement is 0.8 mm','exceed 0.85 mm','Tray fit clearance']},
+        {patch:{clearance:1.6},fix:{clearance:0.35},words:['peg engagement is 0.4 mm','exceed 0.4 mm','Tray fit clearance']},
         {patch:{clearance:0.1},fix:{clearance:0.15},words:['peg tips have 0.1 mm bottom clearance','at least 0.15 mm']}
       ];
       return cases.map(({patch,fix,words})=>{
@@ -231,15 +325,16 @@ export const tests = {
       const d=Object.assign(drawerDefaults().drawers,{stopEnabled:true},patch);
       try { validateDrawerStops(d); return true; } catch { return false; }
     }));
-    t.eq(results,[true,true,true,false,false]);
+    t.eq(results,[true,true,true,true,false]);
   },
-  'new projects report divider interference and build after adding guide clearance': async t => {
+  'new projects report divider interference without blocking stops and adjustable guides resolve it': async t => {
     await t.open();await t.act('newProject');
     await t.page.click('[data-design-kind="drawers"] > summary');await t.built();
+    await t.prop('drawers.guideProjection',3);
     await t.page.locator('[data-p="drawers.stopEnabled"]').check();
     await t.page.waitForFunction(()=>!pendingBuild && building===0);
-    t.ok(await t.eval(()=>BUILD_ERR.includes('thicker tray walls')),'wide upper divider needs a clear correction');
-    await t.prop('drawers.wall',4.1);
+    t.ok(await t.eval(()=>!BUILD_ERR && MODEL.warnings.some(w=>w.includes('clearance beside the divider'))),'divider conflict is visible without blocking stops');
+    await t.prop('drawers.guideProjection',2);
     const result=await t.eval(async()=>{
       if (BUILD_ERR) throw new Error(BUILD_ERR);
       const engine=await drawerManifold(),resources=[],keep=x=>{resources.push(x);return x;};
@@ -273,7 +368,8 @@ export const tests = {
     t.eq(await t.eval(()=>({same:MODEL===window.stopModel,positions:MODEL.meshes.find(m=>m.key==='stop-peg-1-1').pos===window.stopPositions,
       slots:MODEL.meshes.filter(m=>m.role==='stop-peg').map(m=>m.slot)})),{same:true,positions:true,slots:[2,2,2,2]});
     await t.prop('drawers.antiTipGuides',false);
-    t.ok(await t.eval(()=>L.drawers.antiTipGuides),'required guides remain enabled after refused edit');
+    t.eq(await t.eval(()=>[L.drawers.antiTipGuides,L.drawers.stopEnabled]),[false,true]);
+    t.ok(await t.eval(()=>MODEL.warnings.some(w=>w.includes('no anti-tip guides'))));
     t.eq(await t.page.locator('[data-stop-coupon]').count(),1);
   },
   'fit coupon exports actual three bore sizes and a separate head-down test peg': async t => {
@@ -287,13 +383,13 @@ export const tests = {
       const geo=new THREE.BufferGeometry(),mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
       geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
       const surface=new THREE.Mesh(geo,mat),radii=[];
-      for(let i=0;i<3;i++) radii.push(new THREE.Raycaster(new THREE.Vector3(6+12*i,6,2.5),
+      for(let i=0;i<3;i++) radii.push(new THREE.Raycaster(new THREE.Vector3(6+12*i,6,0.35),
         new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance);
       const pegBottom=pos.filter((_,i)=>i%3===2 && pos[i-2]>38);
       geo.dispose();mat.dispose();
       return {radii,z0:Math.min(...pegBottom),z1:Math.max(...pegBottom)};
     },bytes);
     result.radii.forEach((r,i)=>t.near(r,1.95+i*0.05,0.003,'coupon bore'));
-    t.near(result.z0,0,1e-4);t.near(result.z1,8,1e-4);
+    t.near(result.z0,0,1e-4);t.near(result.z1,4,1e-4);
   }
 };

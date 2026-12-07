@@ -38,10 +38,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.34.2 (December 7, 2026)**
+**Highlights through v0.35.0 (December 7, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.35.0** | Independent adjustable anti-tip guides and flush recessed drawer-stop pegs. Physical fit and retention testing required. |
 | **0.34.2** | Edit drawer-stop retention and peg fit before enabling, including after a validation refusal. |
 | **0.34.1** | Drawer-stop clearance errors identify the failing dimension and correction; exact inclusive minima handle floating-point rounding. |
 | **0.34.0** | Optional removable drawer-stop pegs, blind housing tracks, revised anti-tip capture and a peg-fit coupon. Physical fit and load testing required. |
@@ -88,7 +89,7 @@ See the [complete release notes](ui/about/19-release-notes.md). Container images
 
 ## Drawer systems
 
-- Enable removable rear-corner retention pegs and blind housing tracks, with 15 mm retained depth by default, revised anti-tip guides, separate head-down peg exports and a calibrated-fit STL coupon. This prototype feature requires physical fit and load testing.
+- Enable removable rear-corner retention pegs with flush inside heads and blind housing tracks, with 15 mm retained depth by default, independent adjustable anti-tip guides, separate head-down peg exports and a calibrated-fit STL coupon. This prototype feature requires physical fit and load testing.
 
 - Configure rows and columns, one-piece or modular housings, vertical or horizontal card orientation, independent housing/tray wall thickness, clearances and depth.
 - Choose surface, framed recessed or frameless recessed fronts, top-loading label holders, handles, chamfers, rounded edges and divider grooves.
