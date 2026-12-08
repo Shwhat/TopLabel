@@ -7,6 +7,39 @@ import path from 'path';
 const check = `
 import sys, zipfile, json, struct, collections
 import xml.etree.ElementTree as ET
+def topology(tris):
+    edges = collections.defaultdict(list)
+    links = collections.defaultdict(list)
+    adjacent = collections.defaultdict(set)
+    for a, b, c in tris:
+        for x, y in ((a, b), (b, c), (c, a)):
+            edges[tuple(sorted((x, y)))].append(x < y)
+            adjacent[x].add(y); adjacent[y].add(x)
+        for vertex, x, y in ((a, b, c), (b, c, a), (c, a, b)):
+            links[vertex].append((x, y))
+    components, seen = 0, set()
+    for vertex in adjacent:
+        if vertex in seen: continue
+        components += 1
+        todo = [vertex]
+        while todo:
+            vertex = todo.pop()
+            if vertex in seen: continue
+            seen.add(vertex); todo.extend(adjacent[vertex] - seen)
+    invalid_links = 0
+    for pairs in links.values():
+        neighbors = collections.defaultdict(list)
+        for a, b in pairs:
+            neighbors[a].append(b); neighbors[b].append(a)
+        seen, todo = set(), [next(iter(neighbors))]
+        while todo:
+            vertex = todo.pop()
+            if vertex in seen: continue
+            seen.add(vertex); todo.extend(neighbors[vertex])
+        invalid_links += len(seen) != len(neighbors) or any(len(n) != 2 for n in neighbors.values())
+    return {'open_edges': sum(len(e) != 2 for e in edges.values()),
+        'winding': sum(len(e) == 2 and e[0] == e[1] for e in edges.values()),
+        'invalid_links': invalid_links, 'components': components}
 p = sys.argv[1]; out = {}
 if p.endswith('.stl'):
     b = open(p, 'rb').read(); n = struct.unpack('<I', b[80:84])[0]; out = {'tris': n, 'size_ok': len(b) == 84 + 50 * n}
@@ -28,7 +61,6 @@ else:
                 m = o.find(NS + 'mesh')
                 if m is None: continue
                 tris = [(int(t.get('v1')), int(t.get('v2')), int(t.get('v3'))) for t in m.find(NS + 'triangles')]
-                e = collections.Counter(tuple(sorted(x)) for a, b, c in tris for x in ((a, b), (b, c), (c, a)))
                 verts = [tuple(float(v.get(axis)) for axis in ('x', 'y', 'z')) for v in m.find(NS + 'vertices')]
                 zs = [v[2] for v in verts]
                 volume = sum((verts[a][0] * (verts[b][1] * verts[c][2] - verts[b][2] * verts[c][1]) +
@@ -41,8 +73,8 @@ else:
                     v = [verts[c][i] - verts[a][i] for i in range(3)]
                     if (u[1]*v[2] == u[2]*v[1] and u[2]*v[0] == u[0]*v[2] and u[0]*v[1] == u[1]*v[0]): zero += 1
                 objs.append({'id': o.get('id'), 'name': o.get('name'), 'tris': len(tris), 'vertices': len(verts),
-                    'open_edges': sum(1 for v in e.values() if v != 2), 'zmin': round(min(zs), 3),
-                    'zmax': round(max(zs), 3), 'bounds': bounds, 'volume': volume, 'pid': o.get('pindex'), 'zero': zero})
+                    **topology(tris), 'zmin': round(min(zs), 3), 'zmax': round(max(zs), 3),
+                    'bounds': bounds, 'volume': volume, 'pid': o.get('pindex'), 'zero': zero})
         elif n.endswith('.stl'):
             b = z.read(n); out.setdefault('stl', []).append([n, struct.unpack('<I', b[80:84])[0]])
         elif n.endswith('.config') or n.endswith('.rels') or n.endswith('.xml'):
@@ -203,13 +235,33 @@ export const tests = {
       const groups = await Promise.all(drawerExportGroups(MODEL).map(drawerFuseGroup));
       return groups.map(g => ({ name:g.name, parts:g.meshes.map(m => {
         const p = drawerPrintMesh(m), b = meshBounds([p]);
+        const adjacent = new Map(), seen = new Set();
+        for (let k = 0; k < p.idx.length; k += 3) {
+          const [a, b, c] = p.idx.slice(k, k + 3);
+          for (const [x, y] of [[a, b], [b, c], [c, a]]) {
+            if (!adjacent.has(x)) adjacent.set(x, []);
+            if (!adjacent.has(y)) adjacent.set(y, []);
+            adjacent.get(x).push(y); adjacent.get(y).push(x);
+          }
+        }
+        let components = 0;
+        for (const vertex of adjacent.keys()) {
+          if (seen.has(vertex)) continue;
+          components++;
+          const todo = [vertex];
+          while (todo.length) {
+            const next = todo.pop();
+            if (seen.has(next)) continue;
+            seen.add(next); todo.push(...adjacent.get(next));
+          }
+        }
         let volume = 0;
         for (let k = 0; k < p.idx.length; k += 3) {
           const a = p.idx[k]*3, b = p.idx[k+1]*3, c = p.idx[k+2]*3, v = p.pos;
           volume += (v[a]*(v[b+1]*v[c+2]-v[b+2]*v[c+1]) +
             v[a+1]*(v[b+2]*v[c]-v[b]*v[c+2]) + v[a+2]*(v[b]*v[c+1]-v[b+1]*v[c])) / 6;
         }
-        return { name:p.name, slot:String(p.slot), triangles:p.idx.length / 3, extents:[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0],
+        return { name:p.name, slot:String(p.slot), components, triangles:p.idx.length / 3, extents:[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0],
           volume, material:[slotName(p.slot),slotColor(p.slot).toUpperCase()+'FF'] };
       }) }));
     });
@@ -227,6 +279,8 @@ export const tests = {
         t.ok(!!o, 'component references a mesh');
         t.eq([o.name, r.materials[Number(o.pid)]], [p.name, p.material]);
         t.eq(o.zero, 0, p.name + ' has no exact zero-area faces');
+        t.eq([o.open_edges, o.winding, o.invalid_links, o.components], [0, 0, 0, p.components],
+          p.name + ' retains closed, consistently wound vertex-manifold components');
         for (let axis = 0; axis < 3; axis++)
           t.near(o.bounds[axis][1] - o.bounds[axis][0], p.extents[axis], 0.00005, p.name + ' extent');
         t.near(o.volume, p.volume, 0.1, p.name + ' volume');
@@ -234,6 +288,8 @@ export const tests = {
     });
     const bambu = inspect(t, await t.download(() => t.eval(() => exportDrawers('bambu'))));
     t.eq(bambu.objects.map(o => o.zero), bambu.objects.map(() => 0), 'Bambu project has no exact zero-area faces');
+    t.eq(bambu.objects.map(o => [o.open_edges, o.winding, o.invalid_links, o.components]),
+      expected.flatMap(group => group.parts.map(p => [0, 0, 0, p.components])), 'Bambu drawer parts retain valid indexed topology');
     for (const fmt of ['obj', 'amf']) {
       const exported = inspectOther(await t.download(() => t.eval(fmt => exportDrawers(fmt), fmt)));
       const parts = expected.flatMap(group => group.parts);

@@ -26,6 +26,10 @@ export const tests = process.env.FORGE_EXPORT_CAPTURE ? {
       const file = await t.download(() => t.eval(fmt => exportLabel(fmt), fmt));
       fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'label-' + fmt + (fmt === 'obj' ? '.zip' : '.amf')), file.bytes, { flag:'wx' });
     }
+    for (const fmt of ['stl', 'stlcolors']) {
+      const file = await t.download(() => t.eval(fmt => exportLabel(fmt), fmt));
+      fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'label-' + fmt + (fmt === 'stl' ? '.stl' : '.zip')), file.bytes, { flag:'wx' });
+    }
     const candidate = await t.download(() => t.eval(async () => {
       const meshes = MESHES, B = meshBounds(meshes);
       const cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2;
@@ -119,6 +123,10 @@ export const tests = process.env.FORGE_EXPORT_CAPTURE ? {
     for (const fmt of ['obj', 'amf']) {
       const file = await t.download(() => t.eval(fmt => exportDrawers(fmt), fmt));
       fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'drawer-' + fmt + (fmt === 'obj' ? '.zip' : '.amf')), file.bytes, { flag:'wx' });
+    }
+    for (const fmt of ['stl', 'stlcolors']) {
+      const file = await t.download(() => t.eval(fmt => exportDrawers(fmt), fmt));
+      fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'drawer-' + fmt + (fmt === 'stl' ? '.stl' : '.zip')), file.bytes, { flag:'wx' });
     }
   },
 } : {};

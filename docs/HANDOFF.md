@@ -18,6 +18,8 @@ placement after Float32 placement reintroduced degenerate triangles in a
 magnet sample. STL remains unchanged. Existing mesh degeneracies
 in other paths, overlaps, performance work and physical testing remain open
 in the [export tracker](IMPLEMENTATION_PROGRESS.md).
+Actual binary STL downloads confirm 224 exact zero-area faces in the sampled
+combined drawer and none in the sampled label. A safe STL repair remains open.
 
 The opt-in check is `FORGE_MESH_EXPERIMENT=1 npm test -- 32-zero-face-experiment`
 in a shell supporting that environment syntax; in PowerShell set

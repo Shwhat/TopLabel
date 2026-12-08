@@ -24,8 +24,9 @@ The opt-in suite refuses to overwrite captured files. It builds
 the fixture NEO label, one default drawer and one drawer with two magnets,
 prints individual mesh statistics, and also creates a test-only neutral
 assembly candidate. It also captures actual grouped standard and Bambu exports
-for a one-column drawer without a label. The drawer timing measurements omit
-the production packing and thumbnail steps.
+and OBJ, AMF and both STL variants for a one-column drawer without a label
+and for the label. The drawer timing measurements omit the production packing
+and thumbnail steps.
 
 One local run on Windows 10.0.26300, Intel Core i9-10900K, Node 24.18.0,
 Go 1.24.0 and headless Chromium/SwiftShader produced:
@@ -125,6 +126,37 @@ parts by `(-93.2, -193.325, 0)` before that conversion produced eight. This
 simulates binary STL coordinate precision, not a downloaded STL; a different
 origin alone did not establish a safe repair. The existing STL path is not
 changed, and cannot be assumed free of degeneracies.
+In that quantized handle, welding identical positions and removing the ten
+zero faces left one edge shared by four triangles and two invalid vertex
+links. No distinct collinear middle points remained to split. Dropping those
+faces is therefore not a validated manifold repair.
+
+In a separate test, 500 seeded random shared XY shifts within 0.05 mm of the
+existing placement still left 8 to 22 zero faces in that handle. Centering
+the handle at the XY origin instead, using the common translation
+`(-139.400000333786, -79.59999990463257, 0)`, left no zero faces or
+coincident positions in any of the three cleaned drawer parts after Float32
+conversion. Their largest extent difference from the text coordinates was
+0.00000763 mm. This changes absolute placement, was tested on only one
+drawer, and does not establish a general solution or slicer behavior. It
+was not applied to production exports.
+
+The opt-in capture also downloads the actual binary STL and STL-per-color
+files for the label and no-magnet drawer. Parsing their serialized Float32
+triangles found no exact zero-area faces in the 21,496-triangle label.
+The 13,784-triangle combined drawer contained 224 zero-area faces. Its
+per-color files contained 222 in slot 1 (13,638 triangles) and two in slot 8
+(146 triangles). This establishes the problem in actual downloads, not just
+the Float32 simulation. The files retain the existing placement and
+geometry; this count does not establish a safe repair or physical impact.
+
+Inspection of the serialized grouped files also found zero invalid indexed
+edges, winding errors or invalid vertex links in the sampled NEO label and
+no-magnet drawer. Their indexed component counts were 1, 2 and 22 for Base,
+Symbol and Text, and one each for the drawer housing, body and handle.
+These checks do not exclude intersections between distinct parts. The focused
+export regression separately checks final grouped and Bambu magnet-drawer
+parts against their source component counts.
 
 An actual no-magnet drawer download after the guarded cleanup contained
 74/144 housing vertices/triangles, 2,630/5,996 body and 3,717/7,430 handle,
