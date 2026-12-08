@@ -24,6 +24,15 @@ when either STL format is selected; a safe STL repair remains open.
 A test-only ASCII STL built from cleaned AMF coordinates contained no exact
 zero faces, but PrusaSlicer CLI removed 14 degenerate faces and reported open
 edges on import. Do not treat ASCII serialization alone as a verified repair.
+An opt-in post-Float32 Manifold round-trip experiment covers 43 meshes.
+Two 2 by 2 magnet handles still have one zero-area face each, and a
+one-column loop handle has changed nonzero triangle sets. Two test-only STL
+candidates imported as manifold in PrusaSlicer CLI, but this does not prove
+feature preservation or repair the production STL. A second guarded cleanup
+removed the two remaining zero faces in the experiment; feature preservation
+and reimports after this second cleanup remain unverified. Reproduce with
+`$env:FORGE_STL_EXPERIMENT = '1'; npm test -- 32-quantized-stl-experiment`.
+See the benchmark for capture instructions and limitations.
 Rectangular slabs with zero, one or three through-holes meet their tested
 triangle budgets. Three aligned holes previously produced zero-area faces and
 winding errors. A validated rotated-copy retry preserves original outline

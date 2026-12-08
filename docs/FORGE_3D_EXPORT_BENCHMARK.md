@@ -82,6 +82,47 @@ the test's `1e-8` cubic mm threshold. Other handle configurations, housings,
 exported files and physical fit were not established by that test. This is
 an experiment, not a production cleanup or a print-time benchmark.
 
+An opt-in post-placement STL experiment runs with
+`$env:FORGE_STL_EXPERIMENT = '1'; npm test -- 32-quantized-stl-experiment`.
+It applies the guarded source cleanup, packs and quantizes each mesh to
+Float32, then constructs a Manifold solid and obtains its mesh. It reports
+indexed topology, vertex links, exact zero faces, component counts, coordinate
+sets, unique unoriented nonzero triangle differences, bounds and Boolean
+comparisons to the translated source. Set `FORGE_STL_CAPTURE` to a new empty
+directory to save two test-only combined binary STL candidates; existing
+files are not overwritten.
+
+On the environment above, 43 sampled meshes cover six handle styles and
+additional magnet, 2 by 2, stop and holder fixtures. All returned NoError,
+no indexed edge or winding errors, and closed vertex links, with no new
+coordinate values or duplicate output coordinates. Nevertheless, two
+handles in the 2 by 2 magnet fixture each retained one exact zero-area
+triangle, despite starting with 53 and 33 respectively. Thus successful
+conversion and indexed topology do not guarantee valid STL. Running the
+existing guarded exact-degeneracy cleanup a second time on those two
+candidate meshes removed their remaining zero faces and passed its topology,
+vertex-link and component checks. This second cleanup has not been checked
+for feature preservation or reimported into slicers. The sample
+loop handle in the one-column fixture changed from 7,366 triangles and 24
+quantized zero faces to 7,340 and zero. Its unique nonzero triangle sets
+differed by 187 original and 185 candidate faces, with respective summed
+areas of 6.499255 and 6.499038 square mm. These face-set differences include
+retriangulation and do not themselves measure changed surface area or
+prove dimensional equivalence. Boolean comparisons to the translated
+pre-quantization source were nonzero, including approximately 0.000476 and
+0.001043 cubic mm for that loop handle. The reference also differs by
+Float32 placement; neither the Boolean result nor reused coordinates prove
+functional features are preserved.
+
+Two experimental binary files, not production exports, contained 13,480
+and 13,528 triangles and no exact zero faces on an independent binary scan.
+PrusaSlicer 2.9.7 CLI `--info` reported manifold meshes with three and seven
+parts respectively and did not report removing facets. These two imports
+do not establish behavior for the 2 by 2 counterexample, other slicers,
+material assignments, physical fit or actual production STL. Do not deploy
+this round trip as a repair without resolving the remaining degenerate faces
+and proving feature preservation.
+
 An additional opt-in experiment runs with
 `$env:FORGE_MESH_EXPERIMENT = '1'; npm test -- 32-zero-face-experiment`.
 It builds drawers with automatic edge settings for six handle styles, plus

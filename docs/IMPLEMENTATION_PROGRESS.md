@@ -18,6 +18,20 @@ Base: `f30ae63edc255156571ef8ae02458e6e6e6a0882`, branch `fix/forge-3d-export-20
 | EX-08 | Record comparable generation and export times, sizes, mesh counts and validity, slicer time, estimated print time and filament where measurable; document environment and limitations. | EX-01 | IN PROGRESS | [Baseline report](FORGE_3D_EXPORT_BENCHMARK.md) and opt-in `32-export-baseline` cover a label and two drawers. Matched before/after precision files were sliced using identical profiles; both used only one filament and the drawer required arrangement. No intended-multicolor or physical-print comparison exists. |
 | EX-09 | Complete original-specification audit, documentation, tests, commit, push and PR; merge only with authorization and all required checks and approvals. | EX-01 through EX-08 | IN PROGRESS | [Draft PR #59](https://github.com/Shwhat/TopLabel/pull/59) is a partial checkpoint. Current audit: zero of nine requirements verified. Do not merge it as a complete solution. |
 
+Post-placement STL investigation: a 43-mesh Manifold round trip retained
+one exact zero-area face in each of two 2 by 2 handles, despite successful
+status and indexed topology checks. It also changed nonzero triangle sets in
+sampled handles; feature preservation is unproven. A second guarded cleanup
+removed the remaining zero faces in those two samples, but its results have
+not been checked for feature preservation or slicer reimport. Two separate test-only
+STL candidates imported as manifold in PrusaSlicer CLI. See the benchmark
+for results and the opt-in reproduction. No production STL change was made.
+Guidance refresh for this investigation: authenticated Agents main
+`12dd19a006cfe3f9404c905671bc6d27b217260b`, with the same applicable skills
+and no changed guidance; approved specification commit
+`088e0cb283c28dfa384bb54f7b61b3f7da7606cc`, current blob
+`9e28b1a5660109345701af834ea9e10381167754` unchanged.
+
 ### Current state / next action
 
 The user checkout is untouched. Version 0.39.0 adds grouped standard exports
