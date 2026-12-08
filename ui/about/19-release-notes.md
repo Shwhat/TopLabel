@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.38.3 (2026-12-08): Clarify export checks
+
+- Fixed: warn that project colors include PLA filament types and that slicer
+  profiles, part assignments and placement need checking. Document current
+  importer and mesh-validation limitations.
+
 ## 0.38.2 (2026-12-07): Center dowels and resize rear walls
 
 - Fixed: center press and slip dowel holes in the actual rear wall. Dowel holes

@@ -1,6 +1,6 @@
 # Colors and filament slots
 
-Every part of a label is assigned a filament slot. The slot number is the filament the slicer prints that part with: a part on slot 2 prints with the second filament. The colors show the parts in the views and are written into the 3MF exports.
+Every part of a label is assigned a filament slot. The colors show the parts in the views and are written into the 3MF exports. Slicers differ in how they import colors and slots; check each part's filament assignment before printing.
 
 ## Default palette
 

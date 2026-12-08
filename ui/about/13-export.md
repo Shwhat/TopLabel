@@ -6,8 +6,8 @@ Export turns the open design into a file for the slicer, a drawing program or a 
 
 | Format | File | Contents |
 |---|---|---|
-| Bambu Studio and OrcaSlicer project | .3mf | One object with one part per element (Base, Symbol or Symbol outline and Symbol fill, Text), each on its filament slot, placed in the middle of the printer bed, with a preview image. Opens with the parts already assigned to their filaments. |
-| Standard 3MF, one object per part | .3mf | One object per part, each with its palette color, all in place on the bed. For PrusaSlicer, Cura and other slicers; PrusaSlicer offers to load them as one object with several parts. |
+| Bambu Studio and OrcaSlicer project | .3mf | One object with one part per element (Base, Symbol or Symbol outline and Symbol fill, Text), slot metadata, bed placement and a preview image. Check imported assignments and profiles before printing. |
+| Standard 3MF, one object per part | .3mf | One object per part, each with its palette color and placement. Slicers may import, arrange or color these parts differently; check their alignment and filament assignments before printing. |
 | STL, one combined mesh | .stl | Every part in one binary STL. For single-color printing or for slicers without 3MF. |
 | STL, one file per color | .zip | One binary STL per filament slot, named with the slot number and color name. All files share the same origin, so they line up when loaded together. |
 | OBJ with colors | .zip | An .obj file with one object per part and an .mtl file with one material per filament slot in its palette color. For modelling programs and slicers that read OBJ. |
@@ -24,10 +24,16 @@ Sizes are in millimetres. The label lies flat with its base on the bed and its t
 |---|---|---|
 | Format | Bambu Studio and OrcaSlicer project | Remembered for the Export dialog |
 | Printer bed | Bambu Lab H2D (350 x 320) | Where the 3MF places the label: Bambu Lab H2D, Bambu Lab X1, P1, P2, Bambu Lab A1, Bambu Lab A1 mini, Prusa MK4 |
-| Include filament colors in the Bambu 3MF | On | Writes the palette colors into the project so the slicer shows them. Turn off to keep the filament colors already set up in the slicer. |
+| Include filament colors in the Bambu 3MF | On | Writes palette colors and PLA filament types into the project. Turn off to omit this project-settings file; still check the slicer's active printer, process and filament profiles. |
 | File name | {code} - {name} | {code} is the set code, {name} the set name (or the label name), {rarity} the symbol rarity. Characters that cannot be in a file name are removed. |
 
 The options are kept per user.
+
+Bambu Studio 2.9.1.70's command-line importer crashed on a tested project
+export. GUI behavior and other versions were not established by that test.
+Confirm the file opens correctly and review the imported geometry, profiles
+and filament assignments before slicing. The standard 3MF avoids project
+settings but can import as separately arranged objects.
 
 ## Drawer system export
 
@@ -68,6 +74,6 @@ The export uses the label as currently built, including parts hidden in the view
 
 ## Engineering drawing exports
 
-Use the Drawings tree export controls for PDF, SVG, DXF or PNG engineering sheets, independently of this model export dialog. Choose the current page or all pages. See [Engineering drawings](/about/engineering-drawings). Printable mesh exports check topology and winding; a design that needs mesh repair is reported and its printable export is blocked. Vector outlines and preview pictures remain available.
+Use the Drawings tree export controls for PDF, SVG, DXF or PNG engineering sheets, independently of this model export dialog. Choose the current page or all pages. See [Engineering drawings](/about/engineering-drawings). Printable mesh exports check indexed edge topology and winding; these checks do not detect every geometric defect. Designs that fail those checks are blocked. Vector outlines and preview pictures remain available.
 
 For a PNG of the current 3D preview, choose **Transparent background** in the export dialog to include alpha. It retains the current camera, part visibility, colors, and opacity.

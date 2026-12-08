@@ -1,5 +1,14 @@
 # ManaWorks Forge handoff
 
+## Export warning in 0.38.3
+
+The Export dialog and About guide now disclose that project colors include
+PLA filament types and require slicer profile, assignment and placement checks.
+This does not fix the Bambu project import crash, neutralize the default
+export, repair zero-area faces or verify physical prints. The current
+[export tracker](IMPLEMENTATION_PROGRESS.md) and
+[benchmark report](FORGE_3D_EXPORT_BENCHMARK.md) record the incomplete work.
+
 ## Centered dowels and adjustable rear walls in 0.38.2
 
 Press and slip dowel axes now use the midpoint of the actual rear wall. The

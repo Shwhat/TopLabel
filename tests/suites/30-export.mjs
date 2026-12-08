@@ -78,6 +78,17 @@ export const tests = {
     t.ok(r.item.includes(' 90 90 '), 'centred on the A1 mini bed');
     t.eq(await t.eval(() => [PREFS.bed, PREFS.colors3mf, PREFS.namePattern]), ['a1mini', false, '{name} {rarity}']);
   },
+  'label and drawer export dialogs disclose project filament types': async t => {
+    await t.open();
+    for (const kind of ['label', 'drawer']) {
+      if (kind === 'drawer') await t.act('newDrawers');
+      await t.menu('export', 'exportDlg');
+      const text = await t.page.locator('#dlg').innerText();
+      t.ok(text.includes('With Bambu 3MF colors enabled, the project includes PLA filament types.'), kind + ' warns about PLA metadata');
+      t.ok(text.includes('Check printer, process, filament assignments and part placement'), kind + ' requests slicer verification');
+      await t.page.locator('#dlgbtns').getByText('Cancel').click();
+    }
+  },
   'standard 3MF: one colored object per part': async t => {
     await t.open(); await t.pickSet('BLB'); await t.prop('symbol.slot', 5);
     const d = await t.download(() => t.eval(() => exportLabel('3mf')));
