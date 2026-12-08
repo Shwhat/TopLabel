@@ -352,12 +352,9 @@ propsEl.addEventListener('change', e => {
         [candidate.labelWidth,candidate.labelHeight] = [previous.labelHeight,previous.labelWidth];
       }
       if (['drawers.objectWidth','drawers.objectHeight','drawers.objectClearance','drawers.orientation','drawers.autoWallHeight'].includes(p)) candidate.objectSizing=true;
-      if (candidate.magnetCount) {
-        const minimum=candidate.magnetThickness+2*candidate.magnetTolerance+2*candidate.magnetSkin;
-        candidate.drawerRearWall=minimum;
-        candidate.housingRearWall=Math.max(minimum,drawerHardwareRearMinimum(candidate));
-      }
-      if (candidate.jointEnabled || candidate.dowelEnabled) candidate.housingRearWall=Math.max(candidate.housingRearWall,drawerHardwareRearMinimum(candidate));
+      if (p === 'drawers.housingRearWall') candidate.housingRearWallBase=value;
+      if (p === 'drawers.magnetCount' && previous.magnetCount && !candidate.magnetCount &&
+          !candidate.jointEnabled && !candidate.dowelEnabled) candidate.housingRearWallBase=previous.housingRearWall;
       if (p === 'drawers.holderThicknessLinked' && value) candidate.holderBackThickness = candidate.holderLipThickness;
       if (p === 'drawers.holderLipThickness' && candidate.holderThicknessLinked) candidate.holderBackThickness = value;
       if (p === 'drawers.frontThickness') candidate.holderSlotGap = value-candidate.holderBackThickness-candidate.holderLipThickness;
@@ -376,6 +373,16 @@ propsEl.addEventListener('change', e => {
     }
     let fits=[], offsetClamped=false;
     try {
+      const sizeRearWalls=()=>{
+        if (candidate.magnetCount) {
+          const minimum=candidate.magnetThickness+2*candidate.magnetTolerance+2*candidate.magnetSkin;
+          candidate.drawerRearWall=minimum;
+          candidate.housingRearWall=Math.max(minimum,drawerHardwareRearMinimum(candidate));
+        } else if (candidate.jointEnabled || candidate.dowelEnabled) {
+          candidate.housingRearWall=Math.max(candidate.housingRearWallBase,drawerHardwareRearMinimum(candidate));
+        }
+      };
+      sizeRearWalls();
       applyDrawerObjectSizing(candidate);
       if (t.hasAttribute('data-drawer-preset') && candidate.preset !== 'custom') {
         const dims = drawerDimensions(candidate);
@@ -392,7 +399,7 @@ propsEl.addEventListener('change', e => {
         fitDrawerFrontAttachments(candidate);
         applyDrawerAutoEdges(candidate);
       }
-      if (candidate.jointEnabled || candidate.dowelEnabled) candidate.housingRearWall=Math.max(candidate.housingRearWall,drawerHardwareRearMinimum(candidate));
+      sizeRearWalls();
       syncDrawerDepth(candidate); validateDrawerSystem(candidate);
       fits=fitProjectDocuments(candidate,previous);
     }

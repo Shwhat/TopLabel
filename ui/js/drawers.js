@@ -44,7 +44,7 @@ function drawerDefaults(source = null) {
       preset: 'toploader', width: 76.7, depth: 220, height: 75,
       objectWidth: 76, objectHeight: 100, objectClearance: 0.35, aboveCardClearance: 5, clearanceSizing: true, orientation: 'vertical', autoWallHeight: true, wallHeightRatio: 0.65, objectSizing: true,
       columns: 2, rows: 1, housing: 'single',
-      wall: 3.5, housingWall: 3, gridfinityTop: false, gridfinityBottom: false, drawerRearWall: 3.5, housingRearWall: 3.5, drawerSlot: 1, housingSlot: palette().length >= 8 ? 8 : Math.min(2,palette().length), floor: 2, clearance: 0.35, connectorClearance: 0.3,
+      wall: 3.5, housingWall: 3, gridfinityTop: false, gridfinityBottom: false, drawerRearWall: 3.5, housingRearWall: 3.5, housingRearWallBase: 3.5, drawerSlot: 1, housingSlot: palette().length >= 8 ? 8 : Math.min(2,palette().length), floor: 2, clearance: 0.35, connectorClearance: 0.3,
       frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4, frontOverlap: true, alignFront: true, frontGap: 0.2, recessFront: true, recessFrame: false, frameWidth: 1,
       perforation: { floor: 'hex', sides: 'solid', w: 8.28, h: 6.35, cx: 9.1, cy: 8.06, stagger: true, border: 2 },
       outsideCorner: 'round', outsideRadius: 1, insideCorner: 'round', insideRim: 'round', insideRadius: 1,
@@ -91,7 +91,7 @@ function drawerDowelDiameter(d, kind) {
 function drawerDowelRearMinimum(d) {
   const diameter=Math.max(Number(d.dowelDiameter),drawerDowelDiameter(d,'slip'));
   const edge=d.frontEdge==='square'?0:Math.min(Number(d.frontEdgeSize),Number(d.housingWall)/2);
-  return Math.ceil((diameter+2*Number(d.jointSkin)+edge)*100)/100;
+  return Math.ceil((diameter+2*Number(d.jointSkin)+2*edge)*100)/100;
 }
 function drawerHardwareRearMinimum(d) {
   return Math.max(d.jointEnabled?drawerJointRearMinimum(d):0,d.dowelEnabled?drawerDowelRearMinimum(d):0);
@@ -281,6 +281,9 @@ function normalizeDrawerSystem(doc) {
     const depths=drawerDepthMetrics(out.drawers);
     out.drawers.depthDriver='housing'; out.drawers.housingDepth=depths.housing; out.drawers.assemblyDepth=depths.assembly;
   }
+  if (!doc.drawers || !Object.prototype.hasOwnProperty.call(doc.drawers, 'housingRearWallBase')) {
+    out.drawers.housingRearWallBase=out.drawers.housingRearWall;
+  }
   if (out.drawers.magnetCount) {
     const d=out.drawers, thickness=d.magnetThickness+2*d.magnetTolerance+2*d.magnetSkin;
     const housingThickness = Math.max(thickness, drawerHardwareRearMinimum(d));
@@ -303,7 +306,7 @@ function normalizeDrawerSystem(doc) {
   return out;
 }
 function validateDrawerSystem(d) {
-  const positive = ['width', 'depth', 'height', 'wall', 'drawerRearWall', 'housingRearWall', 'floor', 'clearance', 'frontThickness', 'handleWidth', 'handleHeight', 'handleDepth', 'labelWidth', 'labelHeight'];
+  const positive = ['width', 'depth', 'height', 'wall', 'drawerRearWall', 'housingRearWall', 'housingRearWallBase', 'floor', 'clearance', 'frontThickness', 'handleWidth', 'handleHeight', 'handleDepth', 'labelWidth', 'labelHeight'];
   for (const k of positive) {
     const v = Number(d[k]);
     if (!Number.isFinite(v) || v <= 0) throw new Error(`${k} must be a finite number greater than 0.`);
@@ -398,7 +401,7 @@ function validateDrawerSystem(d) {
     if (cells > 2500) throw new Error('The drawer perforation pattern has too many holes. Increase spacing.');
   }
   if (d.width < 5 || d.depth < 5 || d.height < 3) throw new Error('Interior width and depth must be at least 5 mm and interior height at least 3 mm.');
-  if (d.wall > 10 || d.drawerRearWall > 30 || d.housingRearWall > 30 || d.floor > 10 || d.clearance > 5) throw new Error('Wall, floor, or clearance is outside the supported range.');
+  if (d.wall > 10 || d.drawerRearWall > 30 || d.housingRearWall > 30 || d.housingRearWallBase > 30 || d.floor > 10 || d.clearance > 5) throw new Error('Wall, floor, or clearance is outside the supported range.');
   if (!Number.isInteger(Number(d.columns)) || d.columns < 1 || d.columns > 6 ||
       !Number.isInteger(Number(d.rows)) || d.rows < 1 || d.rows > 6) {
     throw new Error('Rows and columns must be whole numbers from 1 to 6.');
@@ -537,8 +540,8 @@ function drawerProps() {
       <div class="note">The screw-head seat starts at the inside floor, below the label.</div>` : hasPrintedDrawerHandle(d) ? `${slotSel('Handle color', 'drawers.handleSlot')}${field('Width (mm)', 'handleWidth')}${field('Height (mm)', 'handleHeight')}${field('Projection (mm)', 'handleDepth')}${field('Horizontal offset (mm)', 'handleX')}${field('Align to bottom', 'handleAlignBottom', 'bool')}${d.handleAlignBottom?'':field('Vertical offset (mm)', 'handleZ')}
       ${d.handle==='loop'?field('Curve shape (0-0.5)', 'handleCurve'):''}${['loop','square','angled'].includes(d.handle)?field('Grip width (mm, 0 = auto)', 'handleGrip'):''}${d.handle==='angled'?field(`Grip edge blend (mm, 0 to ${drawerHandleBlendLimit(d)})`, 'handleEdgeBlend'):''}${field('Fillet to front (mm)', 'handleFillet')}
       <div class="note">A handle extending below the drawer is trimmed flat at its bottom. The fillet blends the handle into the flat part of the front.</div>` : '<div class="note">Choose Purchased knob for a screw mount below the label.</div>'}</div>
-  <div class="pgrp"><h4>Rear magnets</h4>${field('Pairs per drawer', 'magnetCount', 'int')}${field('Diameter (mm)', 'magnetDiameter')}${field('Thickness (mm)', 'magnetThickness')}${field('Clearance per side (mm)', 'magnetTolerance')}${field('Enclosing skin (mm)', 'magnetSkin')}${field('Drawer rear wall (mm)', 'drawerRearWall')}${field('Housing rear wall (mm)', 'housingRearWall')}
-    <div class="note">With magnets enabled, drawer rear wall thickness is determined by magnet thickness, clearance, and skin. Housing joints may make the housing rear thicker; its magnets remain next to the inner face. Pause each print before its cavity roof and insert magnets with matching polarity. Preview magnets are not exported. Verify pause layers and fit in the slicer.</div></div>
+  <div class="pgrp"><h4>Rear magnets</h4>${field('Pairs per drawer', 'magnetCount', 'int')}${field('Diameter (mm)', 'magnetDiameter')}${field('Thickness (mm)', 'magnetThickness')}${field('Clearance per side (mm)', 'magnetTolerance')}${field('Enclosing skin (mm)', 'magnetSkin')}${field('Drawer rear wall (mm)', 'drawerRearWall')}${!d.magnetCount && (d.jointEnabled || d.dowelEnabled)?field('Minimum housing rear wall (mm)', 'housingRearWallBase'):''}${field('Housing rear wall (mm)', 'housingRearWall')}
+    <div class="note">With magnets enabled, drawer rear wall thickness is determined by magnet thickness, clearance, and skin. Housing joints may make the housing rear thicker; its magnets remain next to the inner face. Without magnets, the housing rear wall automatically fits the joints but never becomes thinner than the selected minimum. Pause each print before its cavity roof and insert magnets with matching polarity. Preview magnets are not exported. Verify pause layers and fit in the slicer.</div></div>
   <div class="pgrp"><h4>Card preview</h4>${select('Preview type', 'cardPreviewType', DRAWER_CARD_PREVIEWS)}
     ${select('Card back', 'cardImage', DRAWER_CARD_BACKS)}${field('Card opacity (%)','cardOpacity')}
     ${drawerCardPreview(d)!=='card'?field('Sleeve opacity (%)','sleeveOpacity'):''}
@@ -561,7 +564,7 @@ function drawerProps() {
   <div class="pgrp"><h4>Housing dowels</h4>${field('Enable dowels','dowelEnabled','bool')}
     ${d.dowelEnabled ? `${['Left','Right','Bottom','Top'].map(side=>select(side+' side','dowel'+side,[['none','None'],['press','Press fit'],['slip','Slip fit']])).join('')}
     ${field('Pin diameter (mm)','dowelDiameter')}${field('Pin length (mm)','dowelLength')}${field('Press fit undersize (mm)','dowelPressUndersize')}${field('Slip fit oversize (mm)','dowelSlipOversize')}${field('Extra slip depth (mm)','dowelSlipExtra')}${d.jointEnabled?'':field('Minimum surrounding material (mm)','jointSkin')}${field('Horizontal corner offset (mm)','dowelOffsetX')}${field('Vertical corner offset (mm)','dowelOffsetZ')}
-    <div class="note">Two pins per enabled side. Press and slip holes are ${r2(drawerDowelDiameter(d,'press'))} and ${r2(drawerDowelDiameter(d,'slip'))} mm. Opposite sides must use complementary fits. Dowels align housings but do not provide positive retention. Test-print and adjust fits for your printer and pins.</div>` : ''}</div>
+    <div class="note">Two pins per enabled side. Press and slip holes are ${r2(drawerDowelDiameter(d,'press'))} and ${r2(drawerDowelDiameter(d,'slip'))} mm. Opposite sides must use complementary fits. Dowels align housings but do not provide positive retention. Dowel holes may not align with housings printed before version 0.38.2. Test-print and adjust fits for your printer and pins.</div>` : ''}</div>
   <div class="pgrp"><h4>Printer and splitting</h4>${field('Build width (mm)', 'printer.width')}${field('Build depth (mm)', 'printer.depth')}${field('Build height (mm)', 'printer.height')}${field('Plate margin (mm)', 'printer.margin')}${select('Oversized parts', 'printer.mode', DRAWER_PRINT_MODES)}
     <div class="note">Parts are measured in the shown print orientation against all three build-volume axes.</div><div class="note" id="drawerassembly"></div></div>`;
 }
@@ -1714,7 +1717,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     if (d.jointEnabled) model.info.assembly+=` Heat-set inserts into the side pilots and use a compact right-angle driver in the rear pockets. Screw length under the head: ${r2(d.jointGrip+3)} to ${r2(d.jointGrip+d.jointInsertLength+d.jointPilotExtra)} mm for touching housings; test fit before use. Screw or dowel holes may not align with jointed housings printed before version 0.38.1.`;
     if (d.jointEnabled && d.jointBlend!=='off' && jointLayout.features.some(f=>f.kind==='slot') && !blendSize)
       model.warnings.push('No common pocket blend fits the conservative clearance limits; all screw pockets remain unblended.');
-    if (d.dowelEnabled) model.info.assembly+=' Press pins halfway into the press-fit holes and insert the other halves into the slip-fit holes. Dowels provide alignment, not positive retention; test the fits before use.';
+    if (d.dowelEnabled) model.info.assembly+=' Press pins halfway into the press-fit holes and insert the other halves into the slip-fit holes. Dowels provide alignment, not positive retention; test the fits before use. Dowel holes may not align with housings printed before version 0.38.2.';
     if (d.jointEnabled && (jointLayout.offsetX > d.jointOffsetX || jointLayout.offsetZ > d.jointOffsetZ))
       model.warnings.push(`Screw-joint corner offsets adjusted to ${r2(jointLayout.offsetX)} mm horizontally and ${r2(jointLayout.offsetZ)} mm vertically to avoid collisions.`);
     if (d.dowelEnabled && (jointLayout.dowelOffsetX > d.dowelOffsetX || jointLayout.dowelOffsetZ > d.dowelOffsetZ))
@@ -1804,7 +1807,7 @@ async function cutDrawerJoints(mesh, d, layout, blendSize=0) {
       const {side,kind,position}=feature;
       const dowel=kind==='press'||kind==='slip';
       const bottom=b.y1-d.housingRearWall+d.jointSkin;
-      const y=dowel?bottom+Math.max(d.dowelDiameter,drawerDowelDiameter(d,'slip'))/2:(bottom+b.y1)/2;
+      const y=dowel?b.y1-d.housingRearWall/2:(bottom+b.y1)/2;
       const length=dowel?d.dowelLength/2+(kind==='slip'?d.dowelSlipExtra:0):kind==='insert'?d.jointInsertLength+d.jointPilotExtra:d.jointGrip;
       const radius=(dowel?drawerDowelDiameter(d,kind):kind==='insert'?d.jointPilotDiameter:d.jointScrewClearance)/2;
       const vertical=side==='Left'||side==='Right', positive=side==='Left'||side==='Bottom';
