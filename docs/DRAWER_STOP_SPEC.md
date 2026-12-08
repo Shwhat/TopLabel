@@ -1,7 +1,7 @@
 # Drawer retention pegs and revised anti-tip guides
 
 Date: 2026-12-07
-Status: Revised for version 0.36.0; physical fit and load rating unverified.
+Status: Revised for version 0.37.0; physical fit and load rating unverified.
 
 ## Purpose and scope
 
@@ -31,9 +31,11 @@ below. Software verification does not substitute for physical testing.
 - Guide controls and dimensions are independent of stops. Legacy stop-enabled
   documents retain their previous 3/0.3/1/2 mm guide dimensions on import;
   other legacy documents retain 2/0.4/5/3 mm.
-- Peg heads are recessed flush with the inside floor and can be lifted using a
-  tool notch. Floor thickness must be at least 2 mm. Pegs and the fit coupon
-  match the selected floor thickness; old raised-head pegs are incompatible.
+- The flange defaults on, including for saved designs. Flanged heads are
+  recessed flush with the inside floor and have a tool notch. Turning the flange
+  off makes straight pins and straight bores without a recess or notch.
+  Floor thickness must be at least 2 mm. Pegs and the fit coupon match the
+  selected floor thickness and flange setting; old raised-head pegs are incompatible.
 - Track width is the larger of 4.6 mm and `shaft width + 2 * clearance + 0.2` mm. This
   corrects the proposed fixed 4.6 mm width, which cannot accommodate the full
   lateral movement at the default 0.35 mm clearance. The default width is 4.9 mm.
@@ -81,18 +83,19 @@ below. Software verification does not substitute for physical testing.
 | Peg centre from outside side and rear faces | At least 8; increased for larger heads |
 | Peg shaft size | Hole size plus fit adjustment; square width is across flats |
 | Projection below drawer underside | 2 |
-| Floor thickness | At least 2; retained bore length is floor thickness less 1 |
-| Peg head width | 7 at the 4 mm default; grows with shaft size |
-| Peg head thickness | Approximately 1 |
+| Floor thickness | At least 2; retained bore length is floor thickness less 1 with a flange, full thickness without |
+| Peg head width | With flange: 7 at the 4 mm default; grows with shaft size |
+| Peg head thickness | With flange: approximately 1 |
 | Default fit-coupon hole sizes | 3.9, 4.0, 4.1 |
 
-Omit perforations around each bore. The head seats in a 1 mm-deep recess flush
-with the inside floor; a small notch beside the head provides removal access.
-The shaft length below the head is floor thickness minus 1 mm plus 2 mm.
+Omit perforations around each bore. A flanged head seats in a 1 mm-deep recess
+flush with the inside floor; a small notch beside it provides removal access.
+A straight pin has no head recess or notch and reaches the inside floor. The
+shaft length below a flanged head is floor thickness minus 1 mm plus 2 mm.
 The short press-fit engagement in a thin floor requires physical testing.
 
-Use a short insertion chamfer and a small shaft-to-head fillet. Provide mating
-relief if needed so the fillet does not prevent the head from seating.
+Use a short insertion chamfer. Flanged pegs have a small shaft-to-head fillet
+and matching relief so the fillet does not prevent the head from seating.
 
 The press-fit bore diameter is a calibration result, not a fixed interference
 guarantee. Print the fit coupon in the intended material and orientation, then
@@ -187,9 +190,11 @@ Loaded physical testing is required before approving this extension for use.
 3. Clean the tracks, bores, peg tips, and any first-layer expansion.
 4. Insert the empty drawer without pegs.
 5. Position the rear corner holes above their tracks.
-6. Press each peg down from inside until its head is flush with the floor.
+6. Press each peg down from inside until its top is flush with the floor.
 7. Check full closure and gently verify both forward stops.
-8. For removal, empty the drawer, lift both pegs using their tool notches, and withdraw it.
+8. For removal, empty the drawer and remove both pegs before withdrawing it.
+   Flanged pegs have tool notches; straight pins require physically verified
+   access and removal without notches.
 
 Do not glue the pegs in place. Validate installation and extraction access in
 each supported housing arrangement.

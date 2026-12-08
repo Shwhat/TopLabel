@@ -62,7 +62,7 @@ function drawerDefaults(source = null) {
       labels: Array(2).fill(null).map((_, i) => i === 0 ? firstLabel : null),
       antiTipGuides: true, guideProjection: 2, guideGap: 0.4, guideSetback: 5, guideLeadIn: 3,
       connectors: false, pullOut: 8, depthDriver: 'housing',
-      stopEnabled: false, stopRetainedDepth: 15, stopHoleDiameter: 4, stopPegFit: 0, stopPegSquare: false,
+      stopEnabled: false, stopRetainedDepth: 15, stopHoleDiameter: 4, stopPegFit: 0, stopPegSquare: false, stopPegFlange: true,
       jointEnabled: false, jointLeft: 'slot', jointRight: 'insert', jointBottom: 'slot', jointTop: 'insert',
       jointInsertDiameter: 5.6, jointInsertLength: 3.75, jointPilotDiameter: 5, jointPilotExtra: 0.3,
       jointScrewClearance: 3.4, jointHeadDiameter: 5.8, jointGrip: 2, jointSkin: 1.2,
@@ -445,11 +445,11 @@ function drawerProps() {
   <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}
     <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray.</div></div>
   <div class="pgrp"><h4>Drawer stops</h4>${field('Removable retention pegs', 'stopEnabled', 'bool')}
-    ${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Square pegs', 'stopPegSquare', 'bool')}
+    ${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Square pegs', 'stopPegSquare', 'bool')}${field('Peg flange', 'stopPegFlange', 'bool')}
     ${field('Peg hole size (mm)', 'stopHoleDiameter')}${field('Peg fit adjustment (mm)', 'stopPegFit')}
     ${d.stopEnabled?`
     <div class="note">Two ${r2(d.stopHoleDiameter+d.stopPegFit)} mm ${d.stopPegSquare?'square':'round'} pegs project 2 mm below the rear corners into blind housing tracks. Track width: ${r2(drawerStopLayout(d,dims).trackWidth)} mm. Housing walls must be at least 3 mm thick.</div>
-    <div class="note">Stops do not prevent lifting the drawer. Test anti-tip capture separately. Install pegs from inside the empty drawer after insertion; remove both for withdrawal. Print pegs head-down.</div>
+    <div class="note">Stops do not prevent lifting the drawer. Test anti-tip capture separately. Install pegs from inside the empty drawer after insertion; remove both for withdrawal. ${d.stopPegFlange?'Print pegs head-down.':'Straight pins have no removal notch; verify access and removal with a physical print.'}</div>
     <div class="btnrow"><button class="btn small" type="button" data-stop-coupon>Export peg fit coupon (STL)</button></div>
     <div class="note">Coupon bores: 1 notch = ${r2(d.stopHoleDiameter-0.1)} mm, 2 = ${r2(d.stopHoleDiameter)} mm, 3 = ${r2(d.stopHoleDiameter+0.1)} mm. Calibrate removable press fit before printing.</div>`:'<div class="note">Set retained depth and peg fit before enabling stops. These dimensions do not change the geometry while stops are off.</div>'}</div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
@@ -1352,7 +1352,7 @@ const DRAWER_MAGNET_FIELDS = ['magnetDiameter','magnetThickness','magnetToleranc
 const DRAWER_TRAY_FIELDS = ['width','height','depth','wall','floor','perforation','drawerRearWall',
   'insideRadius','outsideRadius','insideCorner','outsideCorner','insideRim',
   'slotCount','slotMode','slotPositions','slotWidth','slotHeight','slotDepth',
-  'magnetCount',...DRAWER_MAGNET_FIELDS,'stopEnabled','stopHoleDiameter','stopPegFit','stopPegSquare'];
+  'magnetCount',...DRAWER_MAGNET_FIELDS,'stopEnabled','stopHoleDiameter','stopPegFit','stopPegSquare','stopPegFlange'];
 function drawerPerforationWorkerHelpers() {
   return {drawerPatternHoles,dividerHoles,holeShape,num,clamp,region,gRect,gTotalArea,gArea,gXform,gInter,gUnion,clip,gExPolys};
 }
@@ -1450,7 +1450,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       const stops = drawerStopLayout(d,dims);
       stops.pads.forEach((pad,side) => {
         const peg = drawerStopPeg(`stop-peg-${i+1}-${side+1}`,`Stop peg ${suffix} ${side+1}`,d.drawerSlot,
-          ox+pad.x,oy-dims.frontShift+pad.y,oz,d.floor,2*stops.radius,d.stopPegSquare);
+          ox+pad.x,oy-dims.frontShift+pad.y,oz,d.floor,2*stops.radius,d.stopPegSquare,d.stopPegFlange);
         peg.assemblyKey=peg.key; peg.assemblyName=peg.name;
         drawerAddPart(model,peg,1,'stop-peg');
       });

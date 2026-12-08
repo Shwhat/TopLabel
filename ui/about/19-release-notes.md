@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.37.0 (2026-12-07): Optional peg flange
+
+- Turn the peg flange off for straight round or square pins with matching straight
+  bores and fit coupons. Existing designs retain their flanges. Test pin fit and
+  removal in a physical print.
+
 ## 0.36.0 (2026-12-07): Adjustable round and square stop pegs
 
 - Add square pegs and matching square holes, with hole sizes from 3.8 to 8 mm

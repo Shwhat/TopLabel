@@ -1,5 +1,13 @@
 # ManaWorks Forge handoff
 
+## Optional peg flange in 0.37.0
+
+The Peg flange switch defaults on for new and existing designs. Turning it off
+produces straight round or square pins, straight bores without head recesses or
+removal notches, and a matching fit coupon. Peg tops remain flush inside the
+drawer with 2 mm projection underneath. Physical fit and access for removal
+without a notch must be tested before relying on the stops.
+
 ## Adjustable stop pegs in 0.36.0
 
 Drawer stops offer round or square shafts and matching bores from 3.8 to 8 mm.

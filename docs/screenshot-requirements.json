@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.37.0": {
+      "reason": "The drawer-stop controls add an optional flange for straight pins.",
+      "screenshots": ["drawer-retention-stops"]
+    },
     "0.36.0": {
       "reason": "Drawer stops gain a square-peg toggle and adjustable hole and peg-fit controls.",
       "screenshots": ["drawer-retention-stops"]
@@ -58,7 +62,7 @@
   },
   "items": [
     {"id": "drawer-antitip-settings", "title": "Independent anti-tip guide settings", "group": "Drawer systems", "priority": "High", "capture": "Assembly with Anti-tip guides expanded, showing independent switch and projection, gap, setback and lead-in fields, with stops and flush peg heads visible separately. Use fixture data.", "file": "docs/assets/screenshots/drawer-antitip-settings.png"},
-    {"id": "drawer-retention-stops", "title": "Removable drawer retention stops", "group": "Drawer systems", "priority": "High", "capture": "Assembly with Drawer stops expanded showing square-peg toggle, hole size and fit adjustment, then pegs enabled with housing translucent to show tracks and rear pegs, drawer preview at its stop and separate peg export choices. Use fixture data.", "file": "docs/assets/screenshots/drawer-retention-stops.png"},
+    {"id": "drawer-retention-stops", "title": "Removable drawer retention stops", "group": "Drawer systems", "priority": "High", "capture": "Assembly with Drawer stops expanded showing square-peg and flange toggles, hole size and fit adjustment, then pegs enabled with housing translucent to show tracks and rear pegs, drawer preview at its stop and separate peg export choices. Use fixture data.", "file": "docs/assets/screenshots/drawer-retention-stops.png"},
     {"id": "forge-workspace", "title": "Forge workspace", "group": "ManaWorks Forge", "priority": "High", "capture": "Branded desktop workspace in dark mode with the Arcane Core Ring in 2D and 3D.", "file": "docs/assets/screenshots/forge-workspace.png"},
     {"id": "forge-sign-in", "title": "Forge sign-in", "group": "ManaWorks Forge", "priority": "High", "capture": "Light theme at a narrow viewport with the Forge icon and sign-in form. Use an empty username and password.", "file": "docs/assets/screenshots/forge-sign-in.png"},
     {"id": "forge-drawing", "title": "Forge engineering drawing", "group": "ManaWorks Forge", "priority": "High", "capture": "Engineering sheet with the Forge footer and projection of a raised Arcane Core label.", "file": "docs/assets/screenshots/forge-drawing.png"},

@@ -49,7 +49,7 @@ Assembly > Drawer stops even when an attempted enable is refused.
 | Message | Action |
 |---|---|
 | Drawer stops need at least 15 mm retained depth and a peg hole size from 3.8 to 8 mm. | Choose values within those limits. |
-| Choose a peg fit adjustment from -0.3 to 0.3 mm and a valid peg shape. | Use a supported adjustment and choose round or square pegs. |
+| Choose a peg fit adjustment from -0.3 to 0.3 mm and valid peg shape and flange settings. | Use a supported adjustment and choose valid peg shape and flange settings. |
 | Drawer stops need housing walls at least 3 mm thick to leave 1 mm below the tracks. | Increase Housing wall thickness or disable stops. |
 | Flush drawer stops need a floor at least 2 mm thick, space for the heads, and side and rear walls no thicker than 4.1 mm. | Increase floor thickness, reduce wall thickness, or increase drawer width, depth or height. |
 | Drawer stops do not leave enough travel or material at the track ends. Adjust retained depth, front edges, or housing depth. | Leave space for full closure and a solid front stop. |
