@@ -159,27 +159,34 @@ export const tests = {
   },
   '80 mm divider clears independent guides without changing its 2 mm slots': async t => {
     await t.open();
-    const result=await t.eval(async()=>{
-      const doc=drawerDefaults(),d=doc.drawers;
-      Object.assign(d,{width:76.7,depth:135.85,height:65,wall:4,floor:2,clearance:0.35,
-        drawerRearWall:3.4,housingRearWall:3.4,frontThickness:7,frontExtraHeight:46.5,
-        outsideRadius:1,insideRadius:1,slotDepth:2,slotCount:10,slotWidth:2.7,slotHeight:30,
-        columns:1,rows:1,stopRetainedDepth:20,stopEnabled:true,guideProjection:2,handle:'none',labelMode:'none'});
-      const divider=newDivider();Object.assign(divider.size,{w:80,h:87,t:2,r:0.55});
-      Object.assign(divider.div,{tabH:15,tabInset:2});
-      const model=await buildDrawerSystem(doc,{},divider),engine=await drawerManifold(),resources=[];
-      const housing=drawerMeshToSolid(engine,model.meshes.find(m=>m.role==='housing'));resources.push(housing);
-      const volumes=model.meshes.filter(m=>m.role==='divider').map(mesh=>{
-        const solid=drawerMeshToSolid(engine,mesh);resources.push(solid);
-        const hit=housing.intersect(solid);resources.push(hit);return hit.volume();
-      });
-      resources.reverse().forEach(s=>s.delete());
-      return {warnings:model.warnings,slotDepth:d.slotDepth,width:divider.size.w,
-        stops:model.meshes.filter(m=>m.role==='stop-peg').length,volumes};
+    const results=await t.eval(async()=>{
+      const out=[];
+      for (const [stopHoleDiameter,stopPegSquare] of [[4,false],[8,true]]) {
+        const doc=drawerDefaults(),d=doc.drawers;
+        Object.assign(d,{width:76.7,depth:135.85,height:65,wall:4,floor:2,clearance:0.35,
+          drawerRearWall:3.4,housingRearWall:3.4,frontThickness:7,frontExtraHeight:46.5,
+          outsideRadius:1,insideRadius:1,slotDepth:2,slotCount:10,slotWidth:2.7,slotHeight:30,
+          columns:1,rows:1,stopRetainedDepth:20,stopEnabled:true,stopHoleDiameter,stopPegSquare,
+          guideProjection:2,handle:'none',labelMode:'none'});
+        const divider=newDivider();Object.assign(divider.size,{w:80,h:87,t:2,r:0.55});
+        Object.assign(divider.div,{tabH:15,tabInset:2});
+        const model=await buildDrawerSystem(doc,{},divider),engine=await drawerManifold(),resources=[];
+        const housing=drawerMeshToSolid(engine,model.meshes.find(m=>m.role==='housing'));resources.push(housing);
+        const volumes=model.meshes.filter(m=>m.role==='divider').map(mesh=>{
+          const solid=drawerMeshToSolid(engine,mesh);resources.push(solid);
+          const hit=housing.intersect(solid);resources.push(hit);return hit.volume();
+        });
+        resources.reverse().forEach(s=>s.delete());
+        out.push({warnings:model.warnings,slotDepth:d.slotDepth,width:divider.size.w,
+          stops:model.meshes.filter(m=>m.role==='stop-peg').length,volumes});
+      }
+      return out;
     });
-    t.eq([result.width,result.slotDepth,result.stops],[80,2,2]);
-    t.ok(!result.warnings.some(w=>w.includes('clearance beside the divider')),'guide does not conflict');
-    t.ok(result.volumes.length>0 && result.volumes.every(v=>v<0.0001),'divider and housing are disjoint');
+    for (const result of results) {
+      t.eq([result.width,result.slotDepth,result.stops],[80,2,2]);
+      t.ok(!result.warnings.some(w=>w.includes('clearance beside the divider')),'guide does not conflict');
+      t.ok(result.volumes.length>0 && result.volumes.every(v=>v<0.0001),'divider and housing are disjoint');
+    }
   },
   'actual guide solids restrain rear lift before peg tips can clear the tracks': async t => {
     await t.open();
@@ -257,7 +264,7 @@ export const tests = {
     await t.open();
     const errors=await t.eval(async()=>{
       const out=[];
-      for(const patch of [{housingWall:2.9},{floor:1.9},{stopRetainedDepth:14},{stopHoleDiameter:4.3},
+      for(const patch of [{housingWall:2.9},{floor:1.9},{stopRetainedDepth:14},{stopHoleDiameter:8.1},{stopPegFit:0.31},{stopPegFit:-0.31},
         {clearance:1.9},{drawerRearWall:5}]) {
         const d=drawerDefaults().drawers;
         Object.assign(d,{stopEnabled:true},patch);
@@ -391,5 +398,104 @@ export const tests = {
     },bytes);
     result.radii.forEach((r,i)=>t.near(r,1.95+i*0.05,0.003,'coupon bore'));
     t.near(result.z0,0,1e-4);t.near(result.z1,4,1e-4);
+  },
+  'round and square 4 and 8 mm pegs match their holes and contact both tracks': async t => {
+    await t.open();
+    const results=await t.eval(async()=>{
+      const engine=await drawerManifold(),out=[];
+      for (const square of [false,true]) for (const hole of [4,8]) {
+        const doc=drawerDefaults(),d=doc.drawers;
+        Object.assign(d,{stopEnabled:true,stopHoleDiameter:hole,stopPegFit:0.1,stopPegSquare:square,
+          stopRetainedDepth:20,columns:1,pullOut:0,handle:'none',labelMode:'none'});
+        const dims=drawerDimensions(d),s=drawerStopLayout(d,dims),model=await buildDrawerSystem(doc);
+        const tray=model.meshes.find(m=>m.role==='tray'),tb=meshBounds([tray]);
+        const geometry=mesh=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(mesh.pos,3));g.setIndex(new THREE.BufferAttribute(mesh.idx,1));return g;};
+        const tg=geometry(tray),mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),surface=new THREE.Mesh(tg,mat);
+        const housing=drawerMeshToSolid(engine,model.meshes.find(m=>m.role==='housing')),pegs=model.meshes.filter(m=>m.role==='stop-peg'),contacts=[];
+        let bore=0,boreDiagonal=0,axis=0,diagonal=0,flush=0,projection=0;
+        try {
+          for (const peg of pegs) {
+            const b=meshBounds([peg]),x=(b.x0+b.x1)/2,y=(b.y0+b.y1)/2,pg=geometry(peg),pSurface=new THREE.Mesh(pg,mat);
+            bore=new THREE.Raycaster(new THREE.Vector3(x,y,tb.z0+0.35),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance;
+            boreDiagonal=new THREE.Raycaster(new THREE.Vector3(x,y,tb.z0+0.35),new THREE.Vector3(1,1,0).normalize()).intersectObject(surface)[0].distance;
+            axis=new THREE.Raycaster(new THREE.Vector3(x,y,tb.z0-1),new THREE.Vector3(1,0,0)).intersectObject(pSurface)[0].distance;
+            diagonal=new THREE.Raycaster(new THREE.Vector3(x,y,tb.z0-1),new THREE.Vector3(1,1,0).normalize()).intersectObject(pSurface)[0].distance;
+            flush=b.z1-(tb.z0+d.floor);projection=tb.z0-b.z0;
+            const solid=drawerMeshToSolid(engine,peg);
+            try {
+              const cases=[];
+              for (const lateral of [-d.clearance,0,d.clearance]) for(const opening of [0,s.maxOpening,s.maxOpening+0.5]) {
+                const moved=solid.translate([lateral,-opening,0]),hit=housing.intersect(moved);
+                try { cases.push({opening,volume:hit.volume()}); } finally { hit.delete();moved.delete(); }
+              }
+              contacts.push(cases);
+            } finally {solid.delete();pg.dispose();}
+          }
+          out.push({square,hole,bore,boreDiagonal,axis,diagonal,flush,projection,contacts,travel:s.maxOpening,
+            closed:model.meshes.every(drawerMeshIsClosed),warnings:model.warnings});
+        } finally {housing.delete();tg.dispose();mat.dispose();}
+      }
+      return out;
+    });
+    for (const r of results) {
+      t.near(r.bore,r.hole/2,0.004,'actual bore width');
+      t.near(r.boreDiagonal,r.hole/2*(r.square?Math.SQRT2:1),0.008,'actual bore shape');
+      t.near(r.axis,(r.hole+0.1)/2,0.004,'actual peg width');
+      t.near(r.diagonal,(r.hole+0.1)/2*(r.square?Math.SQRT2:1),0.008,'actual peg shape');
+      t.near(r.flush,0,0.001);t.near(r.projection,2,0.001);
+      t.ok(r.closed,'all meshes remain closed');
+      t.ok(r.contacts.length===2,'both pegs checked');
+      for (const cases of r.contacts) for (const c of cases) {
+        if(c.opening<=r.travel) t.ok(c.volume<0.0001,'unobstructed travel '+JSON.stringify(r)+' '+c.volume);
+        else t.ok(c.volume>0.01,'both pegs contact the stop');
+      }
+      t.ok(!r.warnings.some(w=>w.includes('Flush peg retention') || w.includes('capture at the drawer stops is not assured') || w.includes('Drawer stops retain')),
+        'requested advisory warnings are absent');
+    }
+  },
+  'square peg settings and fit survive undo and project reopen': async t => {
+    await t.open();await t.act('newDrawers');
+    await t.prop('drawers.stopHoleDiameter',8);
+    await t.prop('drawers.stopPegSquare',true);
+    await t.prop('drawers.stopEnabled',true);
+    t.eq(await t.eval(()=>[L.drawers.stopEnabled,L.drawers.stopRetainedDepth]),[true,15],'8 mm works with the default retention');
+    await t.prop('drawers.stopRetainedDepth',20);
+    await t.prop('drawers.stopPegFit',0.1);
+    await t.prop('drawers.stopEnabled',false);
+    await t.prop('drawers.stopEnabled',true);
+    await t.act('undo');t.eq(await t.eval(()=>L.drawers.stopEnabled),false);await t.act('redo');
+    await t.menu('file','saveProject');
+    await t.page.selectOption('#dlg [name=location]','server');await t.confirm();
+    await t.page.waitForFunction(()=>SAVED.labels.some(item=>item.label.kind==='project'));
+    await t.eval(()=>{const saved=SAVED.labels.find(item=>item.label.kind==='project');openProject(saved.label,saved.id);});
+    await t.built();
+    t.eq(await t.eval(()=>[L.drawers.stopHoleDiameter,L.drawers.stopPegFit,L.drawers.stopPegSquare,L.drawers.stopEnabled]),[8,0.1,true,true]);
+    const legacy=await t.eval(()=>{
+      const doc=drawerDefaults();doc.drawers.stopHoleDiameter=4.1;
+      delete doc.drawers.stopPegFit;delete doc.drawers.stopPegSquare;
+      const old=normalizeDrawerSystem(doc).drawers;
+      return [old.stopPegSquare,old.stopPegFit,drawerStopLayout(old).radius*2];
+    });
+    t.eq(legacy.slice(0,2),[false,-0.1]);t.near(legacy[2],4,1e-8);
+    const file=await t.download(()=>t.page.click('[data-stop-coupon]'));
+    t.ok(file.name.includes('7.9') && file.name.includes('8.1'),'coupon names identify its actual bore sizes');
+    const result=await t.eval(bytes=>{
+      const view=new DataView(Uint8Array.from(bytes).buffer),n=view.getUint32(80,true),pos=[];
+      for(let i=0;i<n;i++) for(let k=0;k<9;k++) pos.push(view.getFloat32(84+50*i+12+4*k,true));
+      const geo=new THREE.BufferGeometry(),mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      const surface=new THREE.Mesh(geo,mat),pitch=14.1,radii=[],ticks=[];
+      for(let i=0;i<3;i++) {
+        const x=pitch/2+pitch*i;
+        radii.push(new THREE.Raycaster(new THREE.Vector3(x,pitch/2,0.35),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance);
+        for(let tick=0;tick<=i;tick++)
+          ticks.push(new THREE.Raycaster(new THREE.Vector3(x-i+2*tick,pitch-0.5,4),new THREE.Vector3(0,0,-1)).intersectObject(surface)[0].point.z);
+      }
+      const peg=new THREE.Raycaster(new THREE.Vector3(3.5*pitch+1,pitch/2,3),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance;
+      geo.dispose();mat.dispose();return {radii,peg,ticks};
+    },Array.from(file.bytes));
+    result.radii.forEach((v,i)=>t.near(v,(7.9+i*0.1)/2,0.004,'square coupon bore'));
+    t.near(result.peg,8.1/2,0.004,'coupon peg matches selected fit');
+    result.ticks.forEach(v=>t.near(v,1.5,0.004,'coupon size notch'));
   }
 };

@@ -1,5 +1,27 @@
 # ManaWorks Forge implementation progress
 
+## Adjustable round and square pegs (2026-12-07)
+
+Source: user-reported warning, peg-hole and square-peg requests recorded in the
+original checkout's handoff. The user confirmed that pegs should match the
+chosen hole with press-fit adjustment. Guidance loaded at
+`ffdbe2b8b2e718d4edc3f4f98b3d3ed19f8134a1`.
+
+| ID | Requirement | Status | Evidence / next action |
+| --- | --- | --- | --- |
+| AP-01 | Hole size to 8 mm, matching shaft and adjustable fit | VERIFIED | Focused tests measure 4 and 8 mm holes, shafts and track contact, including default 15 mm retained depth and fit limits. |
+| AP-02 | Square peg toggle with matching bore and coupon | VERIFIED | Tests measure square shafts and bores, coupon bores and markings, actual travel and contacts, and save/reopen/undo. |
+| AP-03 | Remove the three reported recurring warnings | VERIFIED | Warning checks pass while invalid-geometry errors and the absent-guide warning remain. |
+| AP-04 | Preserve existing projects and deliver documentation | IN PROGRESS | Migrate legacy hole sizes to keep the 4 mm shaft. Complete tests, CI and release evidence. |
+
+### Current state / next action
+
+Local checks passed: 17 stop, 10 drawer color/cache and 6 static tests, Go
+vet/tests, four screenshot-tool tests and the dependency audit. Standalone
+assembly and screenshot inventory checks pass. Integrate only after required
+CI. Physical fit, removal, retention and loaded anti-tip capture are not
+verified; test prints remain necessary.
+
 ## Independent anti-tip and flush pegs (2026-12-07)
 
 Source: follow-up to [drawer stop specification](DRAWER_STOP_SPEC.md), with the

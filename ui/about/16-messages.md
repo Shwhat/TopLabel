@@ -48,7 +48,8 @@ Assembly > Drawer stops even when an attempted enable is refused.
 
 | Message | Action |
 |---|---|
-| Drawer stops need at least 15 mm retained depth and a peg hole diameter from 3.8 to 4.2 mm. | Choose values within those limits. |
+| Drawer stops need at least 15 mm retained depth and a peg hole size from 3.8 to 8 mm. | Choose values within those limits. |
+| Choose a peg fit adjustment from -0.3 to 0.3 mm and a valid peg shape. | Use a supported adjustment and choose round or square pegs. |
 | Drawer stops need housing walls at least 3 mm thick to leave 1 mm below the tracks. | Increase Housing wall thickness or disable stops. |
 | Flush drawer stops need a floor at least 2 mm thick, space for the heads, and side and rear walls no thicker than 4.1 mm. | Increase floor thickness, reduce wall thickness, or increase drawer width, depth or height. |
 | Drawer stops do not leave enough travel or material at the track ends. Adjust retained depth, front edges, or housing depth. | Leave space for full closure and a solid front stop. |
@@ -59,10 +60,9 @@ Assembly > Drawer stops even when an attempted enable is refused.
 | Drawer pull-out exceeds the stop travel of ... mm. | Reduce the saved pull-out value. |
 | Anti-tip guides need space above the ... tray gap, room behind the front, and clearance beside the divider. | Guides were omitted. Adjust guide dimensions, the drawer or divider, or turn the guides off. Stops remain independent. |
 | Anti-tip guides may intrude into the drawer card space. | Reduce guide projection or adjust the drawer; inspect the physical fit. |
-| Drawer stops have no anti-tip guides / Anti-tip capture at the drawer stops is not assured. | Lifting may release the pegs. Check guide fit and test capture physically before use. |
+| Drawer stops have no anti-tip guides. | Lifting may release the pegs. Check guide fit and test capture physically before use. |
 | ... contains drawer stop features and cannot be safely split. Use a larger build volume or disable drawer stops. | Select a larger printer, warning-only mode, or disable stops. |
 | Could not build recessed drawer stop bores. / Drawer stop pads are not a closed mesh. / Could not cut drawer stop tracks in ... / Drawer stop tracks are not a closed mesh. | The geometry engine rejected the model; adjust the design and rebuild before export. |
-| Drawer stops retain ... mm of the drawer. This short retention is not load-rated; secure the cabinet and test fit, anti-tip capture and strength with the intended contents. | Complete physical prototype checks before use. |
 
 ## Confirmations
 

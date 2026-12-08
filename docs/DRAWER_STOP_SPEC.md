@@ -1,7 +1,7 @@
 # Drawer retention pegs and revised anti-tip guides
 
 Date: 2026-12-07
-Status: Revised for version 0.35.0; physical fit and load rating unverified.
+Status: Revised for version 0.36.0; physical fit and load rating unverified.
 
 ## Purpose and scope
 
@@ -24,21 +24,23 @@ below. Software verification does not substitute for physical testing.
 - Stops are opt-in for both new and saved designs. Enable Removable retention
   pegs under Assembly > Drawer stops.
 - Retained depth defaults to 15 mm and can be increased where usable travel
-  permits. Bore diameter defaults to 4 mm and is adjustable from
-  3.8 to 4.2 mm after coupon calibration.
+  permits. Bore size defaults to 4 mm and is adjustable from 3.8 to 8 mm.
+  The matching shaft uses hole size plus a -0.3 to 0.3 mm fit adjustment.
+  The square toggle changes both shaft and bore to square cross-sections.
+  Existing saved designs preserve their previous 4 mm round shafts.
 - Guide controls and dimensions are independent of stops. Legacy stop-enabled
   documents retain their previous 3/0.3/1/2 mm guide dimensions on import;
   other legacy documents retain 2/0.4/5/3 mm.
 - Peg heads are recessed flush with the inside floor and can be lifted using a
   tool notch. Floor thickness must be at least 2 mm. Pegs and the fit coupon
   match the selected floor thickness; old raised-head pegs are incompatible.
-- Track width is the larger of 4.6 mm and `4 + 2 * clearance + 0.2` mm. This
+- Track width is the larger of 4.6 mm and `shaft width + 2 * clearance + 0.2` mm. This
   corrects the proposed fixed 4.6 mm width, which cannot accommodate the full
   lateral movement at the default 0.35 mm clearance. The default width is 4.9 mm.
-- Tracks use flat forward contact faces with rounded 0.5 mm internal corners,
-  keeping stop position consistent across permitted lateral movement.
-- A separate fit-coupon STL includes three identified bores and a head-down test
-  peg. Coupon labels use one, two or three notches for 3.9, 4.0 and 4.1 mm.
+- Tracks use flat forward contact faces; round-peg tracks have rounded 0.5 mm
+  internal corners while square-peg tracks use square corners.
+- A separate fit-coupon STL includes a matching head-down test peg and bores
+  0.1 mm below, at and 0.1 mm above the selected hole size.
 - Automatic splitting is refused for trays and housings with retention features.
 - Guide/divider conflicts produce an explicit warning and omit the guides
   without disabling the independent stops. Lifting may release the pegs.
@@ -76,14 +78,13 @@ below. Software verification does not substitute for physical testing.
 | Feature | Proposed dimension |
 | --- | --- |
 | Peg count | 2 per drawer |
-| Peg centre from outside side face | 8 |
-| Peg centre forward of outside rear face | 8 |
-| Peg shaft diameter | 4 nominal |
+| Peg centre from outside side and rear faces | At least 8; increased for larger heads |
+| Peg shaft size | Hole size plus fit adjustment; square width is across flats |
 | Projection below drawer underside | 2 |
 | Floor thickness | At least 2; retained bore length is floor thickness less 1 |
-| Peg head diameter | Approximately 7 |
+| Peg head width | 7 at the 4 mm default; grows with shaft size |
 | Peg head thickness | Approximately 1 |
-| Initial fit-coupon hole diameters | 3.9, 4.0, 4.1 |
+| Default fit-coupon hole sizes | 3.9, 4.0, 4.1 |
 
 Omit perforations around each bore. The head seats in a 1 mm-deep recess flush
 with the inside floor; a small notch beside the head provides removal access.

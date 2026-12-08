@@ -62,7 +62,7 @@ function drawerDefaults(source = null) {
       labels: Array(2).fill(null).map((_, i) => i === 0 ? firstLabel : null),
       antiTipGuides: true, guideProjection: 2, guideGap: 0.4, guideSetback: 5, guideLeadIn: 3,
       connectors: false, pullOut: 8, depthDriver: 'housing',
-      stopEnabled: false, stopRetainedDepth: 15, stopHoleDiameter: 4,
+      stopEnabled: false, stopRetainedDepth: 15, stopHoleDiameter: 4, stopPegFit: 0, stopPegSquare: false,
       jointEnabled: false, jointLeft: 'slot', jointRight: 'insert', jointBottom: 'slot', jointTop: 'insert',
       jointInsertDiameter: 5.6, jointInsertLength: 3.75, jointPilotDiameter: 5, jointPilotExtra: 0.3,
       jointScrewClearance: 3.4, jointHeadDiameter: 5.8, jointGrip: 2, jointSkin: 1.2,
@@ -176,6 +176,8 @@ function normalizeDrawerSystem(doc) {
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'aboveCardClearance')) out.drawers.aboveCardClearance=0;
   if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'clearanceSizing')) out.drawers.clearanceSizing=false;
   if (doc.drawers?.antiTipGuides === undefined) out.drawers.antiTipGuides = false;
+  if (doc.drawers && !Object.prototype.hasOwnProperty.call(doc.drawers, 'stopPegFit'))
+    out.drawers.stopPegFit = r2(4 - Number(out.drawers.stopHoleDiameter));
   if (doc.drawers?.stopEnabled) {
     for (const [key,value] of Object.entries({guideProjection:3,guideGap:0.3,guideSetback:1,guideLeadIn:2}))
       if (doc.drawers[key] === undefined) out.drawers[key] = value;
@@ -443,12 +445,13 @@ function drawerProps() {
   <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}
     <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray.</div></div>
   <div class="pgrp"><h4>Drawer stops</h4>${field('Removable retention pegs', 'stopEnabled', 'bool')}
-    ${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Peg hole diameter (mm)', 'stopHoleDiameter')}
+    ${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Square pegs', 'stopPegSquare', 'bool')}
+    ${field('Peg hole size (mm)', 'stopHoleDiameter')}${field('Peg fit adjustment (mm)', 'stopPegFit')}
     ${d.stopEnabled?`
-    <div class="note">Two 4 mm pegs project 2 mm below reinforced rear corners into blind housing tracks. Track width: ${r2(drawerStopLayout(d,dims).trackWidth)} mm. Housing walls must be at least 3 mm thick.</div>
+    <div class="note">Two ${r2(d.stopHoleDiameter+d.stopPegFit)} mm ${d.stopPegSquare?'square':'round'} pegs project 2 mm below the rear corners into blind housing tracks. Track width: ${r2(drawerStopLayout(d,dims).trackWidth)} mm. Housing walls must be at least 3 mm thick.</div>
     <div class="note">Stops do not prevent lifting the drawer. Test anti-tip capture separately. Install pegs from inside the empty drawer after insertion; remove both for withdrawal. Print pegs head-down.</div>
     <div class="btnrow"><button class="btn small" type="button" data-stop-coupon>Export peg fit coupon (STL)</button></div>
-    <div class="note">Coupon bores: 1 notch = 3.9 mm, 2 = 4.0 mm, 3 = 4.1 mm. Calibrate removable press fit before printing. The 15 mm retention is experimental, not load-rated; secure the cabinet and test with the intended contents.</div>`:'<div class="note">Set retained depth and peg fit before enabling stops. These dimensions do not change the geometry while stops are off.</div>'}</div>
+    <div class="note">Coupon bores: 1 notch = ${r2(d.stopHoleDiameter-0.1)} mm, 2 = ${r2(d.stopHoleDiameter)} mm, 3 = ${r2(d.stopHoleDiameter+0.1)} mm. Calibrate removable press fit before printing.</div>`:'<div class="note">Set retained depth and peg fit before enabling stops. These dimensions do not change the geometry while stops are off.</div>'}</div>
   <div class="pgrp"><h4>Drawer perforations</h4>${select('Floor pattern', 'perforation.floor', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}${select('Side pattern', 'perforation.sides', Object.entries(PATTERNS).map(([k,v])=>[k,v.name]))}
     ${field('Hole width (mm)', 'perforation.w')}${field('Hole height (mm)', 'perforation.h')}${field('Columns every (mm)', 'perforation.cx')}${field('Rows every (mm)', 'perforation.cy')}${field('Stagger rows', 'perforation.stagger', 'bool')}${field('Border (mm)', 'perforation.border')}
     <div class="note">Patterns cut through the floor and both long sides. Sizes and spacing are shared; a solid border remains around each pattern.</div></div>
@@ -1349,7 +1352,7 @@ const DRAWER_MAGNET_FIELDS = ['magnetDiameter','magnetThickness','magnetToleranc
 const DRAWER_TRAY_FIELDS = ['width','height','depth','wall','floor','perforation','drawerRearWall',
   'insideRadius','outsideRadius','insideCorner','outsideCorner','insideRim',
   'slotCount','slotMode','slotPositions','slotWidth','slotHeight','slotDepth',
-  'magnetCount',...DRAWER_MAGNET_FIELDS,'stopEnabled','stopHoleDiameter'];
+  'magnetCount',...DRAWER_MAGNET_FIELDS,'stopEnabled','stopHoleDiameter','stopPegFit','stopPegSquare'];
 function drawerPerforationWorkerHelpers() {
   return {drawerPatternHoles,dividerHoles,holeShape,num,clamp,region,gRect,gTotalArea,gArea,gXform,gInter,gUnion,clip,gExPolys};
 }
@@ -1400,7 +1403,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     if (d.stopEnabled||d.slotCount||d.insideRadius||d.outsideRadius||d.magnetCount||d.drawerRearWall!==d.wall) {
       const helpers={drawerWelder,drawerCornerRing,drawerSlotGap,drawerSlotPositions,drawerMagnetXs,
         drawerMagnetCavity,drawerFaceWithHoles,drawerHoleWalls,triangulate,drawerDetailedTray,drawerMeshIsClosed,drawerTrimFrontWall,
-        drawerStopFloorHoles,drawerStopLayout,drawerHasFront,addDrawerStopPads,drawerMeshToSolid,drawerSolidToMesh,
+        drawerStopFloorHoles,drawerStopHeadRadius,drawerStopLayout,drawerHasFront,drawerStopBoreTools,addDrawerStopPads,drawerMeshToSolid,drawerSolidToMesh,
         drawerDetailedHoles,...drawerPerforationWorkerHelpers()};
       trayTemplate=await drawerGeometryWorker(helpers,async ({traySettings,front,dims})=>{
         const {name,width,depth,height,wall,floor,pattern,drawers}=traySettings;
@@ -1447,7 +1450,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       const stops = drawerStopLayout(d,dims);
       stops.pads.forEach((pad,side) => {
         const peg = drawerStopPeg(`stop-peg-${i+1}-${side+1}`,`Stop peg ${suffix} ${side+1}`,d.drawerSlot,
-          ox+pad.x,oy-dims.frontShift+pad.y,oz,d.floor);
+          ox+pad.x,oy-dims.frontShift+pad.y,oz,d.floor,2*stops.radius,d.stopPegSquare);
         peg.assemblyKey=peg.key; peg.assemblyName=peg.name;
         drawerAddPart(model,peg,1,'stop-peg');
       });
@@ -1632,15 +1635,12 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   }
   if (d.stopEnabled) {
     const housings=model.meshes.filter(mesh=>mesh.role==='housing');
-    const cut=await drawerGeometryWorker({drawerStopLayout,drawerHasFront,drawerCornerRing,meshBounds,drawerMeshToSolid,drawerSolidToMesh,drawerMeshIsClosed,cutDrawerStopTracks},
+    const cut=await drawerGeometryWorker({drawerStopHeadRadius,drawerStopLayout,drawerHasFront,drawerCornerRing,meshBounds,drawerMeshToSolid,drawerSolidToMesh,drawerMeshIsClosed,cutDrawerStopTracks},
       ({meshes,d,dims})=>cutDrawerStopTracks(meshes,d,dims),{meshes:housings,d,dims},signal);
     cut.forEach((mesh,i)=>{housings[i].pos=mesh.pos;housings[i].idx=mesh.idx;});
     model.info.stopTravel=drawerStopLayout(d,dims).maxOpening;
     model.info.assembly+=' Print the stop pegs head-down and calibrate the bore with the fit coupon. Insert each empty drawer without pegs, then press both pegs down until their heads are flush with the inside floor. Use the small recess beside each head to lift it for removal. Confirm access in the printed housing.';
-    model.warnings.push('Flush peg retention depends on the drawer floor thickness and print fit. Test the coupon, peg removal and retention physically; previously printed raised-head pegs are not interchangeable.');
     if (!guidesBuilt) model.warnings.push('Drawer stops have no anti-tip guides: lifting the drawer may release the pegs from their tracks. Test the assembly before use.');
-    else if (!drawerStopsHaveGuideCapture(d,dims)) model.warnings.push('Anti-tip capture at the drawer stops is not assured with these dimensions; lifting may release the pegs. Test the assembly before use.');
-    model.warnings.push('Drawer stops retain '+r2(d.stopRetainedDepth)+' mm of the drawer. This short retention is not load-rated; secure the cabinet and test fit, anti-tip capture and strength with the intended contents.');
   }
   if(d.magnetCount) {
     const drawerPause=d.floor+d.height/2+(d.magnetDiameter+2*d.magnetTolerance)/2;
