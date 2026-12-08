@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.38.0 (2026-12-07): Housing dowels and pocket blends
+
+- Add optional press-fit and slip-fit dowel holes for side-by-side or stacked
+  housings, with independent pin dimensions, fits and offsets. Dowels align but
+  do not positively retain housings.
+- Add optional rounded or chamfered pointed screw pockets with a shared size
+  based on conservative clearances. Test physical fit and driver access.
+
 ## 0.37.0 (2026-12-07): Optional peg flange
 
 - Turn the peg flange off for straight round or square pins with matching straight

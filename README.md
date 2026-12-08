@@ -38,10 +38,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.37.0 (December 7, 2026)**
+**Highlights through v0.38.0 (December 7, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.38.0** | Optional press/slip housing dowels and conservative rounded or chamfered pointed screw pockets. Physical fit testing required. |
 | **0.37.0** | Optional peg flanges for straight round or square drawer-stop pins and matching bores. |
 | **0.36.0** | Adjustable round or square drawer-stop pegs with holes up to 8 mm and a matching fit coupon. |
 | **0.35.0** | Independent adjustable anti-tip guides and flush recessed drawer-stop pegs. Physical fit and retention testing required. |
