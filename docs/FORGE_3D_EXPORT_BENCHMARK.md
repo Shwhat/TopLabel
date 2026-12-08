@@ -89,8 +89,8 @@ Float32, then constructs a Manifold solid and obtains its mesh. It reports
 indexed topology, vertex links, exact zero faces, component counts, coordinate
 sets, unique unoriented nonzero triangle differences, bounds and Boolean
 comparisons to the translated source. Set `FORGE_STL_CAPTURE` to a new empty
-directory to save three test-only combined binary STL candidates; existing
-files are not overwritten.
+directory to save test-only combined binary STL candidates from both
+approaches; existing files are not overwritten.
 
 On the environment above, 43 sampled meshes cover six handle styles and
 additional magnet, 2 by 2, stop and holder fixtures. All returned NoError,
@@ -115,6 +115,45 @@ pre-quantization source were nonzero, including approximately 0.000476 and
 0.001043 cubic mm for that loop handle. The reference also differs by
 Float32 placement; neither the Boolean result nor reused coordinates prove
 functional features are preserved.
+
+For sampled loop handles the experiment also compares exact oriented planar
+area signatures after quantization. It converts Float32 coordinates to
+integers without rounding, groups triangles by their exact geometric plane,
+and compares signed projected area totals per plane. A planar square with
+the opposite diagonal is a matching control; moving one vertex out of its
+plane is a nonmatching control. The one-column loop handle has 6,577 source
+planes and 6,656 candidate planes, with different signed totals on 298
+planes. Thus its oriented triangle surface is not exactly preserved, even
+relative to the already quantized source. The four 2 by 2 loop handles have
+304, 487, 460 and 420 differing planes, including the second cleanup where
+needed. Equal signatures alone would not prove surface equivalence: signed
+totals do not establish the coverage within each plane. These measurements
+do not establish the magnitude or functional significance of the changes.
+
+The same experiment also applies the guarded cleanup directly to the
+quantized meshes, without the Manifold round trip. All 43 synthetic fixture
+meshes passed that guard, had zero exact zero-area faces and no indexed
+edge or winding errors. The eight sampled loop handles retained identical
+exact oriented planar-area signatures; matching totals are necessary but
+not sufficient to prove identical coverage. The three direct-cleanup binary
+STLs had 13,482, 13,530 and 53,396 faces, respectively, and an independent
+scan found no exact zero faces. PrusaSlicer 2.9.7 CLI reported those files as
+manifold with three, seven and 25 parts and reported no removed facets.
+This does not validate functional geometry or other slicers.
+
+Those synthetic fixtures explicitly use zero pull-out. In the actual
+one-column drawer UI, setting the internal pull-out value to zero also
+passed direct cleanup in a no-magnet sample. With the default 8 mm pull-out,
+direct cleanup rejected the loop handle in both no-magnet and two-magnet
+samples. An instrumented run of the existing guard found one edge with
+four incident triangles and two invalid vertex links after the attempted
+cleanup. Eight test-only placement offsets of +/-0.01 or +/-0.1 mm on X or
+Y also failed its guard. The source handle dimensions after pre-placement
+cleanup differed by approximately 0.00000019 mm in the affected dimension
+between the zero and default pull-out samples; this observation does not
+establish functional equivalence. Pull-out should not be changed merely to
+make export pass. These findings explain why direct cleanup is not a
+general production solution.
 
 Two experimental binary files, not production exports, contained 13,480
 and 13,528 triangles and no exact zero faces on an independent binary scan.

@@ -31,7 +31,13 @@ candidates imported as manifold in PrusaSlicer CLI, but this does not prove
 feature preservation or repair the production STL. A second guarded cleanup
 removed the two remaining zero faces and had zero Boolean difference from
 the corresponding round-trip solids. A test-only 2 by 2 STL then imported
-as manifold in PrusaSlicer CLI. Feature preservation remains unverified.
+as manifold in PrusaSlicer CLI. Exact signed planar-area comparisons show
+the candidate loop-handle surface differs from the quantized input, so
+feature preservation remains unverified and this approach is not shipped.
+Direct cleanup after quantization passed 43 synthetic meshes but rejected
+the actual default pull-out handle, with one four-face edge and two invalid
+vertex links after attempted cleanup. A zero pull-out sample passed, but
+do not change pull-out automatically as a workaround. See the benchmark.
 Reproduce with
 `$env:FORGE_STL_EXPERIMENT = '1'; npm test -- 32-quantized-stl-experiment`.
 See the benchmark for capture instructions and limitations.

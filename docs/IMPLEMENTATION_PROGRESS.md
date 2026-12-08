@@ -28,6 +28,13 @@ round-trip solids were zero. Three test-only STL candidates, including the
 2 by 2 assembly after the second cleanup, imported as manifold in PrusaSlicer
 CLI. See the benchmark
 for results and the opt-in reproduction. No production STL change was made.
+Exact integer planar-area signatures differ on 298 planes for the sampled
+one-column loop handle, demonstrating that its oriented surface changes
+relative to the quantized input. The experiment is not a safe general repair.
+Direct post-quantization cleanup passed 43 synthetic meshes but rejected
+the actual default-pull-out handle, including in offset-placement probes;
+the failed candidate had a four-face edge and two invalid vertex links.
+Do not silently change pull-out to avoid the failure.
 Guidance refresh for this investigation: authenticated Agents main
 `12dd19a006cfe3f9404c905671bc6d27b217260b`, with the same applicable skills
 and no changed guidance; approved specification commit
