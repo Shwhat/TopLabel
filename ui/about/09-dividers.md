@@ -35,14 +35,16 @@ pegs, and matching closed-ended recesses in its housing floor.
 | Setting or dimension | Default and rule |
 |---|---|
 | Retained drawer depth (mm) | 15, measured from the housing front opening plane to the drawer's outside rear face at the stop; at least 15 and limited by available travel |
-| Peg hole diameter (mm) | 4; adjustable from 3.8 to 4.2 after a fit test |
-| Peg shaft and head | 4 mm shaft, 7 mm head diameter, 1 mm head thickness |
-| Peg position | 8 mm from each outside side face and 8 mm forward of the outside rear face |
+| Square pegs | Off for round pegs; on for square pegs and matching square holes |
+| Peg hole size (mm) | 4; adjustable from 3.8 to 8. Diameter for round pegs or width across flats for square pegs |
+| Peg fit adjustment (mm) | 0 by default; -0.3 to 0.3 is added to the hole size for the peg shaft. Positive values make a tighter nominal fit |
+| Peg shaft and head | The shaft follows hole size plus fit adjustment. Its head is 1 mm thick and sits flush in a matching recess |
+| Peg position | At least 8 mm from each outside side face and rear face; increased for larger heads to clear the walls |
 | Floor and projection | At least 2 mm floor thickness; the head is recessed flush with the inside floor and the peg extends 2 mm below the underside |
 | Housing track | 2 mm deep; width is the larger of 4.6 mm and shaft diameter plus twice tray fit clearance plus 0.2 mm, giving 4.9 mm at the default clearance |
 | Housing skin | At least 1 mm remains below every track; housing walls must be at least 3 mm |
 
-Retained drawer depth and Peg hole diameter stay visible and editable while
+Retained drawer depth, shape, hole size and fit stay visible and editable while
 stops are off. If enabling stops is refused, correct those values first, then
 enable Removable retention pegs again. Changing these values while stops are off
 does not add stop geometry.
@@ -53,12 +55,13 @@ The floor has a shallow head recess and a small tool notch beside each head.
 
 Stops and anti-tip guides do not change one another's switches or dimensions.
 Without effective anti-tip capture, lifting the drawer can release the pegs
-from their tracks. The app warns when guides are absent or calculated capture
-is uncertain, but cannot certify physical capture. Automatic divider fitting
+from their tracks. The app warns when guides are absent but cannot certify
+physical capture. Automatic divider fitting
 does not account for guides; check the rebuilt assembly and its warnings.
 
 Stops require a drawer floor at least 2 mm thick, side and rear walls no thicker
 than 4.1 mm, enough height, and clearance from magnets and rear divider grooves.
+Larger pegs may require more retained depth to leave material at the track ends.
 Some fit clearances cannot support the tracks. The app refuses
 incompatible settings. Automatic splitting refuses drawers or housings with stop
 features. Preview opening, in both percent and millimetres, is limited to the
@@ -66,12 +69,15 @@ calculated stop travel; 100% reaches the stop.
 Peg tips need at least 0.15 mm clearance above the track bottom. Physical peg
 retention, especially in a thin floor, is unverified.
 
-1. Select **Export peg fit coupon (STL)**. Its three recessed bores use the
-   selected floor thickness and it contains a separate nominal 4 mm test peg.
+1. Select **Export peg fit coupon (STL)**. The bores use the selected shape and
+   floor thickness; the separate test peg uses the selected size and adjustment.
 2. Print the coupon in its supplied orientation and the peg head-down. One notch
-   identifies 3.9 mm, two identify 4.0 mm and three identify 4.1 mm.
-3. Choose a removable press fit and set Peg hole diameter before printing the
-   drawer. Fit depends on the printer, orientation and material.
+   marks a bore 0.1 mm smaller than the selected hole, two mark the selected
+   hole and three mark a bore 0.1 mm larger.
+3. Choose a removable press fit. Keep the chosen hole size and add 0.1 mm to
+   the fit adjustment if the one-notch bore fits best, leave it unchanged for
+   two notches, or subtract 0.1 mm for three. Reprint and test if needed; fit
+   depends on the printer, orientation and material.
 4. Insert the empty drawer into the housing without pegs, then press each peg
    down from inside until its head is flush with the floor. Confirm access.
 5. Use the small notch beside each head to lift both pegs before withdrawing the
@@ -80,8 +86,9 @@ retention, especially in a thin floor, is unverified.
 The pegs move with their drawer in the preview, use Drawer color and remain
 separate print objects in Entire system, Separate parts, and individual-part
 exports. They print head-down; the drawer retains its normal print orientation.
-The coupon is exported separately and is not included in the assembly. Previously
-printed raised-head pegs are not interchangeable with these recessed pegs.
+The coupon is exported separately and is not included in the assembly. Existing
+designs preserve their previous 4 mm round peg size on opening. Previously printed
+raised-head pegs are not interchangeable with these recessed pegs.
 
 This short 15 mm retention is experimental and not load-rated. Secure the
 cabinet, verify that lifting the handle cannot release the pegs over the stops,

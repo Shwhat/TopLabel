@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.36.0 (2026-12-07): Adjustable round and square stop pegs
+
+- Add square pegs and matching square holes, with hole sizes from 3.8 to 8 mm
+  and a separate adjustment for the matching peg fit. The fit coupon adapts to
+  the chosen shape and dimensions. Existing designs retain their 4 mm round pegs.
+- Remove the three recurring stop advice warnings. Physical fit, removal,
+  retention and loaded anti-tip capture still require testing.
+
 ## 0.35.0 (2026-12-07): Independent guides and flush stop pegs
 
 - Separate stop and anti-tip switches and expose guide projection, gap, setback

@@ -1,5 +1,15 @@
 # ManaWorks Forge handoff
 
+## Adjustable stop pegs in 0.36.0
+
+Drawer stops offer round or square shafts and matching bores from 3.8 to 8 mm.
+Peg fit adjustment changes the shaft relative to the selected hole, while the
+coupon uses the selected shape and three adjacent hole sizes. Track width,
+head recesses and corner locations follow the peg. Legacy projects preserve
+their 4 mm round shafts. The three reported recurring advisory warnings are
+removed; absent guides still produce a specific warning. Physical peg fit,
+removal, retention and loaded anti-tip capture remain unverified.
+
 ## Independent anti-tip and flush pegs in 0.35.0
 
 Stops and anti-tip guides have independent switches. Guide projection, gap,
