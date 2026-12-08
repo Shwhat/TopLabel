@@ -1,4 +1,53 @@
 export const tests = {
+  'screw and insert holes align with the center of the pocket seat': async t => {
+    await t.open();
+    const results=await t.eval(async()=>{
+      const results=[];
+      for (const housing of ['single','modular']) for (const [extra,insert,blend,edge] of [[0,5.6,'off','square'],[3,5.6,'off','square'],[0,8,'round','square'],[3,8,'chamfer','round']]) {
+        const doc=drawerDefaults(),d=doc.drawers;
+        Object.assign(d,{housing,columns:2,rows:1,jointEnabled:true,jointInsertDiameter:insert,jointBlend:blend,handle:'none',labelMode:'none',antiTipGuides:false,frontEdge:edge,frontEdgeSize:1,autoEdges:false,outsideRadius:0,insideRadius:0});
+        d.housingRearWall=drawerJointRearMinimum(d)+extra;syncDrawerDepth(d);
+        const dims=drawerDimensions(d),layout=drawerJointLayout(d,dims),blendSize=drawerJointBlendSize(d,dims,layout),model=await buildDrawerSystem(doc);
+        const mesh=model.meshes.find(m=>m.role==='housing'),b=meshBounds([mesh]),engine=await drawerManifold(),solid=drawerMeshToSolid(engine,mesh);
+        const sample=point=>{const cube=engine.Manifold.cube([.04,.04,.04]),box=cube.translate(point.map(v=>v-.02)),hit=solid.intersect(box);try{return hit.volume();}finally{hit.delete();box.delete();cube.delete();}};
+        const center=(b.y1+b.y1-d.housingRearWall+d.jointSkin)/2,z=b.z0+layout.offsetZ,x=b.x0+layout.offsetX;
+        const measureCenter=(point,radius)=>{
+          const edge=sign=>{
+            let low=0,high=radius+.4;
+            for(let i=0;i<12;i++){
+              const mid=(low+high)/2,p=point.slice();p[1]=center+sign*mid;
+              if(sample(p)<.000032) low=mid; else high=mid;
+            }
+            return (low+high)/2;
+          };
+          return (edge(1)-edge(-1))/2;
+        };
+        const values={
+          leftLow:sample([b.x0+1,center-1.5,z]),leftHigh:sample([b.x0+1,center+1.5,z]),
+          rightLow:sample([b.x1-1,center-2.3,z]),rightHigh:sample([b.x1-1,center+2.3,z]),
+          bottomLow:sample([x,center-1.5,b.z0+1]),bottomHigh:sample([x,center+1.5,b.z0+1]),
+          topLow:sample([x,center-2.3,b.z1-1]),topHigh:sample([x,center+2.3,b.z1-1])
+        };
+        const errors=[
+          measureCenter([b.x0+1,center,z],d.jointScrewClearance/2),
+          measureCenter([b.x1-1,center,z],d.jointPilotDiameter/2),
+          measureCenter([x,center,b.z0+1],d.jointScrewClearance/2),
+          measureCenter([x,center,b.z1-1],d.jointPilotDiameter/2)
+        ];
+        const pocketSkin=sample([b.x0+d.jointGrip+1,b.y1-d.housingRearWall+d.jointSkin/2,z]);
+        const insertSkin=b.y1-center-d.jointInsertDiameter/2;
+        solid.delete();results.push({housing,extra,blend,blendSize,values,errors,pocketSkin,insertSkin,skin:d.jointSkin,edge:edge==='square'?0:Math.min(d.frontEdgeSize,d.housingWall/2),closed:drawerMeshIsClosed(mesh)});
+      }
+      return results;
+    });
+    for (const r of results) {
+      t.ok(r.closed);
+      if(r.blend!=='off') t.ok(r.blendSize>0,`${r.blend} blend is active`);
+      for (const [name,value] of Object.entries(r.values)) t.ok(value<1e-8,`${r.housing}, extra ${r.extra}, ${name} is centered`);
+      for (const error of r.errors) t.near(error,0,.01,`${r.housing}, extra ${r.extra}, hole axis`);
+      t.ok(r.pocketSkin>.00006 && r.insertSkin>=r.skin+r.edge-1e-5,'pocket and insert retain surrounding skin');
+    }
+  },
   'rear joints cut closed housings without moving magnets': async t => {
     await t.open();
     const results=await t.eval(async()=>{
@@ -14,7 +63,7 @@ export const tests = {
         const dims=drawerDimensions(d), layout=drawerJointLayout(d,dims), model=await buildDrawerSystem(doc);
         const meshes=model.meshes.filter(m=>m.role==='housing'), mesh=meshes[0], b=meshBounds([mesh]);
         validatePrintableMeshes(meshes);
-        const y=b.y1-d.housingRearWall+d.jointSkin+Math.max(d.jointInsertDiameter,d.jointHeadDiameter)/2;
+        const y=(b.y1+b.y1-d.housingRearWall+d.jointSkin)/2;
         const offset=layout.offsetZ, engine=await drawerManifold(), solid=drawerMeshToSolid(engine,mesh);
         const volumeAt=point=>{
           const cube=engine.Manifold.cube([.1,.1,.1]), box=cube.translate(point), intersection=solid.intersect(box);
@@ -67,6 +116,25 @@ export const tests = {
     t.near(await t.eval(()=>L.drawers.jointPilotDiameter),5.2,.001,'invalid pilot is rejected');
     const exported=await t.eval(async()=>{const file=await exportDrawers('stl','all');return file&&{name:file.name,size:file.blob.size};});
     t.ok(exported && exported.name.endsWith('.stl') && exported.size>84,'jointed assembly exports as STL');
+  },
+  'opening older screw-joint settings preserves the selected depth': async t => {
+    await t.open();
+    const results=await t.eval(()=>{
+      return ['housing','assembly'].map(driver=>{
+        const doc=drawerDefaults(),d=doc.drawers;
+        Object.assign(d,{jointEnabled:true,depthDriver:driver,frontEdge:'square',autoEdges:false});
+        d.housingRearWall=2*d.jointSkin+Math.max(d.jointInsertDiameter,d.jointHeadDiameter)/2+d.jointInsertDiameter/2;
+        syncDrawerDepth(d);
+        const selected=driver==='housing'?d.housingDepth:d.assemblyDepth,oldWall=d.housingRearWall;
+        const saved=normalizeDrawerSystem(doc).drawers;
+        validateDrawerSystem(saved);
+        return {driver,selected,after:driver==='housing'?saved.housingDepth:saved.assemblyDepth,oldWall,newWall:saved.housingRearWall};
+      });
+    });
+    for (const r of results) {
+      t.near(r.after,r.selected,.001,r.driver+' depth remains fixed');
+      t.ok(r.newWall>r.oldWall,'older rear wall grows for centered joints');
+    }
   },
   'dowels cut complementary blind holes in both housing styles': async t => {
     await t.open();
@@ -216,5 +284,6 @@ export const tests = {
 };
 
 function drawerJointRearMinimumValue(d) {
-  return Math.ceil((2*d.jointSkin+Math.max(d.jointInsertDiameter,d.jointHeadDiameter)/2+d.jointInsertDiameter/2)*100)/100;
+  const edge=d.frontEdge==='square'?0:Math.min(d.frontEdgeSize,d.housingWall/2);
+  return Math.ceil(Math.max(d.jointHeadDiameter+d.jointSkin,d.jointInsertDiameter+3*d.jointSkin+2*edge)*100)/100;
 }

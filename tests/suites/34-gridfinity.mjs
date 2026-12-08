@@ -103,7 +103,7 @@ export const tests = {
       const engine=await drawerManifold(), solid=drawerMeshToSolid(engine,shell), pin=drawerMeshToSolid(engine,peg);
       const moved=pin.translate([0,-drawerStopLayout(d,dims).maxOpening-0.5,0]), hit=solid.intersect(moved);
       const contact=hit.volume();
-      const y=dims.moduleD-d.housingRearWall+d.jointSkin+Math.max(d.jointInsertDiameter,d.jointHeadDiameter)/2;
+      const y=dims.moduleD-(d.housingRearWall-d.jointSkin)/2;
       const cube=engine.Manifold.cube([.1,.1,.1]), sample=cube.translate([.95,y-.05,layout.offsetZ-.05]);
       const joint=solid.intersect(sample), jointVolume=joint.volume();
       joint.delete(); sample.delete(); cube.delete(); hit.delete(); moved.delete(); pin.delete(); solid.delete();

@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.38.1": {
+      "reason": "The existing housing-joint screenshot should show the centered screw-pocket hole.",
+      "screenshots": ["drawer-housing-joints"]
+    },
     "0.38.0": {
       "reason": "Dowel and pointed pocket controls and geometry change the housing assembly workflow.",
       "screenshots": ["drawer-housing-joints"]

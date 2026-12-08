@@ -81,9 +81,9 @@ function drawerDefaults(source = null) {
 }
 function newDrawerSystem(source = null) { return drawerDefaults(source); }
 function drawerJointRearMinimum(d) {
-  const radius = Math.max(Number(d.jointInsertDiameter), Number(d.jointHeadDiameter)) / 2;
+  const skin = Number(d.jointSkin);
   const edge = d.frontEdge==='square' ? 0 : Math.min(Number(d.frontEdgeSize),Number(d.housingWall)/2);
-  return Math.ceil((2 * Number(d.jointSkin) + radius + Number(d.jointInsertDiameter) / 2 + edge) * 100) / 100;
+  return Math.ceil(Math.max(Number(d.jointHeadDiameter)+skin, Number(d.jointInsertDiameter)+3*skin+2*edge) * 100) / 100;
 }
 function drawerDowelDiameter(d, kind) {
   return kind==='press' ? Number(d.dowelDiameter)-Number(d.dowelPressUndersize) : Number(d.dowelDiameter)+Number(d.dowelSlipOversize);
@@ -198,7 +198,7 @@ function drawerJointBlendSize(d,dims,layout) {
   if (!d.jointEnabled || d.jointBlend==='off' || !slots.length) return 0;
   const width=d.housing==='single'?dims.housingW:dims.moduleW, height=d.housing==='single'?dims.housingH:dims.moduleH;
   const skin=Number(d.jointSkin), magnets=drawerJointMagnetBoxes(d,dims);
-  const bottom=d.jointSkin+Math.max(d.jointInsertDiameter,d.jointHeadDiameter)/2-d.jointHeadDiameter/2;
+  const bottom=d.jointSkin;
   if (d.jointPocketLength<=d.jointHeadDiameter) return 0;
   const overlaps=(a,b)=>a.x0 < b.x1+skin && a.x1+skin > b.x0 && a.z0 < b.z1+skin && a.z1+skin > b.z0;
   const safe=size=>{
@@ -556,7 +556,7 @@ function drawerProps() {
     ${field('Screw clearance diameter (mm)','jointScrewClearance')}${field('Screw head clearance diameter (mm)','jointHeadDiameter')}${field('Material beneath screw head (mm)','jointGrip')}${field('Minimum surrounding material (mm)','jointSkin')}
     ${field('Tool pocket length (mm)','jointPocketLength')}${field('Tool pocket width (mm)','jointPocketWidth')}${select('Pocket edge blend','jointBlend',[['off','Off'],['round','Rounded'],['chamfer','Chamfered']])}${field('Horizontal corner offset (mm)','jointOffsetX')}${field('Vertical corner offset (mm)','jointOffsetZ')}
     <div class="note">Screw length: ${r2(d.jointGrip+3)}–${r2(d.jointGrip+d.jointInsertLength+d.jointPilotExtra)} mm, measured under the head, for touching housings. Allow at least 3 mm engagement and avoid bottoming in the pilot. Verify with your hardware.</div>
-    <div class="note">Two joints per enabled side. Rear-open pockets require a compact right-angle driver. Offsets may increase automatically to avoid magnets and other joints. Use matching settings for identical housings; test-print the insert and tool pocket before production.</div>` : ''}
+    <div class="note">Two joints per enabled side. Rear-open pockets require a compact right-angle driver. Offsets may increase automatically to avoid magnets and other joints. Use matching settings for identical housings; test-print the insert and tool pocket before production. Screw or dowel holes may not align with jointed housings printed before version 0.38.1.</div>` : ''}
     </div>
   <div class="pgrp"><h4>Housing dowels</h4>${field('Enable dowels','dowelEnabled','bool')}
     ${d.dowelEnabled ? `${['Left','Right','Bottom','Top'].map(side=>select(side+' side','dowel'+side,[['none','None'],['press','Press fit'],['slip','Slip fit']])).join('')}
@@ -1711,7 +1711,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
   if (jointLayout) {
     const blendSize=drawerJointBlendSize(d,dims,jointLayout);
     for (const mesh of model.meshes.filter(mesh=>mesh.role==='housing')) await cutDrawerJoints(mesh,d,jointLayout,blendSize);
-    if (d.jointEnabled) model.info.assembly+=` Heat-set inserts into the side pilots and use a compact right-angle driver in the rear pockets. Screw length under the head: ${r2(d.jointGrip+3)} to ${r2(d.jointGrip+d.jointInsertLength+d.jointPilotExtra)} mm for touching housings; test fit before use.`;
+    if (d.jointEnabled) model.info.assembly+=` Heat-set inserts into the side pilots and use a compact right-angle driver in the rear pockets. Screw length under the head: ${r2(d.jointGrip+3)} to ${r2(d.jointGrip+d.jointInsertLength+d.jointPilotExtra)} mm for touching housings; test fit before use. Screw or dowel holes may not align with jointed housings printed before version 0.38.1.`;
     if (d.jointEnabled && d.jointBlend!=='off' && jointLayout.features.some(f=>f.kind==='slot') && !blendSize)
       model.warnings.push('No common pocket blend fits the conservative clearance limits; all screw pockets remain unblended.');
     if (d.dowelEnabled) model.info.assembly+=' Press pins halfway into the press-fit holes and insert the other halves into the slip-fit holes. Dowels provide alignment, not positive retention; test the fits before use.';
@@ -1803,7 +1803,8 @@ async function cutDrawerJoints(mesh, d, layout, blendSize=0) {
     for (const feature of layout.features) {
       const {side,kind,position}=feature;
       const dowel=kind==='press'||kind==='slip';
-      const y=b.y1-d.housingRearWall+d.jointSkin+(dowel?Math.max(d.dowelDiameter,drawerDowelDiameter(d,'slip')):Math.max(d.jointInsertDiameter,d.jointHeadDiameter))/2;
+      const bottom=b.y1-d.housingRearWall+d.jointSkin;
+      const y=dowel?bottom+Math.max(d.dowelDiameter,drawerDowelDiameter(d,'slip'))/2:(bottom+b.y1)/2;
       const length=dowel?d.dowelLength/2+(kind==='slip'?d.dowelSlipExtra:0):kind==='insert'?d.jointInsertLength+d.jointPilotExtra:d.jointGrip;
       const radius=(dowel?drawerDowelDiameter(d,kind):kind==='insert'?d.jointPilotDiameter:d.jointScrewClearance)/2;
       const vertical=side==='Left'||side==='Right', positive=side==='Left'||side==='Bottom';
@@ -1814,7 +1815,7 @@ async function cutDrawerJoints(mesh, d, layout, blendSize=0) {
         [b.x0+position,y,positive?b.z0-eps:b.z1+eps];
       tools.push(keep(rotated.translate(point)));
       if (kind==='slot') {
-        const half=d.jointPocketWidth/2, bottom=y-d.jointHeadDiameter/2;
+        const half=d.jointPocketWidth/2;
         const start=d.jointGrip, end=start+d.jointPocketLength;
         if (blendSize>0) {
           const taper=Math.min(half,d.jointPocketLength-d.jointHeadDiameter);

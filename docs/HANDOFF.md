@@ -1,5 +1,13 @@
 # ManaWorks Forge handoff
 
+## Centered screw-pocket holes in 0.38.1
+
+The screw bore is centered between the inner pocket edge and the rear opening;
+insert pilots use the same axis. The minimum rear wall increases as needed to
+preserve insert and pocket material. Existing depth-driver behavior is retained.
+Screw or dowel holes may not align with jointed housings printed before 0.38.1;
+test fit or reprint matching housings. Physical fit remains unverified.
+
 ## Housing dowels and pocket blends in 0.38.0
 
 Optional press/slip dowels support identical stacked or side-by-side housings,
