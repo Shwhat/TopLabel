@@ -12,11 +12,13 @@ export const tests = process.env.FORGE_EXPORT_CAPTURE ? {
         triangles:m.idx.length / 3, bounds:meshBounds([m]), topology:meshTopology(m) }));
       const standardStart = performance.now(), standard = await standard3MF(meshes, { bed:'h2d', name:'baseline' });
       const standardMs = performance.now() - standardStart;
+      const groupedStart = performance.now(), grouped = await standardAssembly3MF([{name:'baseline', meshes}], { bed:'h2d', name:'baseline' });
+      const groupedMs = performance.now() - groupedStart;
       const bambuStart = performance.now(), bambu = await bambu3MF(meshes, { bed:'h2d', name:'baseline', colors:true });
       return { generationMs, stats, standardMs, standardBytes:standard.size,
-        bambuMs:performance.now() - bambuStart, bambuBytes:bambu.size };
+        groupedMs, groupedBytes:grouped.size, bambuMs:performance.now() - bambuStart, bambuBytes:bambu.size };
     });
-    for (const fmt of ['3mf', 'bambu']) {
+    for (const fmt of ['3mf', '3mfasm', 'bambu']) {
       const file = await t.download(() => t.eval(fmt => exportLabel(fmt), fmt));
       fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, fmt + '.3mf'), file.bytes, { flag:'wx' });
     }
@@ -72,7 +74,10 @@ export const tests = process.env.FORGE_EXPORT_CAPTURE ? {
         });
         const exportStart = performance.now();
         const blob = await bambuProject(objects, { bedSize:{w:d.printer.width,h:d.printer.depth}, colors:true });
-        reports.push({ magnets, generationMs, prepMs, exportMs:performance.now()-exportStart, bytes:blob.size, stats });
+        const exportMs = performance.now()-exportStart, groupedStart = performance.now();
+        const grouped = await standardAssembly3MF(objects, { bedSize:{w:d.printer.width,h:d.printer.depth} });
+        reports.push({ magnets, generationMs, prepMs, exportMs, bytes:blob.size,
+          groupedMs:performance.now()-groupedStart, groupedBytes:grouped.size, stats });
       }
       return reports;
     });
@@ -81,7 +86,31 @@ export const tests = process.env.FORGE_EXPORT_CAPTURE ? {
     await t.act('newDrawers');
     await t.prop('drawers.columns', 1);
     await t.prop('drawers.labelMode', 'none');
-    const file = await t.download(() => t.eval(() => exportDrawers('bambu')));
-    fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'drawer-bambu.3mf'), file.bytes, { flag:'wx' });
+    const precision = await t.eval(async () => {
+      const groups = await Promise.all(drawerExportGroups(MODEL).map(drawerFuseGroup));
+      const zero = (m, shift, convert) => {
+        const p = Array.from(m.pos, (v, i) => convert(v + shift[i % 3]));
+        let count = 0;
+        for (let i = 0; i < m.idx.length; i += 3) {
+          const a=m.idx[i]*3, b=m.idx[i+1]*3, c=m.idx[i+2]*3;
+          const ux=p[b]-p[a], uy=p[b+1]-p[a+1], uz=p[b+2]-p[a+2];
+          const vx=p[c]-p[a], vy=p[c+1]-p[a+1], vz=p[c+2]-p[a+2];
+          if (uy*vz-uz*vy === 0 && uz*vx-ux*vz === 0 && ux*vy-uy*vx === 0) count++;
+        }
+        return count;
+      };
+      return groups.flatMap(group => {
+        const meshes = group.meshes.map(drawerPrintMesh), b = meshBounds(meshes);
+        const shift = [-(b.x0+b.x1)/2, -(b.y0+b.y1)/2, -b.z0];
+        return meshes.map(m => ({ name:m.name, source:zero(m,[0,0,0],v=>v),
+          sixDecimals:zero(m,shift,v=>Number(f6(v))), exactText:zero(m,shift,v=>v),
+          exactTextFloat32:zero(m,shift,Math.fround) }));
+      });
+    });
+    console.log('        EXPORT_PRECISION ' + JSON.stringify(precision));
+    for (const fmt of ['3mfasm', 'bambu']) {
+      const file = await t.download(() => t.eval(fmt => exportDrawers(fmt), fmt));
+      fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'drawer-' + fmt + '.3mf'), file.bytes, { flag:'wx' });
+    }
   },
 } : {};

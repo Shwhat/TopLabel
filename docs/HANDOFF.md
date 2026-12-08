@@ -1,5 +1,19 @@
 # ManaWorks Forge handoff
 
+## Grouped standard 3MF in 0.39.0
+
+The new default for fresh preferences and batch projects writes core assemblies,
+colors and model placement without slicer project profiles. Existing saved
+format choices remain. The 3MF serializer now preserves available vertex
+precision. Bambu Studio 2.9.1.70 and OrcaSlicer 2.5.3 CLI imported a tested
+grouped label as one filament and lost names or assignments. PrusaSlicer 2.9.7
+CLI split the assembly and, by default, moved raised parts to the bed. Verify
+all imported part alignment, including height. Additional beds are model
+coordinates, not slicer plates. Fresh project exports now identify Forge as
+their creator and imported in Bambu and Orca CLI samples that previously
+failed. GUI behavior is not verified. Existing mesh degeneracies and overlaps, performance work and
+physical testing remain open in the [export tracker](IMPLEMENTATION_PROGRESS.md).
+
 ## Export warning in 0.38.3
 
 The Export dialog and About guide now disclose that project colors include

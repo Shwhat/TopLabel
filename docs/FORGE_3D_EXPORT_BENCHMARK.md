@@ -20,13 +20,12 @@ New-Item -ItemType Directory -Path $env:FORGE_EXPORT_CAPTURE
 npm test -- 32-export-baseline
 ```
 
-The opt-in suite refuses to overwrite the four captured 3MF files. It builds
+The opt-in suite refuses to overwrite the six captured 3MF files. It builds
 the fixture NEO label, one default drawer and one drawer with two magnets,
 prints individual mesh statistics, and also creates a test-only neutral
-assembly candidate. It also captures the actual Bambu export for a
-one-column drawer without a label. The candidate is not an application
-export option. The drawer timing measurements omit the production packing
-and thumbnail steps.
+assembly candidate. It also captures actual grouped standard and Bambu exports
+for a one-column drawer without a label. The drawer timing measurements omit
+the production packing and thumbnail steps.
 
 One local run on Windows 10.0.26300, Intel Core i9-10900K, Node 24.18.0,
 Go 1.24.0 and headless Chromium/SwiftShader produced:
@@ -99,7 +98,132 @@ run. The result reported 21,496 triangles, 0.554 seconds slicing time,
 project did not preserve the original part names or demonstrate the desired
 two filament assignments. The two trials have different layouts, so their
 times and material estimates are **not comparable** and do not establish
-print-time savings. The candidate is not a validated replacement.
+print-time savings.
+
+## Grouped standard implementation
+
+Version 0.39.0 adds a core-only grouped export for new preferences. A second
+single run under the same local environment measured the following serializer
+outputs, excluding thumbnails, production packing and download time. These
+single observations do not establish a performance improvement:
+
+| Sample | Generation / preparation | Grouped 3MF serialization / size | Existing Bambu serialization / size | Triangles / vertices | Exact zero-area triangles |
+| --- | --- | --- | --- | --- | --- |
+| NEO label | 28.8 ms / not separately timed | 31.8 ms / 200,957 bytes | 32.2 ms / 201,792 bytes | 21,496 / 10,780 | Not measured |
+| One drawer, no magnets | 364.5 ms / 36.4 ms | 21.9 ms / 139,422 bytes | 27.9 ms / 142,098 bytes | 13,864 / 6,568 | 214 |
+| One drawer, two magnets | 93.2 ms / 26.8 ms | 19.7 ms / 140,116 bytes | 22.9 ms / 142,669 bytes | 13,912 / 6,600 | 214 |
+
+The actual 0.39.0 grouped label sliced in Bambu Studio 2.9.1.70 CLI with
+explicit P2S profiles and `--arrange 0`: 21,496 triangles, 528 ms reported
+slicing, 1,821.03 seconds estimated total time, and 17.22 g. The actual
+one-column drawer without a label used `--arrange 1` because its original
+placement did not fit the selected smaller P2S bed; it reported 13,784
+triangles, 3,706 ms slicing, 31,478.28 seconds estimated total and 396.80 g.
+Both used only one filament despite explicitly supplying two filament colors
+and profiles. Names and assignments must be checked and corrected in the
+slicer. These are not verified assembled multi-color print estimates or valid
+before/after physical-print comparisons.
+
+The fresh grouped label, grouped drawer and previous one-object-per-part
+label model XML passed the published 3MF Core 1.4 XSD from
+[3MF Consortium revision 997b385](https://github.com/3MFConsortium/spec_core/blob/997b385e06f3181cf9aae0c578e0b45ccd48ccb2/3MF%20Core%20Specification.md).
+The downloaded specification blob was `8bd3d83575ba53b80aa0d83d16c0c7d37c5a3523`.
+For local lxml validation, `maxOccurs="2147483647"` was replaced with
+`unbounded` because libxml2 rejected that large occurrence limit, and the XML
+namespace schema was loaded locally. This checks XSD structure, not the
+package relationships, mesh validity or slicer interoperability.
+
+A separate test-only core assembly with Bambu part and plate metadata but no
+project settings, using the same two explicit CLI colors and profiles, sliced
+with two filaments and three changes; its round trip retained the part names
+and extruder numbers. This supports investigating explicit slicer-specific
+output but does not demonstrate GUI profile preservation or other slicers.
+The default production export does not contain that metadata.
+
+The original fresh 0.39.0 Bambu-compatible label and drawer projects, after
+the vertex-precision change but before the project-identity correction,
+both exited `0xc0000005` in Bambu Studio 2.9.1.70 CLI and `-24` in
+OrcaSlicer 2.5.3 CLI. Test-only copies changed the claimed `Application`
+from Bambu Studio to Forge and removed `BambuStudio:3mfVersion` in both
+model files; both slicers then returned zero for both files. Fresh production
+exports with that correction also returned zero in both CLIs and retained
+the label part names and slots 1/2/2. The drawer retained its object names,
+housing slot 8 and body/handle slot 1; single-part housing assignment appeared
+on the object rather than its part after round trip. This isolates the
+combined marker change for these samples, not which individual marker caused
+the failures. Project colors still include PLA types when selected. The CLI
+results do not verify GUI imports or profile preservation.
+
+With two distinct full PLA profiles, the same test-only Bambu-metadata
+candidate retained the official example at 220 C and a synthetic profile
+named `Test PLA 235 @BBL P2S` with 235 C nozzle settings through the CLI
+round trip. This controlled result is not a GUI profile-preservation test.
+
+Portable OrcaSlicer 2.5.3 CLI imported and round-tripped the grouped label
+and drawer; with `--arrange 0`, label build placement was retained but part
+names and extruder assignments were not. Its default imported project used
+one filament; an explicitly supplied pair of distinct test profiles still
+sliced the label with only filament 1, reporting 1,998 seconds and 17.09 g.
+The Bambu example profiles initially failed because of inherited system
+presets. Isolated test copies with `inherits` removed and `from: user`
+succeeded. This is not a GUI test or an assembled multicolor benchmark.
+
+PrusaSlicer 2.9.7 CLI imported the grouped label and drawer with
+`--export-3mf --dont-arrange`, but separated the label's parts. Its default
+`--ensure-on-bed` moved Symbol and Text from Z 1.5 to 3.0 mm down to Z 0 to
+1.5 mm. With `--no-ensure-on-bed --dont-arrange`, their original Z placement
+and part names survived the round trip. CLI `--info` reported manifold even
+for the drawer with known exact zero-area triangles. GUI behavior is not
+established by these tests.
+
+## Vertex precision correction
+
+The previous 3MF serializer rounded every shifted vertex to six decimal
+places. A synthetic closed tetrahedron with a Float32 edge of approximately
+0.0000001 mm collapsed to zero width; a regression now verifies its width
+and nonzero volume in both grouped standard and Bambu 3MF. Version 0.39.0
+serializes the shifted JavaScript number without decimal truncation. It does
+not alter design parameters or remove source triangles.
+
+For the same actual one-column drawer without a label, the opt-in benchmark
+compared the exact source positions with the six-decimal and full-precision
+shifted positions. The housing had 2 exact zero-area triangles in all three
+representations, the body had 0, and the handle had 212, 224 and 212
+respectively. Recasting the full-precision shifted handle to Float32 produced
+220 zero-area triangles, so downstream numeric conversion can still lose
+precision. Actual downloaded grouped XML independently had the same counts
+before and after the change. The fix does not repair the 214 source
+degeneracies or the handle/body overlap.
+
+One before/after run on the environment above measured grouped label
+serialization at 30.6/32.6 ms and 200,957/225,313 bytes, and the no-magnet
+drawer at 21.4/22.8 ms and 139,422/173,257 bytes. These are single samples,
+not stable speed estimates; more precise text increases file size. The
+captured production grouped label grew from 201,018 to 225,361 bytes and
+the captured drawer from 138,719 to 172,389 bytes. Counts were unchanged.
+The exported triangle indices were identical. The largest coordinate change
+was under 0.0000005 mm; signed-volume differences ranged from approximately
+0.0000025 to 0.00043 cubic mm across the six sampled meshes. These differences
+reflect removing rounding rather than a design change. Full-precision label,
+drawer and separate-part core model XML passed
+the same modified XSD check described above. Bambu Studio 2.9.1.70,
+OrcaSlicer 2.5.3 and PrusaSlicer 2.9.7 CLI each round-tripped the
+full-precision grouped label; this does not establish GUI behavior or
+preservation of the assembly and assignments.
+
+For a matched slicing comparison, the same actual pre- and post-precision
+grouped files were sliced with Bambu Studio 2.9.1.70 and the same explicit
+P2S machine, 0.20 mm process and PLA profile described above. With
+`--arrange 0`, the label reported 21,496 triangles in both runs, 547/574 ms
+of slicing, 1,821.03/1,821.03 seconds estimated total print time and
+17.21965/17.21965 g. The drawer used `--arrange 1` for the smaller P2S
+bed and reported 13,784 triangles, 3,957/3,857 ms slicing,
+31,478.62/31,437.52 seconds estimated total and 396.79877/396.79868 g.
+A second drawer run reported 4,181/3,993 ms and 31,478.47/31,435.33 seconds.
+The trial ran while the browser suite was active, uses one filament rather
+than verified intended multicolor assignments, and does not establish a
+physical print-time improvement. Mesh count, computational slicing time and
+estimated physical print time are separate measurements.
 
 ## Design-level manufacturing opportunities
 

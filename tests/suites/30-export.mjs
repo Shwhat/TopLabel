@@ -17,10 +17,13 @@ else:
     for n in z.namelist():
         if n.endswith('.model'):
             r = ET.fromstring(z.read(n))
+            out.setdefault('modelMetadata', {})[n] = [[m.get('name'), m.text] for m in r.findall(NS + 'metadata')]
             if n == '3D/3dmodel.model':
                 out['unit'] = r.get('unit')
                 out['materials'] = [[b.get('name'), b.get('displaycolor')] for b in r.iter(NS + 'base')]
                 out['items'] = [[i.get('objectid'), i.get('transform')] for i in r.iter(NS + 'item')]
+                out['assemblies'] = [[o.get('id'), o.get('name'), [c.get('objectid') for c in o.find(NS + 'components')]]
+                    for o in r.iter(NS + 'object') if o.find(NS + 'components') is not None]
             for o in r.iter(NS + 'object'):
                 m = o.find(NS + 'mesh')
                 if m is None: continue
@@ -60,6 +63,10 @@ export const tests = {
     const r = inspect(t, d);
     t.eq(r.files, ['3D/3dmodel.model', '3D/Objects/object_1.model', '3D/_rels/3dmodel.model.rels', 'Metadata/model_settings.config', 'Metadata/plate_1.png', 'Metadata/project_settings.config', '[Content_Types].xml', '_rels/.rels']);
     t.eq(r.parts, [['Base', '1'], ['Symbol', '2'], ['Text', '2']]);
+    t.ok(r.modelMetadata['3D/3dmodel.model'].some(([key, value]) => key === 'Application' && value.startsWith('ManaWorks Forge')),
+      'project identifies its actual creator');
+    t.ok(Object.values(r.modelMetadata).every(entries => entries.every(([key]) => key !== 'BambuStudio:3mfVersion')),
+      'project does not claim a native Bambu file version');
     t.eq(r.objects.map(o => o.open_edges), [0, 0, 0], 'closed meshes');
     t.eq(r.item, '1 0 0 0 1 0 0 0 1 175 160 1.5', 'centred on the H2D bed, resting on it');
     t.eq(r.objects.map(o => [o.zmin, o.zmax]), [[-1.5, 0.5], [0, 1.5], [0, 1.5]]);
@@ -68,6 +75,7 @@ export const tests = {
   'Export dialog: format, bed, colors, file name pattern are used and remembered': async t => {
     await t.open(); await t.pickSet('NEO');
     await t.key('Control+e');
+    await t.page.selectOption('#dlg select[name=fmt]', 'bambu');
     await t.page.selectOption('#dlg select[name=bed]', 'a1mini');
     await t.page.uncheck('#dlg input[name=colors]');
     await t.page.fill('#dlg input[name=pattern]', '{name} {rarity}');
@@ -76,7 +84,7 @@ export const tests = {
     const r = inspect(t, d);
     t.ok(!r.files.includes('Metadata/project_settings.config'), 'no filament colors');
     t.ok(r.item.includes(' 90 90 '), 'centred on the A1 mini bed');
-    t.eq(await t.eval(() => [PREFS.bed, PREFS.colors3mf, PREFS.namePattern]), ['a1mini', false, '{name} {rarity}']);
+    t.eq(await t.eval(() => [PREFS.exportFmt, PREFS.bed, PREFS.colors3mf, PREFS.namePattern]), ['bambu', 'a1mini', false, '{name} {rarity}']);
   },
   'label and drawer export dialogs disclose project filament types': async t => {
     await t.open();
@@ -85,9 +93,96 @@ export const tests = {
       await t.menu('export', 'exportDlg');
       const text = await t.page.locator('#dlg').innerText();
       t.ok(text.includes('With Bambu 3MF colors enabled, the project includes PLA filament types.'), kind + ' warns about PLA metadata');
-      t.ok(text.includes('Check printer, process, filament assignments and part placement'), kind + ' requests slicer verification');
+      t.ok(text.includes('split assemblies or move raised parts onto the bed'), kind + ' warns about changed placement');
+      t.ok(text.includes('part alignment, including height'), kind + ' requests slicer verification');
       await t.page.locator('#dlgbtns').getByText('Cancel').click();
     }
+  },
+  'default grouped 3MF preserves label geometry and core material assignments': async t => {
+    await t.open(); await t.pickSet('BLB'); await t.prop('symbol.slot', 5);
+    t.eq(await t.eval(() => PREFS_DEFAULT.exportFmt), '3mfasm');
+    const grouped = inspect(t, await t.download(() => t.eval(() => exportLabel('3mfasm'))));
+    const parts = inspect(t, await t.download(() => t.eval(() => exportLabel('3mf'))));
+    t.eq(grouped.files, ['3D/3dmodel.model', '[Content_Types].xml', '_rels/.rels']);
+    t.eq(grouped.unit, 'millimeter');
+    t.eq(grouped.materials, parts.materials);
+    t.eq(grouped.objects, parts.objects, 'same mesh positions, dimensions, volume and materials');
+    t.eq(grouped.assemblies.length, 1);
+    t.eq(grouped.assemblies[0][2], grouped.objects.map(o => o.id), 'all named parts belong to the assembly');
+    t.eq(grouped.items, [[grouped.assemblies[0][0], '1 0 0 0 1 0 0 0 1 175 160 0']]);
+  },
+  '3MF serialization preserves distinct closely spaced mesh vertices': async t => {
+    await t.open();
+    const expected = await t.eval(() => new Float32Array([0.0000001])[0]);
+    for (const fmt of ['standard', 'bambu']) {
+      const file = await t.download(() => t.eval(async fmt => {
+        const mesh = { name:'Precision', slot:1, pos:new Float32Array([0,0,0, 0.0000001,0,0, 0,1,0, 0,0,1]),
+          idx:new Uint32Array([0,2,1, 0,1,3, 0,3,2, 1,2,3]) };
+        const blob = fmt === 'standard' ? await standardAssembly3MF([{name:'Precision', meshes:[mesh]}], {bed:'h2d'}) :
+          await bambu3MF([mesh], {bed:'h2d', colors:false});
+        download('precision-' + fmt + '.3mf', blob);
+      }, fmt));
+      const mesh = inspect(t, file).objects[0];
+      t.near(mesh.bounds[0][1] - mesh.bounds[0][0], expected, 1e-14, fmt + ' preserves the original extent');
+      t.ok(Math.abs(mesh.volume) > 0, fmt + ' preserves a nonzero solid');
+    }
+  },
+  'grouped drawer 3MF retains assemblies, printable shapes and material slots': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.prop('drawers.slotCount', 1); await t.prop('drawers.magnetCount', 2);
+    const expected = await t.eval(async () => {
+      const groups = await Promise.all(drawerExportGroups(MODEL).map(drawerFuseGroup));
+      return groups.map(g => ({ name:g.name, parts:g.meshes.map(m => {
+        const p = drawerPrintMesh(m), b = meshBounds([p]);
+        let volume = 0;
+        for (let k = 0; k < p.idx.length; k += 3) {
+          const a = p.idx[k]*3, b = p.idx[k+1]*3, c = p.idx[k+2]*3, v = p.pos;
+          volume += (v[a]*(v[b+1]*v[c+2]-v[b+2]*v[c+1]) +
+            v[a+1]*(v[b+2]*v[c]-v[b]*v[c+2]) + v[a+2]*(v[b]*v[c+1]-v[b+1]*v[c])) / 6;
+        }
+        return { name:p.name, triangles:p.idx.length / 3, extents:[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0],
+          volume, material:[slotName(p.slot),slotColor(p.slot).toUpperCase()+'FF'] };
+      }) }));
+    });
+    const r = inspect(t, await t.download(() => t.eval(() => exportDrawers('3mfasm'))));
+    t.eq(r.files, ['3D/3dmodel.model', '[Content_Types].xml', '_rels/.rels']);
+    t.eq(r.unit, 'millimeter');
+    t.eq(r.assemblies.length, expected.length);
+    t.eq(r.items.map(i => i[0]), r.assemblies.map(a => a[0]));
+    expected.forEach((g, i) => {
+      const a = r.assemblies[i];
+      t.eq(a[1], g.name);
+      t.eq(a[2].length, g.parts.length);
+      g.parts.forEach((p, j) => {
+        const o = r.objects.find(x => x.id === a[2][j]);
+        t.ok(!!o, 'component references a mesh');
+        t.eq([o.name, o.tris, r.materials[Number(o.pid)]], [p.name, p.triangles, p.material]);
+        for (let axis = 0; axis < 3; axis++)
+          t.near(o.bounds[axis][1] - o.bounds[axis][0], p.extents[axis], 0.00005, p.name + ' extent');
+        t.near(o.volume, p.volume, 0.1, p.name + ' volume');
+      });
+    });
+  },
+  'batch defaults to core assemblies without slicer project settings': async t => {
+    await t.open(); await t.pickSet('NEO');
+    await t.eval(() => { delete PREFS.batchMode; });
+    await t.act('batchDlg');
+    t.eq(await t.page.inputValue('#dlg select[name=mode]'), 'standard');
+    await t.page.check('#bxlist input[value="set:BLB"]');
+    const r = inspect(t, await t.download(() => t.page.click('#dlgbtns .primary')));
+    t.eq(r.files, ['3D/3dmodel.model', '[Content_Types].xml', '_rels/.rels']);
+    t.eq(r.assemblies.map(a => a[1]), ['BLB Bloomburrow', 'NEO Kamigawa: Neon Dynasty']);
+    t.eq(r.items.map(i => i[0]), r.assemblies.map(a => a[0]));
+    t.ok(r.assemblies.every(a => a[2].length > 1), 'each item retains its parts');
+    t.ok(r.items[0][1] !== r.items[1][1], 'each item has its own placement');
+    await t.act('batchDlg');
+    await t.page.selectOption('#dlg select[name=plates]', 'plates');
+    for (const code of ['BLB', 'LTR']) await t.page.check(`#bxlist input[value="set:${code}"]`);
+    const multiple = inspect(t, await t.download(() => t.page.click('#dlgbtns .primary')));
+    t.eq(multiple.items.map(item => item[1]), [
+      '1 0 0 0 1 0 0 0 1 175 160 0', '1 0 0 0 1 0 0 0 1 595 160 0',
+      '1 0 0 0 1 0 0 0 1 175 -224 0'
+    ], 'bed positions remain distinct without slicer plate metadata');
   },
   'standard 3MF: one colored object per part': async t => {
     await t.open(); await t.pickSet('BLB'); await t.prop('symbol.slot', 5);

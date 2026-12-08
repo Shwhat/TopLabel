@@ -19,7 +19,7 @@ On a new server the symbol library downloads by itself when the server starts. T
 1. In the Sets panel, type part of a set name or code in the search box, for example `neo`.
 2. Click the set. The label is built in the work area: the symbol in the upper part and the set name and code below it.
 3. Adjust the label in the Properties panel, for example the rarity of the symbol or the size.
-4. Use the **Export** menu to download a Bambu 3MF project or an STL mesh.
+4. Use the **Export** menu to download a grouped standard 3MF, Bambu 3MF project or STL mesh. Check part alignment, including height, and filament assignments in the slicer.
 5. Select **Save** (Ctrl+S) and give the label a name to keep it in the Saved labels panel.
 
 ## Where things are

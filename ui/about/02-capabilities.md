@@ -107,7 +107,7 @@ This page lists what ManaWorks Forge does in the current version, followed by wh
 ### Export
 
 - Bambu Studio and OrcaSlicer 3MF project with part slot metadata, printer-bed placement and a preview image. With colors enabled it includes PLA filament types; check the imported profiles, parts and placement before printing.
-- Standard 3MF with one colored object per part.
+- Standard 3MF with grouped assemblies or one colored object per part, without slicer profiles. Slicers may split or move parts; check names, filament assignments and alignment including height.
 - STL as one combined mesh, or one STL per filament slot in a zip file.
 - OBJ and AMF with colors, SVG top view, DXF outlines and a PNG picture of the 3D preview.
 - Export many at once: sets, basic lands and watermarks together, built from the open label, a saved label or a divider shape, as one Bambu project with the labels packed onto plates or one plate per item, or a zip with one file per item.

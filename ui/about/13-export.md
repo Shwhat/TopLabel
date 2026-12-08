@@ -6,6 +6,7 @@ Export turns the open design into a file for the slicer, a drawing program or a 
 
 | Format | File | Contents |
 |---|---|---|
+| Standard 3MF, grouped assemblies | .3mf | Named assemblies and parts, core palette colors and placement without slicer profiles. Slicers may lose names or assignments, split assemblies or move raised parts to the bed. Check alignment, including height. Multiple beds are laid out in the model, not saved as slicer plates. |
 | Bambu Studio and OrcaSlicer project | .3mf | One object with one part per element (Base, Symbol or Symbol outline and Symbol fill, Text), slot metadata, bed placement and a preview image. Check imported assignments and profiles before printing. |
 | Standard 3MF, one object per part | .3mf | One object per part, each with its palette color and placement. Slicers may import, arrange or color these parts differently; check their alignment and filament assignments before printing. |
 | STL, one combined mesh | .stl | Every part in one binary STL. For single-color printing or for slicers without 3MF. |
@@ -22,22 +23,29 @@ Sizes are in millimetres. The label lies flat with its base on the bed and its t
 
 | Option | Default | Notes |
 |---|---|---|
-| Format | Bambu Studio and OrcaSlicer project | Remembered for the Export dialog |
+| Format | Standard 3MF, grouped assemblies | Remembered for the Export dialog. Existing saved choices remain in use. |
 | Printer bed | Bambu Lab H2D (350 x 320) | Where the 3MF places the label: Bambu Lab H2D, Bambu Lab X1, P1, P2, Bambu Lab A1, Bambu Lab A1 mini, Prusa MK4 |
 | Include filament colors in the Bambu 3MF | On | Writes palette colors and PLA filament types into the project. Turn off to omit this project-settings file; still check the slicer's active printer, process and filament profiles. |
 | File name | {code} - {name} | {code} is the set code, {name} the set name (or the label name), {rarity} the symbol rarity. Characters that cannot be in a file name are removed. |
 
 The options are kept per user.
 
-Bambu Studio 2.9.1.70's command-line importer crashed on a tested project
-export. GUI behavior and other versions were not established by that test.
-Confirm the file opens correctly and review the imported geometry, profiles
-and filament assignments before slicing. The standard 3MF avoids project
-settings but can import as separately arranged objects.
+Bambu Studio 2.9.1.70's command-line importer crashed on tested older project
+exports. Fresh 0.39.0 label and drawer project exports imported in its CLI
+and in OrcaSlicer 2.5.3 CLI. GUI behavior and other versions were not
+established by those tests. Confirm the file opens correctly and review the
+imported geometry, profiles and filament assignments before slicing. Grouped standard 3MF avoids project
+settings. In a Bambu Studio 2.9.1.70 CLI test it sliced the label as one
+filament and did not retain the original part names. OrcaSlicer 2.5.3 CLI
+also lost names and assignments. PrusaSlicer 2.9.7 CLI separated parts and
+its default moved raised parts to the bed. GUI import behavior remains
+unverified. Verify names, filament assignments and alignment in all three
+dimensions before slicing. The one-object-per-part format can also import as
+separately arranged objects.
 
 ## Drawer system export
 
-For a drawer system, choose **Entire system**, **Separate files for all pieces**, or one named assembly in the Export dialog. Printable exports include trays, housings, handles, labels and one project divider per drawer when grooves are enabled. Each drawer's label is a separate object, laid face up for printing, with its base, symbol and text as separate parts on their own filament slots. The Bambu 3MF groups connected pieces and places objects on printer plates using the configured width, depth and plate margin; other 3D formats lay out the parts in print orientation. Build height is used for printability checks, not plate placement.
+For a drawer system, choose **Entire system**, **Separate files for all pieces**, or one named assembly in the Export dialog. Printable exports include trays, housings, handles, labels and one project divider per drawer when grooves are enabled. Each drawer's label is a separate object, laid face up for printing. Grouped standard 3MF retains the parts and their core colors; check how the slicer imports and assigns them. Bambu 3MF uses project plate and slot metadata. Standard 3MF lays out additional beds in model coordinates rather than creating slicer plates. Both use the configured width, depth and plate margin. Build height is used for printability checks, not plate placement.
 
 Drawer SVG and DXF are wireframe projections of the current view, not dimensioned cutting outlines; a 3D perspective projection is not to scale. PNG captures the current 2D or 3D view. Hide parts in the preview to exclude them from these view exports; printable exports always include the selected assemblies.
 
@@ -50,7 +58,7 @@ Export many makes a copy of one design for every chosen set, basic land and wate
 | Option | Default | Notes |
 |---|---|---|
 | Build | The open label (or The open divider) | What each copy is made from: the open label or divider, any saved label (Saved label: name), or any divider shape, built in or saved (Divider: name). A divider shape used while a divider is open keeps that divider's layout and takes the shape's size, band, tab and pattern. A divider shape used while a label is open gives a divider with the Divider band layout and the label's colors, depth and text settings. |
-| Output | One Bambu Studio project (.3mf) | Or One file per item (.zip) |
+| Output | One standard 3MF with assemblies (.3mf) | Or One Bambu Studio project (.3mf), or One file per item (.zip). Existing saved choices remain in use. |
 | Plates in the project | Packed onto the printer bed | Packed: the labels are placed in rows from the top left of the bed, 4 mm apart and 5 mm from the edges, and a new plate starts when a plate is full. One plate per item: each label in the middle of its own plate. |
 | Format of the files | STL, one combined mesh | For One file per item: every format except the Bambu project and PNG |
 | Printer bed | As in the Export dialog | Bed size used for the plates |
@@ -59,7 +67,7 @@ Export many makes a copy of one design for every chosen set, basic land and wate
 | Choose all shown, Choose none | | Tick or clear the items shown on the tab shown |
 | Items chosen at the start | The open label's set, land or watermark | The count beside the buttons is the total over all three tabs |
 
-In the project, each label is one object named with its set code and name, or with the land or watermark name, with its parts on their filament slots, and the plates are laid out the way Bambu Studio lays them out. In the zip, each file is named with the File name pattern of the Export dialog. The status bar shows which item is being built. The open label is not changed. The choices, including Build and the tab shown, are kept per user; a saved label that was deleted falls back to the open label.
+In grouped standard 3MF, each label is a named assembly with core colors. Additional beds are laid out in the model, not saved as slicer plates; arrange the objects and assign filaments in the slicer. The Bambu project uses its own plate and slot metadata. In the zip, each file is named with the File name pattern of the Export dialog. The status bar shows which item is being built. The open label is not changed. The choices, including Build and the tab shown, are kept per user; a saved label that was deleted falls back to the open label.
 
 ## What the export contains
 
@@ -70,7 +78,7 @@ drawer body. **Export peg fit coupon (STL)** under Assembly > Drawer stops
 downloads a separate three-bore coupon and test peg; the coupon is not included
 in the assembly export. See [Dividers](/about/dividers) for fit and installation.
 
-The export uses the label as currently built, including parts hidden in the views. A label is rebuilt before export if a change is still being processed. Engraved elements are cut into the base and are not separate parts.
+The export uses the label as currently built, including parts hidden in the views. A label is rebuilt before export if a change is still being processed. Engraved elements are cut into the base and are not separate parts. Batch projects check indexed mesh edges and winding before saving; failures are reported in the status bar.
 
 ## Engineering drawing exports
 

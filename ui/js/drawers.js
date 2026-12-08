@@ -2237,7 +2237,7 @@ async function drawerViewPNG(transparent = false) {
     if(!blob) throw new Error('Could not create the PNG image.'); return blob;
   } finally { URL.revokeObjectURL(url); }
 }
-async function exportDrawers(fmt='bambu',scope='all',transparent=false) {
+async function exportDrawers(fmt='3mfasm',scope='all',transparent=false) {
   if(pendingBuild||building||!MODEL||MODEL.kind!=='drawers') await runBuild();
   if(pendingBuild){flash('Wait for the drawer preview to finish building before exporting.');return null;}
   if(!MODEL||!MODEL.meshes.length){flash(BUILD_ERR||'Nothing to export');return null;}
@@ -2259,6 +2259,7 @@ async function exportDrawers(fmt='bambu',scope='all',transparent=false) {
     const placements=packPlates(objects.map(o=>{const b=meshBounds(o.meshes);return{w:b.x1-b.x0,h:b.y1-b.y0};}),bed,2,L.drawers.printer.margin);
     objects.forEach((o,i)=>Object.assign(o,placements[i]));
     if(fmt==='bambu') return {name:name+'.3mf',blob:await bambuProject(objects,{bedSize:bed,name,colors:PREFS.colors3mf!==false,thumb:scope==='all'?await snapshotPNG():null})};
+    if(fmt==='3mfasm') return {name:name+'.3mf',blob:await standardAssembly3MF(objects,{bedSize:bed,name})};
     const meshes=objects.flatMap(o=>{
       const b=meshBounds(o.meshes),dx=o.x-(b.x0+b.x1)/2+o.plate*bed.w*1.2,dy=o.y-(b.y0+b.y1)/2,dz=-b.z0;
       return o.meshes.map(m=>{const pos=new Float32Array(m.pos);for(let i=0;i<pos.length;i+=3){pos[i]+=dx;pos[i+1]+=dy;pos[i+2]+=dz;}return Object.assign({},m,{pos});});

@@ -1,5 +1,18 @@
 # Release notes
 
+## 0.39.0 (2026-12-08): Grouped standard 3MF
+
+- Add a grouped standard 3MF without slicer profiles and make it the default
+  for new export preferences and batch projects. Existing saved choices remain.
+- Preserve 3MF mesh coordinate precision instead of rounding to six decimals.
+- Identify Bambu-compatible exports as Forge files instead of native Bambu
+  files; fresh sample projects imported in Bambu and Orca CLI tests.
+- Check batch project mesh topology and report export failures.
+- Check part names, filament assignments and alignment including height.
+  CLI imports can split assemblies, move raised parts or lose assignments.
+  Multiple beds are model positions, not slicer plates. GUI behavior remains
+  unverified.
+
 ## 0.38.3 (2026-12-08): Clarify export checks
 
 - Fixed: warn that project colors include PLA filament types and that slicer
