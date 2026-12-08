@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.35.0": {
+      "reason": "Independent anti-tip controls and flush recessed peg heads change the assembly workflow and preview.",
+      "screenshots": ["drawer-retention-stops", "drawer-antitip-settings"]
+    },
     "0.34.2": {
       "reason": "Retention and bore settings now remain visible with stops off so rejected enabling can be corrected.",
       "screenshots": ["drawer-retention-stops"]
@@ -49,6 +53,7 @@
     }
   },
   "items": [
+    {"id": "drawer-antitip-settings", "title": "Independent anti-tip guide settings", "group": "Drawer systems", "priority": "High", "capture": "Assembly with Anti-tip guides expanded, showing independent switch and projection, gap, setback and lead-in fields, with stops and flush peg heads visible separately. Use fixture data.", "file": "docs/assets/screenshots/drawer-antitip-settings.png"},
     {"id": "drawer-retention-stops", "title": "Removable drawer retention stops", "group": "Drawer systems", "priority": "High", "capture": "Assembly with Drawer stops expanded, retention and bore fields visible while pegs are off, then pegs enabled at 16 mm retention, housing translucent to show both blind tracks and rear pegs, drawer preview at its stop and separate peg export choices. Use fixture data.", "file": "docs/assets/screenshots/drawer-retention-stops.png"},
     {"id": "forge-workspace", "title": "Forge workspace", "group": "ManaWorks Forge", "priority": "High", "capture": "Branded desktop workspace in dark mode with the Arcane Core Ring in 2D and 3D.", "file": "docs/assets/screenshots/forge-workspace.png"},
     {"id": "forge-sign-in", "title": "Forge sign-in", "group": "ManaWorks Forge", "priority": "High", "capture": "Light theme at a narrow viewport with the Forge icon and sign-in form. Use an empty username and password.", "file": "docs/assets/screenshots/forge-sign-in.png"},

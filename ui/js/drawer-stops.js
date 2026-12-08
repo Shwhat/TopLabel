@@ -1,7 +1,7 @@
 'use strict';
 
 function drawerStopLayout(d, dims = drawerDimensions(d)) {
-  const offset = 8, radius = 2, projection = 2, mount = 5, head = 1;
+  const offset = 8, radius = 2, projection = 2, mount = d.floor - 1, head = 1;
   const seating = d.frontOverlap ? (d.alignFront && d.recessFront ? d.frontThickness : 0)
     : d.clearance + (drawerHasFront(d) ? d.frontThickness : 0);
   const closedRear = seating - dims.frontShift + dims.trayD;
@@ -21,8 +21,16 @@ function drawerStopLayout(d, dims = drawerDimensions(d)) {
   };
 }
 function drawerGuideDimensions(d) {
-  return d.stopEnabled ? { projection: 3, gap: 0.3, setback: 1, leadIn: 2 }
-    : { projection: 2, gap: 0.4, setback: 5, leadIn: 3 };
+  return { projection: d.guideProjection, gap: d.guideGap, setback: d.guideSetback, leadIn: d.guideLeadIn };
+}
+function drawerStopsHaveGuideCapture(d, dims) {
+  const s = drawerStopLayout(d, dims), guide = drawerGuideDimensions(d);
+  const inset = (dims.openW - dims.trayW) / 2;
+  const capturedY = d.stopRetainedDepth - d.drawerRearWall - Math.max(d.insideRadius, d.outsideRadius) - 1;
+  const engagement = s.projection - d.clearance;
+  return guide.projection > inset + d.clearance + d.outsideRadius + 0.4 &&
+    capturedY > s.seating + guide.setback + guide.leadIn &&
+    engagement > guide.gap * d.stopRetainedDepth / capturedY + 0.4;
 }
 function validateDrawerStops(d) {
   if (typeof d.stopEnabled !== 'boolean') throw new Error('Choose a valid drawer-stop setting.');
@@ -30,35 +38,19 @@ function validateDrawerStops(d) {
   if (!Number.isFinite(d.stopRetainedDepth) || d.stopRetainedDepth < 15 ||
       !Number.isFinite(d.stopHoleDiameter) || d.stopHoleDiameter < 3.8 || d.stopHoleDiameter > 4.2)
     throw new Error('Drawer stops need at least 15 mm retained depth and a peg hole diameter from 3.8 to 4.2 mm.');
-  if (!d.antiTipGuides) throw new Error('Drawer stops require anti-tip guides. Remove both pegs to withdraw the drawer.');
-  const dims = drawerDimensions(d), s = drawerStopLayout(d, dims), guide = drawerGuideDimensions(d);
+  const dims = drawerDimensions(d), s = drawerStopLayout(d, dims);
   if (d.housingWall < s.trackDepth + 1 - 1e-6)
     throw new Error('Drawer stops need housing walls at least 3 mm thick to leave 1 mm below the tracks.');
-  if (d.floor > s.mount || dims.trayH - Math.max(d.insideRadius, d.outsideRadius) <= s.mount + s.head + 0.5 ||
+  if (d.floor < 2 || dims.trayH - Math.max(d.insideRadius, d.outsideRadius) <= d.floor + 0.5 ||
       d.wall + 3.5 + 0.4 > s.offset || d.drawerRearWall + 3.5 + 0.4 > s.offset ||
       dims.trayW < 2 * (s.offset + 6.5) || dims.trayD < d.wall + 2 * s.offset)
-    throw new Error('Drawer stop pads need a floor no thicker than 5 mm, space for the heads, and side and rear walls no thicker than 4.1 mm.');
+    throw new Error('Flush drawer stops need a floor at least 2 mm thick, space for the heads, and side and rear walls no thicker than 4.1 mm.');
   if (s.maxOpening < 1 || s.trackEnd > dims.moduleD - d.housingRearWall - 1 ||
       s.trackStart < Math.max(2, drawerFrontEdge(d) + 1))
     throw new Error('Drawer stops do not leave enough travel or material at the track ends. Adjust retained depth, front edges, or housing depth.');
-  const inset = (dims.openW - dims.trayW) / 2;
-  const capturedY = d.stopRetainedDepth - d.drawerRearWall - Math.max(d.insideRadius, d.outsideRadius) - 1;
   const engagement = s.projection - d.clearance;
-  const rimGap = dims.openH - d.clearance - dims.trayH;
-  if (rimGap <= guide.gap)
-    throw new Error(`Drawer stops need more space above the tray: ${r2(rimGap)} mm available; must exceed ${guide.gap} mm. Increase opening height or reduce tray height.`);
-  const requiredProjection = inset + d.clearance + d.outsideRadius + 0.4;
-  if (guide.projection <= requiredProjection)
-    throw new Error(`Drawer stops cannot capture the rounded rim: ${guide.projection} mm guide projection must exceed ${r2(requiredProjection)} mm. Reduce Tray fit clearance or tray outside radius.`);
-  const minimumWall = guide.projection - inset + 0.1;
-  if (d.wall < minimumWall - 1e-6)
-    throw new Error(`Drawer stops need tray walls at least ${r2(minimumWall)} mm thick; current wall is ${r2(d.wall)} mm. Increase Drawer construction > Wall thickness.`);
-  const minimumRetained = d.stopRetainedDepth - capturedY + s.seating + guide.setback + guide.leadIn;
-  if (capturedY <= s.seating + guide.setback + guide.leadIn)
-    throw new Error(`Drawer stops need retained depth greater than ${r2(minimumRetained)} mm to reach the guides; current retained depth is ${r2(d.stopRetainedDepth)} mm. Increase Retained drawer depth.`);
-  const requiredEngagement = guide.gap * d.stopRetainedDepth / capturedY + 0.4;
-  if (engagement <= requiredEngagement)
-    throw new Error(`Drawer stop peg engagement is ${r2(engagement)} mm; must exceed ${r2(requiredEngagement)} mm. Reduce Tray fit clearance or increase Retained drawer depth.`);
+  if (engagement <= 0.4)
+    throw new Error(`Drawer stop peg engagement is ${r2(engagement)} mm; must exceed 0.4 mm. Reduce Tray fit clearance.`);
   const bottomGap = s.trackDepth - engagement;
   if (bottomGap < 0.15 - 1e-6)
     throw new Error(`Drawer stop peg tips have ${r2(bottomGap)} mm bottom clearance; need at least 0.15 mm. Increase Tray fit clearance.`);
@@ -80,14 +72,15 @@ function drawerStopFloorHoles(holes, d, w, dep) {
       Math.min(...ys) < pad.y1 + 1 && Math.max(...ys) > pad.y0 - 1);
   });
 }
-function drawerStopPeg(key, name, slot, x, y, z) {
+function drawerStopPeg(key, name, slot, x, y, z, floor) {
   const W = drawerWelder(key, name, slot), n = 64;
-  const profile = [[1.7,-2],[2,-1.7],[2,4.8]];
+  const shoulder = floor - 1;
+  const profile = [[1.7,-2],[2,-1.7],[2,shoulder-0.2]];
   for (let i = 1; i <= 8; i++) {
     const a = Math.PI - i * Math.PI / 16;
-    profile.push([2.2 + 0.2 * Math.cos(a), 4.8 + 0.2 * Math.sin(a)]);
+    profile.push([2.2 + 0.2 * Math.cos(a), shoulder-0.2 + 0.2 * Math.sin(a)]);
   }
-  profile.push([3.5,5],[3.5,5.8],[3.3,6]);
+  profile.push([3.5,shoulder],[3.5,floor-0.2],[3.3,floor]);
   const rings = profile.map(([r,h]) => Array.from({length:n}, (_, i) => {
     const a = 2 * Math.PI * i / n;
     return [x + r * Math.cos(a), y + r * Math.sin(a), z + h];
@@ -107,18 +100,15 @@ async function addDrawerStopPads(mesh, d, dims) {
   const keep = solid => { resources.push(solid); return solid; };
   const s = drawerStopLayout(d, dims);
   try {
-    const solid = keep(drawerMeshToSolid(engine, mesh)), pads = [], tools = [];
+    const solid = keep(drawerMeshToSolid(engine, mesh)), tools = [];
     for (const p of s.pads) {
-      const ring = drawerCornerRing(p.x0,p.y0,p.x1,p.y1,0.8,'round');
-      const section = new engine.CrossSection([ring]);
-      try {
-        pads.push(keep(keep(section.extrude(s.mount - d.floor + 0.1)).translate([0,0,d.floor-0.1])));
-      } finally { section.delete(); }
-      tools.push(keep(keep(M.cylinder(s.mount+0.2,d.stopHoleDiameter/2,d.stopHoleDiameter/2,64)).translate([p.x,p.y,-0.1])));
+      tools.push(keep(keep(M.cylinder(d.floor+0.2,d.stopHoleDiameter/2,d.stopHoleDiameter/2,64)).translate([p.x,p.y,-0.1])));
       tools.push(keep(keep(M.cylinder(0.4,d.stopHoleDiameter/2,d.stopHoleDiameter/2+0.4,64)).translate([p.x,p.y,s.mount-0.3])));
+      tools.push(keep(keep(M.cylinder(s.head+0.1,3.7,3.7,64)).translate([p.x,p.y,s.mount])));
+      tools.push(keep(keep(M.cube([1.6,2,s.head+0.1])).translate([p.x-0.8,p.y-5.4,s.mount])));
     }
-    const joined = keep(M.union([solid,...pads])), cut = keep(joined.subtract(keep(M.union(tools))));
-    if (cut.status() !== 'NoError' || cut.isEmpty()) throw new Error('Could not build drawer stop pads and bores.');
+    const cut = keep(solid.subtract(keep(M.union(tools))));
+    if (cut.status() !== 'NoError' || cut.isEmpty()) throw new Error('Could not build recessed drawer stop bores.');
     drawerSolidToMesh(mesh, cut);
     if (!drawerMeshIsClosed(mesh)) throw new Error('Drawer stop pads are not a closed mesh.');
     return mesh;
@@ -156,29 +146,32 @@ async function cutDrawerStopTracks(meshes, d, dims) {
 }
 async function exportDrawerStopCoupon() {
   const d = projectDesign('drawers').drawers;
+  if (d.floor < 2) throw new Error('The flush peg fit coupon requires a drawer floor at least 2 mm thick.');
   const meshes = await drawerGeometryWorker({drawerWelder,drawerStopPeg,drawerBox,drawerMeshToSolid,drawerSolidToMesh},
-    async () => {
+    async ({floor}) => {
       const engine = await drawerManifold(), M = engine.Manifold, resources = [];
       const keep = solid => { resources.push(solid); return solid; };
       try {
-        const coupon = drawerBox('stop-coupon','Peg fit coupon',1,0,0,0,36,12,5);
+        const coupon = drawerBox('stop-coupon','Peg fit coupon',1,0,0,0,36,12,floor);
         const tools = [];
         for (let i = 0; i < 3; i++) {
           const radius = (3.9 + i * 0.1) / 2, x = 6 + 12 * i;
-          tools.push(keep(keep(M.cylinder(5.2,radius,radius,64)).translate([x,6,-0.1])));
-          tools.push(keep(keep(M.cylinder(0.4,radius,radius+0.4,64)).translate([x,6,4.7])));
+          tools.push(keep(keep(M.cylinder(floor+0.2,radius,radius,64)).translate([x,6,-0.1])));
+          tools.push(keep(keep(M.cylinder(0.4,radius,radius+0.4,64)).translate([x,6,floor-1.3])));
+          tools.push(keep(keep(M.cylinder(1.1,3.7,3.7,64)).translate([x,6,floor-1])));
+          tools.push(keep(keep(M.cube([1.6,2,1.1])).translate([x-0.8,0.6,floor-1])));
           for (let tick = 0; tick <= i; tick++)
-            tools.push(keep(keep(M.cube([0.6,2,0.6])).translate([x-i+2*tick-0.3,0,4.5])));
+            tools.push(keep(keep(M.cube([0.6,2,0.6])).translate([x-i+2*tick-0.3,0,floor-0.5])));
         }
         drawerSolidToMesh(coupon,keep(keep(drawerMeshToSolid(engine,coupon)).subtract(keep(M.union(tools)))));
-        const peg = drawerStopPeg('stop-test-peg','Test peg',1,43,6,0);
+        const peg = drawerStopPeg('stop-test-peg','Test peg',1,43,6,0,floor);
         for (let i = 0; i < peg.pos.length; i += 3) {
           peg.pos[i+1] = 12 - peg.pos[i+1];
-          peg.pos[i+2] = 6 - peg.pos[i+2];
+          peg.pos[i+2] = floor - peg.pos[i+2];
         }
         return [coupon,peg];
       } finally { resources.reverse().forEach(solid => solid.delete()); }
-    }, {});
+    }, {floor:d.floor});
   meshes.forEach(mesh => { mesh.slot = d.drawerSlot; });
   validatePrintableMeshes(meshes);
   const name = 'Drawer stop fit coupon - 1 notch 3.9 - 2 notches 4.0 - 3 notches 4.1.stl';

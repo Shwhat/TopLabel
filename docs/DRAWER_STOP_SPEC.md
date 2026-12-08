@@ -1,7 +1,7 @@
 # Drawer retention pegs and revised anti-tip guides
 
 Date: 2026-12-07
-Status: Implemented in app version 0.34.0; physical fit and load rating unverified.
+Status: Revised for version 0.35.0; physical fit and load rating unverified.
 
 ## Purpose and scope
 
@@ -10,10 +10,9 @@ press-fit pegs near its rear corners. Each peg projects below the drawer into a
 closed-ended track recessed into the housing floor. The forward ends of the
 tracks limit extension.
 
-Revise the existing anti-tip guides to retain useful engagement at the selected
-extension limit. The pegs limit withdrawal; the guides limit upward movement of
-the drawer's rear. Neither feature is a substitute for securing the cabinet
-against tipping.
+The pegs limit withdrawal; independently adjustable anti-tip guides may limit
+upward movement of the drawer's rear. Neither feature is a substitute for
+securing the cabinet against tipping.
 
 This specification covers each drawer opening in both single and modular
 housings, including floors between stacked rows. Dimensions are in millimetres.
@@ -24,11 +23,15 @@ below. Software verification does not substitute for physical testing.
 
 - Stops are opt-in for both new and saved designs. Enable Removable retention
   pegs under Assembly > Drawer stops.
-- Retained depth defaults to 15 mm and can be increased where usable travel and
-  guide engagement permit. Bore diameter defaults to 4 mm and is adjustable from
+- Retained depth defaults to 15 mm and can be increased where usable travel
+  permits. Bore diameter defaults to 4 mm and is adjustable from
   3.8 to 4.2 mm after coupon calibration.
-- Required revised guide dimensions apply only while stops are enabled.
-  Configurations without stops retain their existing guide geometry.
+- Guide controls and dimensions are independent of stops. Legacy stop-enabled
+  documents retain their previous 3/0.3/1/2 mm guide dimensions on import;
+  other legacy documents retain 2/0.4/5/3 mm.
+- Peg heads are recessed flush with the inside floor and can be lifted using a
+  tool notch. Floor thickness must be at least 2 mm. Pegs and the fit coupon
+  match the selected floor thickness; old raised-head pegs are incompatible.
 - Track width is the larger of 4.6 mm and `4 + 2 * clearance + 0.2` mm. This
   corrects the proposed fixed 4.6 mm width, which cannot accommodate the full
   lateral movement at the default 0.35 mm clearance. The default width is 4.9 mm.
@@ -37,10 +40,8 @@ below. Software verification does not substitute for physical testing.
 - A separate fit-coupon STL includes three identified bores and a head-down test
   peg. Coupon labels use one, two or three notches for 3.9, 4.0 and 4.1 mm.
 - Automatic splitting is refused for trays and housings with retention features.
-- The built-in project's wide upper divider conflicts with the revised guides
-  at its 3.1 mm tray wall thickness. A 4.1 mm tray wall gives sufficient clearance;
-  the app reports the conflict instead of silently omitting required guides.
-  Custom configurations can instead use a narrower divider or no divider.
+- Guide/divider conflicts produce an explicit warning and omit the guides
+  without disabling the independent stops. Lifting may release the pegs.
 
 ## Required behaviour
 
@@ -79,20 +80,15 @@ below. Software verification does not substitute for physical testing.
 | Peg centre forward of outside rear face | 8 |
 | Peg shaft diameter | 4 nominal |
 | Projection below drawer underside | 2 |
-| Corner mounting thickness | 5 total, including the drawer floor |
+| Floor thickness | At least 2; retained bore length is floor thickness less 1 |
 | Peg head diameter | Approximately 7 |
 | Peg head thickness | Approximately 1 |
 | Initial fit-coupon hole diameters | 3.9, 4.0, 4.1 |
 
-Use solid corner mounting pads blended into the rear and side walls. Omit
-perforations around these pads and preserve continuous material around each
-bore. Final pad outlines and fillets must clear existing wall rounding and
-provide adequate material around the bore.
-
-The head seats against the top of the mounting pad and controls insertion depth.
-For a 5 mm mounting thickness, the shaft length below the head is 7 mm: 5 mm
-through the mount plus 2 mm exposed below the drawer. The head remains inside
-the drawer and must be accessible with pliers for removal.
+Omit perforations around each bore. The head seats in a 1 mm-deep recess flush
+with the inside floor; a small notch beside the head provides removal access.
+The shaft length below the head is floor thickness minus 1 mm plus 2 mm.
+The short press-fit engagement in a thin floor requires physical testing.
 
 Use a short insertion chamfer and a small shaft-to-head fillet. Provide mating
 relief if needed so the fillet does not prevent the head from seating.
@@ -168,7 +164,8 @@ both drawer sidewalls. It does not provide a withdrawal stop.
 The earlier start and shorter ramp increase available guide engagement near the
 front. The increased projection improves capture over the drawer rims.
 
-These are starting dimensions, not verified clearances or a load rating:
+These historical prototype dimensions are adjustable and are not verified
+clearances or a load rating:
 
 - Check actual overlap after side clearance, wall rounding, and lateral play.
 - Check front plate, recess/frame, divider, and stored-object clearance.
@@ -176,8 +173,7 @@ These are starting dimensions, not verified clearances or a load rating:
   actual seating offsets; do not assume all 15 mm is covered by the guides.
 - Confirm the 0.3 mm gap prints and slides freely in the intended orientation.
 - Recheck available guide height and ensure guide unions remain closed solids.
-- If the requested combination cannot fit, report it explicitly rather than
-  silently omitting a required retention feature.
+- If guides cannot fit, report their omission explicitly; stops remain independent.
 
 Only 15 mm of retained drawer depth produces a short support lever arm and
 potentially high forces at the guides, housing mouth, pegs, and stop ends.
@@ -190,9 +186,9 @@ Loaded physical testing is required before approving this extension for use.
 3. Clean the tracks, bores, peg tips, and any first-layer expansion.
 4. Insert the empty drawer without pegs.
 5. Position the rear corner holes above their tracks.
-6. Press each peg down from inside the drawer until its head seats.
+6. Press each peg down from inside until its head is flush with the floor.
 7. Check full closure and gently verify both forward stops.
-8. For removal, empty the drawer, extract both pegs from inside, and withdraw it.
+8. For removal, empty the drawer, lift both pegs using their tool notches, and withdraw it.
 
 Do not glue the pegs in place. Validate installation and extraction access in
 each supported housing arrangement.
@@ -200,13 +196,12 @@ each supported housing arrangement.
 ## Implementation requirements
 
 - Keep stop-related dimensions separate from divider-slot settings.
-- Generate matched drawer holes, solid pads, housing tracks, and separate
+- Generate matched recessed drawer holes, housing tracks, and separate
   printable peg parts from shared assembly dimensions.
 - Preserve outside housing dimensions, drawer capacity, front alignment,
   magnets, and connectors except for the explicitly described local features.
 - Handle both housing construction modes and every row and column.
-- Exclude conflicting perforations locally instead of leaving unsupported
-  bores or detached mounting pads.
+- Exclude conflicting perforations locally to preserve material around bores.
 - Validate minimum skins, material around bores and stops, guide clearance, and
   usable travel before producing an export.
 - Keep saved designs without this feature compatible; stops remain off until

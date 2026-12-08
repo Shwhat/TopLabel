@@ -23,73 +23,65 @@ Every front in a system is the same size and is centered on its own tray, so any
 
 Rows and columns can create individual stackable modules or one housing with repeated openings and shared walls. Tray wall and floor thickness, housing wall thickness and tray fit clearance are adjustable. Housing construction groups housing wall thickness, housing color and tray fit clearance. **Housing wall thickness (mm)** defaults to 3 mm and controls the side, top, bottom and shared walls independently of the tray. Housing rear wall remains a separate setting. Wall, layout and front-style changes reduce a holder that exceeds the available front area, and automatic sizing fits its project labels. Tray fit clearance applies on each side and underneath the tray, adding twice its value to the opening width. Above-card clearance controls the space above the object separately.
 
-**Anti-tip guides** project 2 mm inward above each drawer side wall. They extend from 0.4 mm above the tray to the ceiling of the housing opening. Each guide starts 5 mm behind the front seating plane with a rounded 3 mm lead-in and extends to the rear wall. They start enabled in new drawers and projects. Turn them on in **Assembly > Layout** for older projects. If the opening or divider lacks clearance, Properties explains why the guides could not be added. Test travel and tipping with a loaded print.
+**Anti-tip guides** are independently controlled under **Assembly > Anti-tip guides**. Projection, rim gap, front setback and rounded lead-in are adjustable even while the guides are off. New designs default to 2, 0.4, 5 and 3 mm respectively. Existing stop-enabled designs without these settings retain their previous 3, 0.3, 1 and 2 mm guide dimensions; other old designs retain 2, 0.4, 5 and 3 mm. If the opening or divider lacks clearance, Properties warns that guides were omitted; it also warns about possible intrusion into card space. Adjust the guide dimensions or surrounding geometry. Test travel and tipping with a loaded print.
 
 ### Removable drawer stops
 
 Enable **Removable retention pegs** under **Assembly > Drawer stops** to prevent
 complete withdrawal. This is off for both new and older saved designs. Each
-drawer gains two solid rear-corner pads, through bores, two separately exported
+drawer gains two locally unperforated rear-corner bores, two separately exported
 pegs, and matching closed-ended recesses in its housing floor.
 
 | Setting or dimension | Default and rule |
 |---|---|
-| Retained drawer depth (mm) | 15, measured from the housing front opening plane to the drawer's outside rear face at the stop; at least 15 and limited by available travel and guide engagement |
+| Retained drawer depth (mm) | 15, measured from the housing front opening plane to the drawer's outside rear face at the stop; at least 15 and limited by available travel |
 | Peg hole diameter (mm) | 4; adjustable from 3.8 to 4.2 after a fit test |
 | Peg shaft and head | 4 mm shaft, 7 mm head diameter, 1 mm head thickness |
 | Peg position | 8 mm from each outside side face and 8 mm forward of the outside rear face |
-| Corner pad and projection | 5 mm total mounting thickness; peg extends 2 mm below the drawer underside |
+| Floor and projection | At least 2 mm floor thickness; the head is recessed flush with the inside floor and the peg extends 2 mm below the underside |
 | Housing track | 2 mm deep; width is the larger of 4.6 mm and shaft diameter plus twice tray fit clearance plus 0.2 mm, giving 4.9 mm at the default clearance |
 | Housing skin | At least 1 mm remains below every track; housing walls must be at least 3 mm |
 
 Retained drawer depth and Peg hole diameter stay visible and editable while
 stops are off. If enabling stops is refused, correct those values first, then
-enable Removable retention pegs again. For example, a design requiring retained
-depth greater than 15.4 mm can be set to 16 mm before enabling. Changing these
-values while stops are off does not add stop geometry.
+enable Removable retention pegs again. Changing these values while stops are off
+does not add stop geometry.
 
 With the default 0.35 mm tray fit clearance, each peg enters its track by
-1.65 mm and clears its bottom by 0.35 mm. Solid pads replace only nearby floor
-perforations. Pads and heads occupy a small area in the rear interior corners.
+1.65 mm and clears its bottom by 0.35 mm. Nearby floor perforations are omitted.
+The floor has a shallow head recess and a small tool notch beside each head.
 
-Enabling stops also enables and requires anti-tip guides. While stops are on,
-guides project 3 mm inward, clear the drawer rim by 0.3 mm, start 1 mm behind the
-seated front plane and use a 2 mm lead-in. Turning stops off restores the original
-guide dimensions without disabling the guides. Unusable guides, including
-divider interference, are an error rather than an omitted required feature.
-The built-in project's wide upper divider needs more guide clearance: increase
-**Drawer construction > Wall thickness** from 3.1 to 4.1 mm before using stops,
-or narrow/remove the divider. Automatic divider fitting alone does not account
-for the guides; always confirm the rebuilt assembly.
+Stops and anti-tip guides do not change one another's switches or dimensions.
+Without effective anti-tip capture, lifting the drawer can release the pegs
+from their tracks. The app warns when guides are absent or calculated capture
+is uncertain, but cannot certify physical capture. Automatic divider fitting
+does not account for guides; check the rebuilt assembly and its warnings.
 
-Stops require a drawer floor no thicker than 5 mm, side and rear walls no thicker
-than 4.1 mm, enough height above the pads, clearance from magnets and rear
-divider grooves, and adequate capture at full extension. Some large rim radii,
-front offsets or fit clearances cannot support this mechanism. The app refuses
+Stops require a drawer floor at least 2 mm thick, side and rear walls no thicker
+than 4.1 mm, enough height, and clearance from magnets and rear divider grooves.
+Some fit clearances cannot support the tracks. The app refuses
 incompatible settings. Automatic splitting refuses drawers or housings with stop
 features. Preview opening, in both percent and millimetres, is limited to the
 calculated stop travel; 100% reaches the stop.
-Capture and peg-clearance errors identify the failing dimension, its current
-value, the required limit and the setting to adjust. For example, the default
-0.35 mm tray fit clearance needs at least 2.75 mm tray walls for guide/card
-clearance; the built-in wide divider still needs the 4.1 mm walls noted above.
-Peg tips need at least 0.15 mm clearance above the track bottom.
+Peg tips need at least 0.15 mm clearance above the track bottom. Physical peg
+retention, especially in a thin floor, is unverified.
 
-1. Select **Export peg fit coupon (STL)**. It contains three 5 mm-thick bores and a
-   separate nominal 4 mm test peg.
+1. Select **Export peg fit coupon (STL)**. Its three recessed bores use the
+   selected floor thickness and it contains a separate nominal 4 mm test peg.
 2. Print the coupon in its supplied orientation and the peg head-down. One notch
    identifies 3.9 mm, two identify 4.0 mm and three identify 4.1 mm.
 3. Choose a removable press fit and set Peg hole diameter before printing the
    drawer. Fit depends on the printer, orientation and material.
 4. Insert the empty drawer into the housing without pegs, then press each peg
-   down from inside until its head seats. Confirm access in the actual housing.
-5. Remove both pegs with pliers before withdrawing the drawer completely. Do not
-   glue them in place.
+   down from inside until its head is flush with the floor. Confirm access.
+5. Use the small notch beside each head to lift both pegs before withdrawing the
+   drawer completely. Do not glue them in place.
 
 The pegs move with their drawer in the preview, use Drawer color and remain
 separate print objects in Entire system, Separate parts, and individual-part
 exports. They print head-down; the drawer retains its normal print orientation.
-The coupon is exported separately and is not included in the assembly.
+The coupon is exported separately and is not included in the assembly. Previously
+printed raised-head pegs are not interchangeable with these recessed pegs.
 
 This short 15 mm retention is experimental and not load-rated. Secure the
 cabinet, verify that lifting the handle cannot release the pegs over the stops,

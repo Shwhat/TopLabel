@@ -17,7 +17,11 @@ function propertyLimits(path) {
     'drawers.housingWall':d && d.frontOverlap && d.alignFront && d.recessFront && d.recessFrame ? `Greater than ${r2(2*(d.frameWidth+d.frontGap))} mm and at most 10 mm; minimum 0.8 mm` : '0.8 to 10 mm',
     'drawers.wall':'Greater than 0 and at most 10 mm','drawers.floor':'Greater than 0 and at most 10 mm',
     'drawers.clearance':'Greater than 0 and at most 5 mm',
-    'drawers.stopRetainedDepth':'At least 15 mm; must leave usable travel and anti-tip capture',
+    'drawers.stopRetainedDepth':'At least 15 mm; must leave usable travel',
+    'drawers.guideProjection':'Greater than 0 mm; must clear the divider and card space',
+    'drawers.guideGap':'0 mm or more',
+    'drawers.guideSetback':'0 mm or more behind the seated front',
+    'drawers.guideLeadIn':'Greater than 0 mm; must fit behind the front',
     'drawers.stopHoleDiameter':'3.8 to 4.2 mm; calibrate using the fit coupon',
     'drawers.drawerRearWall':'Greater than 0 and at most 30 mm',
     'drawers.housingRearWall':'Greater than 0 and at most 30 mm',
@@ -144,7 +148,7 @@ function propertyTree(el) {
   const contents={assembly:document.createElement('div'),drawers:document.createElement('div'),label:document.createElement('div'),divider:document.createElement('div')};
   for(const child of [...el.childNodes]) {
     let target=L.kind;
-    if(L.kind==='drawers' && child.dataset && ['drawers:Layout','drawers:Housing construction','drawers:Drawer stops','drawers:Housing screw joints','drawers:Printer and splitting'].includes(child.dataset.group)) target='assembly';
+    if(L.kind==='drawers' && child.dataset && ['drawers:Layout','drawers:Anti-tip guides','drawers:Housing construction','drawers:Drawer stops','drawers:Housing screw joints','drawers:Printer and splitting'].includes(child.dataset.group)) target='assembly';
     contents[target].appendChild(child);
   }
   for(const [kind,name] of [['assembly','Assembly'],['drawers','Drawers'],['label','Labels'],['divider','Dividers']]) {
@@ -340,7 +344,6 @@ propsEl.addEventListener('change', e => {
         setDrawerFrontStyle(candidate,value);
       }
       else setP(candidate,p.replace(/^drawers\./,''),value);
-      if (p === 'drawers.stopEnabled' && value) candidate.antiTipGuides=true;
       if(p==='drawers.frontExtraWidth') {candidate.frontOverlap=false;candidate.alignFront=false;}
       if (p === 'drawers.aboveCardClearance') { candidate.objectSizing=true; candidate.clearanceSizing=true; }
       if (p === 'drawers.dividerExposedHeight') candidate.dividerEdgeFit=true;
