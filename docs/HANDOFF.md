@@ -1,5 +1,14 @@
 # ManaWorks Forge handoff
 
+## Housing dowels and pocket blends in 0.38.0
+
+Optional press/slip dowels support identical stacked or side-by-side housings,
+alone or alongside screw joints. Screw pockets can use rounded or chamfered
+pointed blends sized with conservative clearance envelopes. The rear wall and
+collision-aware offsets adapt while preserving the chosen depth driver. Dowels
+align but do not positively retain the housings. Physical pin fit, driver access
+and joint strength remain unverified and require test prints.
+
 ## Optional peg flange in 0.37.0
 
 The Peg flange switch defaults on for new and existing designs. Turning it off

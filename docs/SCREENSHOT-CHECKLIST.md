@@ -4,9 +4,9 @@
 
 Live backlog for the [GitHub front page](../README.md).
 
-**36 screenshots outstanding / 0 covered.**
+**37 screenshots outstanding / 0 covered.**
 
-Latest release in the notes: **v0.37.0**.
+Latest release in the notes: **v0.38.0**.
 
 A screenshot disappears from this list when its registered image exists in the repository and is embedded in the README. A file upload or a text link alone does not count. If an image or its embed is removed, the item returns.
 
@@ -14,6 +14,7 @@ A screenshot disappears from this list when its registered image exists in the r
 
 ### Drawer systems
 
+- [ ] **Housing dowels and screw pockets** (High) - Assembly with Housing dowels and Housing screw joints settings visible, and the rear of a sample housing showing press/slip holes and a pointed blended pocket. Use fixture data. Expected: `docs/assets/screenshots/drawer-housing-joints.png`.
 - [ ] **Independent anti-tip guide settings** (High) - Assembly with Anti-tip guides expanded, showing independent switch and projection, gap, setback and lead-in fields, with stops and flush peg heads visible separately. Use fixture data. Expected: `docs/assets/screenshots/drawer-antitip-settings.png`.
 - [ ] **Removable drawer retention stops** (High) - Assembly with Drawer stops expanded showing square-peg and flange toggles, hole size and fit adjustment, then pegs enabled with housing translucent to show tracks and rear pegs, drawer preview at its stop and separate peg export choices. Use fixture data. Expected: `docs/assets/screenshots/drawer-retention-stops.png`.
 - [ ] **Complete drawer assembly** (High) - Full multi-row or multi-column assembly with different labels, one open drawer, cards and divider. Expected: `docs/assets/screenshots/drawer-assembly.png`.

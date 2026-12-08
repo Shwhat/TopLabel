@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewedThrough": "0.28.1",
   "releaseReviews": {
+    "0.38.0": {
+      "reason": "Dowel and pointed pocket controls and geometry change the housing assembly workflow.",
+      "screenshots": ["drawer-housing-joints"]
+    },
     "0.37.0": {
       "reason": "The drawer-stop controls add an optional flange for straight pins.",
       "screenshots": ["drawer-retention-stops"]
@@ -61,6 +65,7 @@
     }
   },
   "items": [
+    {"id": "drawer-housing-joints", "title": "Housing dowels and screw pockets", "group": "Drawer systems", "priority": "High", "capture": "Assembly with Housing dowels and Housing screw joints settings visible, and the rear of a sample housing showing press/slip holes and a pointed blended pocket. Use fixture data.", "file": "docs/assets/screenshots/drawer-housing-joints.png"},
     {"id": "drawer-antitip-settings", "title": "Independent anti-tip guide settings", "group": "Drawer systems", "priority": "High", "capture": "Assembly with Anti-tip guides expanded, showing independent switch and projection, gap, setback and lead-in fields, with stops and flush peg heads visible separately. Use fixture data.", "file": "docs/assets/screenshots/drawer-antitip-settings.png"},
     {"id": "drawer-retention-stops", "title": "Removable drawer retention stops", "group": "Drawer systems", "priority": "High", "capture": "Assembly with Drawer stops expanded showing square-peg and flange toggles, hole size and fit adjustment, then pegs enabled with housing translucent to show tracks and rear pegs, drawer preview at its stop and separate peg export choices. Use fixture data.", "file": "docs/assets/screenshots/drawer-retention-stops.png"},
     {"id": "forge-workspace", "title": "Forge workspace", "group": "ManaWorks Forge", "priority": "High", "capture": "Branded desktop workspace in dark mode with the Arcane Core Ring in 2D and 3D.", "file": "docs/assets/screenshots/forge-workspace.png"},
