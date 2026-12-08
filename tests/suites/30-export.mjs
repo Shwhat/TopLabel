@@ -120,6 +120,63 @@ export const tests = {
       t.eq(r.items[i], [o.id, '1 0 0 0 1 0 0 0 1 175 160 0'], s.name + ' build transform');
     });
   },
+  'standard drawer 3MF preserves printable housing and magnet-cavity meshes': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.prop('drawers.slotCount', 1); await t.prop('drawers.magnetCount', 2);
+    const source = await t.eval(async () => {
+      const groups = await Promise.all(drawerExportGroups(MODEL).map(drawerFuseGroup));
+      return groups.flatMap(group => group.meshes.map(m => {
+        const mesh = drawerPrintMesh(m), b = meshBounds([mesh]);
+        let volume = 0;
+        const p = mesh.pos, I = mesh.idx;
+        for (let i = 0; i < I.length; i += 3) {
+          const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+          volume += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) +
+            p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) +
+            p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6;
+        }
+        return { name:mesh.name, role:mesh.role, vertices:p.length / 3, triangles:I.length / 3, volume,
+          extents:[b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0], color:slotColor(mesh.slot).toUpperCase() + 'FF',
+          slotName:slotName(mesh.slot) };
+      }));
+    });
+    const r = inspect(t, await t.download(() => t.eval(() => exportDrawers('3mf'))));
+    t.ok(source.some(m => m.role === 'housing') && source.some(m => m.role === 'tray'), 'housing and drawer are present');
+    t.eq(r.files, ['3D/3dmodel.model', '[Content_Types].xml', '_rels/.rels'], 'no slicer project metadata');
+    t.eq(r.unit, 'millimeter');
+    t.eq(r.objects.length, source.length);
+    t.eq(r.items.length, source.length);
+    source.forEach((s, i) => {
+      const o = r.objects[i];
+      t.eq([o.name, o.vertices, o.tris, o.open_edges], [s.name, s.vertices, s.triangles, 0], s.name);
+      for (let axis = 0; axis < 3; axis++)
+        t.near(o.bounds[axis][1] - o.bounds[axis][0], s.extents[axis], 0.00005, s.name + ' extent');
+      t.near(o.volume, s.volume, 0.1, s.name + ' volume');
+      t.eq(r.materials[Number(o.pid)], [s.slotName, s.color], s.name + ' material');
+      t.eq(r.items[i][0], o.id, s.name + ' build reference');
+    });
+  },
+  'standard divider 3MF retains part dimensions and materials': async t => {
+    await t.open(); await t.pickSet('NEO'); await t.act('newDivider');
+    const source = await t.eval(() => MESHES.map(m => {
+      const b = meshBounds([m]);
+      return { name:m.name, vertices:m.pos.length / 3, triangles:m.idx.length / 3,
+        extents:[b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0], color:slotColor(m.slot).toUpperCase() + 'FF',
+        slotName:slotName(m.slot) };
+    }));
+    const r = inspect(t, await t.download(() => t.eval(() => exportLabel('3mf'))));
+    t.eq(r.unit, 'millimeter');
+    t.eq(r.objects.length, source.length);
+    t.eq(r.items.length, source.length);
+    source.forEach((s, i) => {
+      const o = r.objects[i];
+      t.eq([o.name, o.vertices, o.tris, o.open_edges], [s.name, s.vertices, s.triangles, 0], s.name);
+      for (let axis = 0; axis < 3; axis++)
+        t.near(o.bounds[axis][1] - o.bounds[axis][0], s.extents[axis], 0.00001, s.name + ' extent');
+      t.eq(r.materials[Number(o.pid)], [s.slotName, s.color], s.name + ' material');
+      t.eq(r.items[i][0], o.id, s.name + ' build reference');
+    });
+  },
   'STL combined and STL per color': async t => {
     await t.open(); await t.pickSet('FDN'); await t.page.selectOption('#rows .lrow2:nth-child(3) [data-if="slot"]', '3'); await t.built();
     const tris = await t.eval(() => MESHES.reduce((s, m) => s + m.idx.length / 3, 0));

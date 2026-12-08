@@ -52,6 +52,15 @@ other configurations or slicer and physical behavior. It is not used in
 production. The existing geometry report also describes overlapping
 handle/body solids; neither issue has been resolved.
 
+On the same baseline, the existing
+`npm test -- 32-edge-collapse-experiment` passed its six handle styles.
+It compared original and candidate Manifold solids and their Boolean
+differences. The two sampled loop handles removed 236 and 274 triangles in
+112.0 and 104.3 ms respectively, with no measurable volume difference above
+the test's `1e-8` cubic mm threshold. Other handle configurations, housings,
+exported files and physical fit were not established by that test. This is
+an experiment, not a production cleanup or a print-time benchmark.
+
 ## Slicer observations
 
 Bambu Studio 2.9.1.70 was run with isolated application and temporary

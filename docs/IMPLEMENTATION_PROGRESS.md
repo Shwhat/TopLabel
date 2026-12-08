@@ -14,15 +14,17 @@ Base: `f30ae63edc255156571ef8ae02458e6e6e6a0882`, branch `fix/forge-3d-export-20
 | EX-04 | Measure and safely reduce unnecessary mesh complexity with feature-aware budgets and verified tessellation accuracy. | EX-03 | NOT STARTED | Compare before and after without destructive simplification. |
 | EX-05 | Evaluate material, supports, retractions, walls, orientation and extrusion alignment separately from export fixes; obtain approval for substantive functional design changes. | EX-01 | NOT STARTED | No functional geometry changes are authorized automatically. |
 | EX-06 | Verify Bambu Studio, OrcaSlicer and PrusaSlicer imports and profiles, 3MF interoperability and existing export formats. Record versions and limitations. | EX-01, EX-02 | IN PROGRESS | Bambu Studio 2.9.1.70 CLI sliced the fresh standard export only after arranging its components separately; without arranging it reported G-code conflicts. The test-only assembled candidate sliced with one filament but did not retain original part names or demonstrate color mapping. GUI access is unavailable in this unattended session; OrcaSlicer and PrusaSlicer were not found in the checked install locations. |
-| EX-07 | Regression-test validity, dimensions, triangle budgets, volume, component count, units, materials, transforms, settings absence and reimport for labels, dividers, magnet cavities, drawers, housings and assemblies; distinguish intentional disconnected solids. | EX-01 through EX-04 | IN PROGRESS | `30-export` now checks standard label component counts, geometry dimensions, signed volumes, materials, transforms and archive contents; six tests pass. Other required examples and actual slicer reimports remain. |
+| EX-07 | Regression-test validity, dimensions, triangle budgets, volume, component count, units, materials, transforms, settings absence and reimport for labels, dividers, magnet cavities, drawers, housings and assemblies; distinguish intentional disconnected solids. | EX-01 through EX-04 | IN PROGRESS | `30-export` checks standard label, divider and magnet-bearing drawer exports for component counts, geometry extents, materials and indexed edge closure; the label and drawer tests also compare signed volumes and verify archive contents. Eight tests pass. Actual slicer reimports and other required examples remain. |
 | EX-08 | Record comparable generation and export times, sizes, mesh counts and validity, slicer time, estimated print time and filament where measurable; document environment and limitations. | EX-01 | IN PROGRESS | [Baseline report](FORGE_3D_EXPORT_BENCHMARK.md) and opt-in `32-export-baseline` cover a label and two drawers. No production change or valid before/after print comparison exists. |
-| EX-09 | Complete original-specification audit, documentation, tests, commit, push and PR; merge only with authorization and all required checks and approvals. | EX-01 through EX-08 | IN PROGRESS | Current audit: zero of nine requirements verified. Do not merge this partial checkpoint as a complete solution. |
+| EX-09 | Complete original-specification audit, documentation, tests, commit, push and PR; merge only with authorization and all required checks and approvals. | EX-01 through EX-08 | IN PROGRESS | [Draft PR #59](https://github.com/Shwhat/TopLabel/pull/59) is a partial checkpoint. Current audit: zero of nine requirements verified. Do not merge it as a complete solution. |
 
 ### Current state / next action
 
-The user checkout is untouched. Six focused export tests pass; the opt-in
-baseline passed twice after capture setup. No production geometry or export
-behavior has changed. GUI profile verification requires interactive computer
+The user checkout is untouched. Eight focused export tests and the opt-in
+baseline pass. No production geometry or export
+behavior has changed. The existing six-style edge-collapse experiment also
+passed, but only on the sampled handles and without export or physical-fit
+verification. GUI profile verification requires interactive computer
 access; `/computer on` can enable it in an interactive session. OrcaSlicer
 and PrusaSlicer were not found at the checked standard installation paths.
 Next, reproduce fresh GUI imports with selected native profiles, investigate
