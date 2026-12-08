@@ -62,6 +62,22 @@ the test's `1e-8` cubic mm threshold. Other handle configurations, housings,
 exported files and physical fit were not established by that test. This is
 an experiment, not a production cleanup or a print-time benchmark.
 
+An additional opt-in experiment runs with
+`$env:FORGE_MESH_EXPERIMENT = '1'; npm test -- 32-zero-face-experiment`.
+It builds one-column drawers with automatic edge settings for six handle
+styles, welds exactly equal Float32 coordinates and removes exact zero-area
+faces in test-only copies. It checks indexed edges, winding and vertex links,
+then compares valid candidates using Manifold solid conversion, volume and
+Boolean differences. The loop, square, angled, knob and three recessed-handle
+meshes passed those checks in this sample. The bar handle did not: removing
+three zero-area faces yielded three invalid indexed edges and three invalid
+vertex links, so the solid comparison was not run for it. Each sampled
+housing passed after removing two faces. This fixture's loop handle has
+7,602 triangles and 236 zero-area faces; it differs from the actual UI
+capture below. Component preservation, more configurations, slicer behavior
+and physical fit remain unverified. A blanket weld-and-drop change would
+therefore be unsafe and is not used in production.
+
 ## Slicer observations
 
 Bambu Studio 2.9.1.70 was run with isolated application and temporary

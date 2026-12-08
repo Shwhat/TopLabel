@@ -11,8 +11,10 @@ CLI split the assembly and, by default, moved raised parts to the bed. Verify
 all imported part alignment, including height. Additional beds are model
 coordinates, not slicer plates. Fresh project exports now identify Forge as
 their creator and imported in Bambu and Orca CLI samples that previously
-failed. GUI behavior is not verified. Existing mesh degeneracies and overlaps, performance work and
-physical testing remain open in the [export tracker](IMPLEMENTATION_PROGRESS.md).
+failed. GUI behavior is not verified. A test-only exact-coordinate cleanup
+breaks bar-handle topology, so it is not used in production. Existing mesh
+degeneracies and overlaps, performance work and physical testing remain open
+in the [export tracker](IMPLEMENTATION_PROGRESS.md).
 
 ## Export warning in 0.38.3
 
