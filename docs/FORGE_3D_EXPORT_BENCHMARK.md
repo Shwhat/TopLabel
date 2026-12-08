@@ -99,6 +99,42 @@ two filament assignments. The two trials have different layouts, so their
 times and material estimates are **not comparable** and do not establish
 print-time savings. The candidate is not a validated replacement.
 
+## Design-level manufacturing opportunities
+
+These are investigation candidates, not approved geometry changes or
+measured savings. The defaults in `ui/js/drawers.js` use 3.5 mm drawer walls,
+3 mm housing walls, a 2 mm floor, a perforated floor, and a loop handle.
+The P2S example uses a 0.4 mm nozzle, but nozzle diameter is not necessarily
+the selected extrusion width, and adaptive walls change perimeter planning.
+Compare actual wall paths, infill and strength under a fixed profile before
+proposing thinner or width-aligned walls. Preserve all clearances, retention
+and structural requirements.
+
+The existing floor perforations already reduce solid floor material; their
+small repeated boundaries may increase travel and retractions, so inspect
+the drawer's actual toolpath before changing their size or spacing. Compare
+alternative orientations using the same printer, plate and supports and
+measure support volume, contact quality and print reliability. The exporter
+already rotates housing, divider and label meshes for printing, so its
+orientation is not simply the viewport orientation. Intersecting separate
+handle and body solids are an export and toolpath concern, not justification
+to remove structural material automatically. A representative assembled
+drawer slice and physical fit/strength tests are still required.
+
+A second test-only experiment copied the fresh Bambu export, replaced its
+`Application` value `BambuStudio-02.09.01.70` with `ManaWorks Forge`,
+removed `BambuStudio:3mfVersion` metadata from both model files, and removed
+`Metadata/project_settings.config` while retaining `model_settings.config`.
+With the same explicitly loaded P2S settings and two PLA profile arguments,
+the Bambu CLI round trip returned zero and retained the names Base, Symbol
+and Text and their part extruder values 1, 2 and 2. A `--arrange 0` slice
+also returned zero and reported a 76 x 100 x 3 mm object, but reported only
+one filament, not two. The two supplied filament profiles were identical;
+this does not establish that the exported assignments will work for
+distinct materials, nor that GUI imports preserve selected profiles. A
+variant that also removed `model_settings.config` lost the part names and
+extruder metadata. These observations are not a portable export fix.
+
 To repeat the CLI trial, use fresh isolated `APPDATA`, `LOCALAPPDATA`,
 `TEMP`, `TMP` and `--datadir` directories, supply the same three full profile
 files and choose a new output directory. With paths appropriate to the
