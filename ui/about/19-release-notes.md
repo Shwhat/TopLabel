@@ -4,9 +4,9 @@
 
 - Add a grouped standard 3MF without slicer profiles and make it the default
   for new export preferences and batch projects. Existing saved choices remain.
-- Preserve 3MF mesh coordinate precision instead of rounding to six decimals.
-- Remove exact zero-area faces from drawer 3MF meshes when repair checks pass;
-  report unsafe repairs instead of exporting them. Other formats are unchanged.
+- Preserve 3MF, OBJ and AMF mesh coordinate precision instead of rounding to six decimals.
+- Remove exact zero-area faces from drawer 3MF, OBJ and AMF meshes when repair
+  checks pass; report unsafe repairs instead of exporting them. STL is unchanged.
 - Identify Bambu-compatible exports as Forge files instead of native Bambu
   files; fresh sample projects imported in Bambu and Orca CLI tests.
 - Check batch project mesh topology and report export failures.

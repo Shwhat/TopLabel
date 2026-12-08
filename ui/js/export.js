@@ -203,7 +203,7 @@ function objFiles(meshes, base) {
   const out = [`# ${BRAND.name} ${APP_VERSION}`, `mtllib ${base}.mtl`]; let off = 1;
   for (const m of meshes) {
     out.push(`o ${m.name.replace(/\s+/g, '_')}`, `usemtl slot_${m.slot}`);
-    for (let i = 0; i < m.pos.length; i += 3) out.push(`v ${f6(m.pos[i])} ${f6(m.pos[i + 1])} ${f6(m.pos[i + 2])}`);
+    for (let i = 0; i < m.pos.length; i += 3) out.push(`v ${m.pos[i]} ${m.pos[i + 1]} ${m.pos[i + 2]}`);
     for (let i = 0; i < m.idx.length; i += 3) out.push(`f ${m.idx[i] + off} ${m.idx[i + 1] + off} ${m.idx[i + 2] + off}`);
     off += m.pos.length / 3;
   }
@@ -215,7 +215,7 @@ function amfXML(meshes, name) {
   const slots = [...new Set(meshes.map(m => m.slot))];
   const mats = slots.map(s => { const [r, g, b] = hex3(slotColor(s)); return `<material id="${s}"><metadata type="name">${xmlEsc(slotName(s))}</metadata><color><r>${r.toFixed(4)}</r><g>${g.toFixed(4)}</g><b>${b.toFixed(4)}</b></color></material>`; }).join('\n');
   const objs = meshes.map((m, i) => {
-    const v = []; for (let k = 0; k < m.pos.length; k += 3) v.push(`<vertex><coordinates><x>${f6(m.pos[k])}</x><y>${f6(m.pos[k + 1])}</y><z>${f6(m.pos[k + 2])}</z></coordinates></vertex>`);
+    const v = []; for (let k = 0; k < m.pos.length; k += 3) v.push(`<vertex><coordinates><x>${m.pos[k]}</x><y>${m.pos[k + 1]}</y><z>${m.pos[k + 2]}</z></coordinates></vertex>`);
     const t = []; for (let k = 0; k < m.idx.length; k += 3) t.push(`<triangle><v1>${m.idx[k]}</v1><v2>${m.idx[k + 1]}</v2><v3>${m.idx[k + 2]}</v3></triangle>`);
     return `<object id="${i}"><metadata type="name">${xmlEsc(m.name)}</metadata><mesh><vertices>${v.join('')}</vertices><volume materialid="${m.slot}">${t.join('')}</volume></mesh></object>`;
   }).join('\n');

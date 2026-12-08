@@ -20,7 +20,7 @@ New-Item -ItemType Directory -Path $env:FORGE_EXPORT_CAPTURE
 npm test -- 32-export-baseline
 ```
 
-The opt-in suite refuses to overwrite the six captured 3MF files. It builds
+The opt-in suite refuses to overwrite captured files. It builds
 the fixture NEO label, one default drawer and one drawer with two magnets,
 prints individual mesh statistics, and also creates a test-only neutral
 assembly candidate. It also captures actual grouped standard and Bambu exports
@@ -50,7 +50,7 @@ experiment welding equal coordinates and dropping zero-area triangles
 retained the indexed edge and winding checks in these two samples, but that
 does not establish vertex-manifoldness, connected-component preservation,
 other configurations or slicer and physical behavior. The later guarded
-3MF cleanup below is broader, but does not resolve every format or design.
+cleanup below is broader, but does not resolve every format or design.
 The existing geometry report also describes overlapping handle/body solids.
 
 On the same baseline, the existing
@@ -96,11 +96,35 @@ so its `--info` results alone do not prove equivalence. The production 3MF
 path now uses the guarded cleanup before placement. Standard per-part 3MF
 uses Float64 placement because Float32 placement reintroduced ten exact
 zero-area handle faces in a magnet fixture and a second repair could not
-safely close that mesh. STL, OBJ and AMF keep their previous paths and are
-not covered by the cleanup. Grouped and Bambu format serialization, slicer
+safely close that mesh. STL keeps its previous path and is not covered by the
+cleanup. Grouped and Bambu format serialization, slicer
 Float32 conversions, other configurations, GUI behavior and physical fit
 still need further validation. Single-filament estimates are not verified
 multicolor prints or physical print-time improvements.
+
+The same cleanup now applies to drawer OBJ and AMF, using Float64 placement
+and full-precision text vertices. Their former six-decimal serialization
+collapsed a synthetic 0.0000001 mm edge; the same regression now passes for
+both formats. On an uncleaned actual drawer, rounding full-precision
+coordinates to six decimals increased the handle's exact zero-area faces
+from 212 to 224; the housing remained at two. After cleanup, the actual
+drawer OBJ and AMF each contained 13,570 triangles and 6,421 vertices.
+The OBJ ZIP changed from 142,368 to 138,134 bytes and AMF from 1,497,724 to
+1,473,986 bytes compared with the same uncleaned full-precision files.
+Fresh label and repaired drawer OBJ and AMF imported in Bambu Studio 2.9.1.70,
+OrcaSlicer 2.5.3 and PrusaSlicer 2.9.7 CLI. Imports do not prove GUI
+assignments, profile preservation or physical fit.
+Separate test-only tetrahedra with a vertex written in exponent notation
+also round-tripped in all three CLIs for both formats. The re-saved positions
+changed slightly after the slicers' numerical conversion and centering, so
+this confirms the notation was accepted, not exact downstream precision.
+
+For the same no-magnet drawer, a test-only Float32 conversion of the cleaned,
+placed AMF vertices produced ten exact zero-area handle faces. Translating all
+parts by `(-93.2, -193.325, 0)` before that conversion produced eight. This
+simulates binary STL coordinate precision, not a downloaded STL; a different
+origin alone did not establish a safe repair. The existing STL path is not
+changed, and cannot be assumed free of degeneracies.
 
 An actual no-magnet drawer download after the guarded cleanup contained
 74/144 housing vertices/triangles, 2,630/5,996 body and 3,717/7,430 handle,

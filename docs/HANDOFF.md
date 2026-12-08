@@ -11,11 +11,11 @@ CLI split the assembly and, by default, moved raised parts to the bed. Verify
 all imported part alignment, including height. Additional beds are model
 coordinates, not slicer plates. Fresh project exports now identify Forge as
 their creator and imported in Bambu and Orca CLI samples that previously
-failed. GUI behavior is not verified. Drawer 3MF exports now use a guarded
+failed. GUI behavior is not verified. Drawer 3MF, OBJ and AMF exports use a guarded
 exact-degeneracy repair. A 43-mesh experiment preserved sampled components
-and solids; unsafe repairs raise an error. Standard 3MF uses higher-precision
+and solids; unsafe repairs raise an error. Standard 3MF, OBJ and AMF use higher-precision
 placement after Float32 placement reintroduced degenerate triangles in a
-magnet sample. STL, OBJ and AMF are unchanged. Existing mesh degeneracies
+magnet sample. STL remains unchanged. Existing mesh degeneracies
 in other paths, overlaps, performance work and physical testing remain open
 in the [export tracker](IMPLEMENTATION_PROGRESS.md).
 

@@ -58,6 +58,47 @@ print(json.dumps(out))
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-exp-'));
 fs.writeFileSync(path.join(tmp, 'check.py'), check);
 const inspect = (t, d) => { const f = path.join(tmp, d.name); fs.writeFileSync(f, d.bytes); return JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(tmp, 'check.py'), f]).toString()); };
+const otherCheck = `
+import json, sys, zipfile, xml.etree.ElementTree as ET
+p = sys.argv[1]
+meshes = []
+if p.endswith('.amf'):
+    for obj in ET.parse(p).getroot().findall('object'):
+        mesh = obj.find('mesh')
+        vertices = [tuple(float(v.find('coordinates/' + axis).text) for axis in ('x', 'y', 'z')) for v in mesh.find('vertices')]
+        volume = mesh.find('volume')
+        faces = [tuple(int(t.find(k).text) for k in ('v1', 'v2', 'v3')) for t in volume.findall('triangle')]
+        meshes.append((obj.find('metadata').text, volume.get('materialid'), vertices, faces))
+else:
+    with zipfile.ZipFile(p) as z:
+        lines = z.read(next(n for n in z.namelist() if n.endswith('.obj'))).decode().splitlines()
+    vertices = []
+    for line in lines:
+        fields = line.split()
+        if not fields: continue
+        if fields[0] == 'v': vertices.append(tuple(map(float, fields[1:4])))
+        elif fields[0] == 'o': meshes.append((fields[1], None, vertices, []))
+        elif fields[0] == 'usemtl':
+            name, _, verts, faces = meshes[-1]; meshes[-1] = (name, fields[1][5:], verts, faces)
+        elif fields[0] == 'f': meshes[-1][3].append(tuple(int(f.split('/')[0])-1 for f in fields[1:]))
+out = []
+for name, slot, vertices, faces in meshes:
+    used = {i for face in faces for i in face}
+    bounds = [[min(vertices[i][axis] for i in used), max(vertices[i][axis] for i in used)] for axis in range(3)]
+    zero = 0
+    volume = 0
+    for a,b,c in faces:
+        u = [vertices[b][i]-vertices[a][i] for i in range(3)]
+        v = [vertices[c][i]-vertices[a][i] for i in range(3)]
+        zero += u[1]*v[2]==u[2]*v[1] and u[2]*v[0]==u[0]*v[2] and u[0]*v[1]==u[1]*v[0]
+        volume += (vertices[a][0]*(vertices[b][1]*vertices[c][2]-vertices[b][2]*vertices[c][1]) +
+            vertices[a][1]*(vertices[b][2]*vertices[c][0]-vertices[b][0]*vertices[c][2]) +
+            vertices[a][2]*(vertices[b][0]*vertices[c][1]-vertices[b][1]*vertices[c][0]))/6
+    out.append({'name':name, 'slot':slot, 'zero':zero, 'bounds':bounds, 'volume':volume})
+print(json.dumps(out))
+`;
+fs.writeFileSync(path.join(tmp, 'check-formats.py'), otherCheck);
+const inspectOther = (d) => { const f = path.join(tmp, d.name); fs.writeFileSync(f, d.bytes); return JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(tmp, 'check-formats.py'), f]).toString()); };
 
 export const tests = {
   'Bambu 3MF: parts on their filament slots, closed meshes, placed on the bed': async t => {
@@ -132,6 +173,19 @@ export const tests = {
       t.ok(Math.abs(mesh.volume) > 0, fmt + ' preserves a nonzero solid');
     }
   },
+  'OBJ and AMF preserve distinct closely spaced mesh vertices': async t => {
+    await t.open();
+    const result = await t.eval(() => {
+      const mesh = { name:'Precision', slot:1, pos:new Float32Array([0,0,0, 0.0000001,0,0, 0,1,0, 0,0,1]),
+        idx:new Uint32Array([0,2,1, 0,1,3, 0,3,2, 1,2,3]) };
+      const vertices = objFiles([mesh], 'precision')[0].data.split('\n').filter(line => line.startsWith('v '));
+      const amf = new DOMParser().parseFromString(amfXML([mesh], 'precision'), 'application/xml');
+      return { expected:mesh.pos[3], obj:Number(vertices[1].split(' ')[1]),
+        amf:Number(amf.querySelectorAll('vertex coordinates x')[1].textContent) };
+    });
+    t.eq(result.obj, result.expected, 'OBJ retains the Float32 coordinate');
+    t.eq(result.amf, result.expected, 'AMF retains the Float32 coordinate');
+  },
   'degenerate mesh repair rejects unsafe geometry instead of exporting it': async t => {
     await t.open();
     const result = await t.eval(() => {
@@ -155,7 +209,7 @@ export const tests = {
           volume += (v[a]*(v[b+1]*v[c+2]-v[b+2]*v[c+1]) +
             v[a+1]*(v[b+2]*v[c]-v[b]*v[c+2]) + v[a+2]*(v[b]*v[c+1]-v[b+1]*v[c])) / 6;
         }
-        return { name:p.name, triangles:p.idx.length / 3, extents:[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0],
+        return { name:p.name, slot:String(p.slot), triangles:p.idx.length / 3, extents:[b.x1-b.x0,b.y1-b.y0,b.z1-b.z0],
           volume, material:[slotName(p.slot),slotColor(p.slot).toUpperCase()+'FF'] };
       }) }));
     });
@@ -180,6 +234,20 @@ export const tests = {
     });
     const bambu = inspect(t, await t.download(() => t.eval(() => exportDrawers('bambu'))));
     t.eq(bambu.objects.map(o => o.zero), bambu.objects.map(() => 0), 'Bambu project has no exact zero-area faces');
+    for (const fmt of ['obj', 'amf']) {
+      const exported = inspectOther(await t.download(() => t.eval(fmt => exportDrawers(fmt), fmt)));
+      const parts = expected.flatMap(group => group.parts);
+      t.eq(exported.length, parts.length, fmt + ' part count');
+      parts.forEach((part, i) => {
+        const mesh = exported[i];
+        t.eq(mesh.name, fmt === 'obj' ? part.name.replace(/\s+/g, '_') : part.name, fmt + ' part name');
+        t.eq(mesh.slot, part.slot, fmt + ' filament slot');
+        t.eq(mesh.zero, 0, fmt + ' has no exact zero-area faces');
+        for (let axis = 0; axis < 3; axis++)
+          t.near(mesh.bounds[axis][1] - mesh.bounds[axis][0], part.extents[axis], 0.00005, fmt + ' extent');
+        t.near(mesh.volume, part.volume, 0.1, fmt + ' volume');
+      });
+    }
   },
   'batch defaults to core assemblies without slicer project settings': async t => {
     await t.open(); await t.pickSet('NEO');
