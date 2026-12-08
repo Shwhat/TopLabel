@@ -147,7 +147,7 @@ export const tests = {
         const layout=drawerJointLayout(d,drawerDimensions(d)), model=await buildDrawerSystem(doc);
         const meshes=model.meshes.filter(m=>m.role==='housing'), mesh=meshes[0], b=meshBounds([mesh]);
         const solid=drawerMeshToSolid(await drawerManifold(),mesh),engine=await drawerManifold();
-        const y=b.y1-d.housingRearWall+d.jointSkin+drawerDowelDiameter(d,'slip')/2;
+        const y=b.y1-d.housingRearWall/2;
         const sample=point=>{
           const cube=engine.Manifold.cube([.04,.04,.04]), box=cube.translate(point.map(v=>v-.02)), hit=solid.intersect(box);
           try{return hit.volume();}finally{hit.delete();box.delete();cube.delete();}
@@ -171,6 +171,115 @@ export const tests = {
       for (const name of ['pressInside','slipInside','pressNearEnd','slipNearEnd','slipExtra','top','bottom']) t.ok(r.values[name]<1e-8,name+' is empty');
       for (const name of ['pressOutside','slipOutside','pressEnd','slipEnd','pressExtra']) t.ok(r.values[name]>0.00006,name+' retains material');
     }
+  },
+  'dowel holes remain centered in thicker rear walls': async t => {
+    await t.open();
+    const results=await t.eval(async()=>{
+      const results=[];
+      for (const housing of ['single','modular']) for (const [edge,joints,magnets] of [['square',false,false],['round',true,true],['chamfer',false,false]]) {
+        const doc=drawerDefaults(),d=doc.drawers;
+        Object.assign(d,{housing,columns:2,rows:1,dowelEnabled:true,jointEnabled:joints,magnetCount:magnets?1:0,handle:'none',labelMode:'none',antiTipGuides:false,frontEdge:edge,frontEdgeSize:1,autoEdges:false,outsideRadius:0,insideRadius:0});
+        if(magnets) d.drawerRearWall=d.magnetThickness+2*d.magnetTolerance+2*d.magnetSkin;
+        d.housingRearWall=Math.max(d.drawerRearWall,drawerHardwareRearMinimum(d))+4;syncDrawerDepth(d);
+        const layout=drawerJointLayout(d,drawerDimensions(d)),model=await buildDrawerSystem(doc);
+        const mesh=model.meshes.find(m=>m.role==='housing'),b=meshBounds([mesh]),engine=await drawerManifold(),solid=drawerMeshToSolid(engine,mesh);
+        const sample=point=>{const cube=engine.Manifold.cube([.04,.04,.04]),box=cube.translate(point.map(v=>v-.02)),hit=solid.intersect(box);try{return hit.volume();}finally{hit.delete();box.delete();cube.delete();}};
+        const y=b.y1-d.housingRearWall/2,z=b.z0+layout.dowelOffsetZ,x=b.x0+layout.dowelOffsetX;
+        const press=drawerDowelDiameter(d,'press')/2-.1,slip=drawerDowelDiameter(d,'slip')/2-.1;
+        const measureCenter=(point,radius)=>{
+          const findEdge=sign=>{
+            let low=0,high=radius+.4;
+            for(let i=0;i<12;i++){
+              const mid=(low+high)/2,p=point.slice();p[1]=y+sign*mid;
+              if(sample(p)<.000032) low=mid; else high=mid;
+            }
+            return (low+high)/2;
+          };
+          return (findEdge(1)-findEdge(-1))/2;
+        };
+        const values={
+          leftLow:sample([b.x0+1,y-slip,z]),leftHigh:sample([b.x0+1,y+slip,z]),
+          rightLow:sample([b.x1-1,y-press,z]),rightHigh:sample([b.x1-1,y+press,z]),
+          bottomLow:sample([x,y-slip,b.z0+1]),bottomHigh:sample([x,y+slip,b.z0+1]),
+          topLow:sample([x,y-press,b.z1-1]),topHigh:sample([x,y+press,b.z1-1])
+        };
+        const errors=[
+          measureCenter([b.x0+1,y,z],drawerDowelDiameter(d,'slip')/2),
+          measureCenter([b.x1-1,y,z],drawerDowelDiameter(d,'press')/2),
+          measureCenter([x,y,b.z0+1],drawerDowelDiameter(d,'slip')/2),
+          measureCenter([x,y,b.z1-1],drawerDowelDiameter(d,'press')/2)
+        ];
+        const minimum=drawerDowelRearMinimum(d),edgeSize=edge==='square'?0:Math.min(d.frontEdgeSize,d.housingWall/2);
+        solid.delete();results.push({housing,edge,values,errors,margin:minimum/2-drawerDowelDiameter(d,'slip')/2-edgeSize,skin:d.jointSkin,closed:drawerMeshIsClosed(mesh)});
+      }
+      return results;
+    });
+    for (const r of results) {
+      t.ok(r.closed);
+      for (const [name,value] of Object.entries(r.values)) t.ok(value<1e-8,`${r.housing} ${name} is centered`);
+      for (const error of r.errors) t.near(error,0,.01,`${r.housing} ${r.edge} dowel axis`);
+      t.ok(r.margin>=r.skin-1e-5,`${r.edge} edge retains joint skin at the minimum thickness`);
+    }
+  },
+  'reducing a dowel diameter shrinks an automatically sized rear wall': async t => {
+    await t.open();await t.act('newProject');await t.page.click('[data-design-kind="drawers"] > summary');await t.built();
+    await t.page.locator('[data-design-kind="assembly"]').evaluate(el=>{el.open=true;});
+    await t.prop('drawers.magnetCount',0);
+    await t.prop('drawers.dowelEnabled',true);
+    const before=await t.eval(()=>({wall:L.drawers.housingRearWall,depth:L.drawers.housingDepth}));
+    await t.prop('drawers.dowelEnabled',false);
+    await t.prop('drawers.dowelEnabled',true);
+    await t.prop('drawers.dowelDiameter',4);
+    const after=await t.eval(()=>({wall:L.drawers.housingRearWall,depth:L.drawers.housingDepth,minimum:drawerHardwareRearMinimum(L.drawers)}));
+    t.ok(after.wall<before.wall,'the rear wall shrinks with the smaller dowel');
+    t.near(after.wall,after.minimum,.001,'the rear wall fits the reduced hole');
+    t.near(after.depth,before.depth,.001,'the selected outside housing depth remains fixed');
+  },
+  'rear-wall sizing preserves manual minimums and other hardware': async t => {
+    await t.open();await t.act('newProject');await t.page.click('[data-design-kind="drawers"] > summary');await t.built();
+    await t.page.locator('[data-design-kind="assembly"]').evaluate(el=>{el.open=true;});
+    await t.prop('drawers.magnetCount',0);
+    await t.prop('drawers.housingRearWall',7.5);
+    await t.prop('drawers.depthDriver','assembly');
+    const depth=await t.eval(()=>L.drawers.assemblyDepth);
+    await t.prop('drawers.dowelEnabled',true);
+    await t.prop('drawers.dowelDiameter',4);
+    let d=await t.eval(()=>normalizeDrawerSystem(clone(L)).drawers);
+    t.near(d.housingRearWall,7.5,.001,'original manual minimum is preserved');
+    t.near(d.housingRearWallBase,7.5,.001,'manual minimum survives saving');
+    t.near(d.assemblyDepth,depth,.001,'selected overall depth stays fixed');
+    await t.prop('drawers.housingRearWallBase',3.5);
+    d=await t.eval(()=>({wall:L.drawers.housingRearWall,minimum:drawerHardwareRearMinimum(L.drawers)}));
+    t.near(d.wall,d.minimum,.001,'lowering the manual minimum fits the current hardware');
+    await t.prop('drawers.jointEnabled',true);
+    await t.prop('drawers.dowelDiameter',3);
+    d=await t.eval(()=>({wall:L.drawers.housingRearWall,minimum:drawerJointRearMinimum(L.drawers)}));
+    t.near(d.wall,d.minimum,.001,'screw joints still determine the minimum wall');
+    await t.prop('drawers.magnetThickness',12);
+    await t.prop('drawers.magnetCount',1);
+    await t.prop('drawers.dowelDiameter',2);
+    d=await t.eval(()=>({wall:L.drawers.housingRearWall,minimum:L.drawers.magnetThickness+2*L.drawers.magnetTolerance+2*L.drawers.magnetSkin}));
+    t.near(d.wall,d.minimum,.001,'magnets still determine the minimum wall');
+  },
+  'older oversized rear walls can be fitted without losing saved geometry': async t => {
+    await t.open();await t.act('newProject');await t.page.click('[data-design-kind="drawers"] > summary');await t.built();
+    await t.page.locator('[data-design-kind="assembly"]').evaluate(el=>{el.open=true;});
+    const result=await t.eval(()=>{
+      const doc=clone(L),d=doc.drawers;
+      d.magnetCount=0;d.dowelEnabled=true;d.dowelDiameter=4;d.housingRearWall=12;
+      delete d.housingRearWallBase;syncDrawerDepth(d);
+      const saved=normalizeDrawerSystem(doc).drawers;
+      validateDrawerSystem(saved);
+      updateDrawerDesign(doc=>{doc.drawers=saved;});
+      return {wall:saved.housingRearWall,base:saved.housingRearWallBase,depth:saved.housingDepth};
+    });
+    await t.built();
+    t.near(result.wall,12,.001,'older saved wall remains unchanged');
+    t.near(result.base,12,.001,'unknown legacy thickness is kept as an editable minimum');
+    await t.prop('drawers.housingRearWallBase',3.5);
+    const adjusted=await t.eval(()=>({wall:L.drawers.housingRearWall,minimum:drawerHardwareRearMinimum(L.drawers),depth:L.drawers.housingDepth}));
+    t.near(adjusted.wall,adjusted.minimum,.001,'legacy wall fits the hardware after changing its minimum');
+    t.near(adjusted.depth,result.depth,.001,'legacy design preserves the selected depth');
   },
   'dowel settings validate, preserve depth, and coexist with screws': async t => {
     await t.open();await t.act('newProject');await t.page.click('[data-design-kind="drawers"] > summary');await t.built();

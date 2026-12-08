@@ -1,5 +1,14 @@
 # ManaWorks Forge handoff
 
+## Centered dowels and adjustable rear walls in 0.38.2
+
+Press and slip dowel axes now use the midpoint of the actual rear wall. The
+minimum wall also protects the surrounding skin at rounded and chamfered
+housing edges. Without magnets, the wall follows joint requirements above the
+editable minimum; older designs preserve their previous wall as that minimum.
+Screws and magnets may still prevent shrinking. Matching housings printed before
+0.38.2 may need reprinting. Physical fit and joint strength remain unverified.
+
 ## Centered screw-pocket holes in 0.38.1
 
 The screw bore is centered between the inner pocket edge and the rear opening;

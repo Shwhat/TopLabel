@@ -38,10 +38,11 @@ Design individual toploader replacements or build an entire card catalog with in
 
 ## Recent updates
 
-**Highlights through v0.38.1 (December 7, 2026)**
+**Highlights through v0.38.2 (December 7, 2026)**
 
 | Version | Highlights |
 | --- | --- |
+| **0.38.2** | Center dowel holes in the rear wall and resize the wall with joint requirements. Previously printed housings may require reprinting. |
 | **0.38.1** | Center screw-pocket holes and align insert pilots. Previously printed jointed housings may require reprinting. |
 | **0.38.0** | Optional press/slip housing dowels and conservative rounded or chamfered pointed screw pockets. Physical fit testing required. |
 | **0.37.0** | Optional peg flanges for straight round or square drawer-stop pins and matching bores. |

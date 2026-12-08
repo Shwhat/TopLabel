@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.38.2 (2026-12-07): Center dowels and resize rear walls
+
+- Fixed: center press and slip dowel holes in the actual rear wall. Dowel holes
+  may not align with housings printed before this version; verify or reprint.
+- Fixed: resize the rear wall when joint requirements decrease, without going
+  below its selected minimum or other hardware requirements. Older designs keep
+  their prior wall as the minimum, which can be lowered in Rear magnets.
+
 ## 0.38.1 (2026-12-07): Center screw-pocket holes
 
 - Fixed: center screw bores on pocket seats and align the matching insert pilots.
