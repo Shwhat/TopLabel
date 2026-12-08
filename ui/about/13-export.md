@@ -52,7 +52,8 @@ topology, winding, vertex links and component count pass the repair checks.
 Coordinates are not moved by this repair. If they cannot be repaired safely,
 export stops with "[part] has degenerate geometry that cannot be safely repaired
 for export." Change the design or export another part. STL uses its existing
-mesh path, which can still contain zero-area faces. These
+mesh path, which can still contain zero-area faces. The drawer Export dialog
+warns when an STL format is selected. These
 checks do not guarantee slicer behavior or physical fit.
 
 Drawer SVG and DXF are wireframe projections of the current view, not dimensioned cutting outlines; a 3D perspective projection is not to scale. PNG captures the current 2D or 3D view. Hide parts in the preview to exclude them from these view exports; printable exports always include the selected assemblies.

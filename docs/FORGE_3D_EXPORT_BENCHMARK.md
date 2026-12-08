@@ -54,6 +54,19 @@ other configurations or slicer and physical behavior. The later guarded
 cleanup below is broader, but does not resolve every format or design.
 The existing geometry report also describes overlapping handle/body solids.
 
+The feature-budget regression exports 60 by 40 by 2 mm slabs with zero or
+one 5 by 5 mm rectangular through-hole. It checks bounds, volume, indexed
+topology, hole position and budgets of 12 and 32 triangles. A separate
+three-aligned-hole prototype exposed a defect: the resulting 72-triangle
+mesh had two exact zero-area faces and six winding errors. To reproduce it,
+adapt the fixture in `tests/suites/30-export.mjs` for three holes centered
+at `(-15, 0)`, `(0, 0)` and `(15, 0)` mm and inspect the serialized mesh.
+A collinear-edge
+repair passed that fixture and the patterned-divider tests, but a stricter
+triangulation guard broke ordinary editing and three text experiments. The
+prototype was withdrawn; the three-hole defect remains unresolved. The
+current regression does not establish a general multi-hole budget.
+
 On the same baseline, the existing
 `npm test -- 32-edge-collapse-experiment` passed its six handle styles.
 It compared original and candidate Manifold solids and their Boolean

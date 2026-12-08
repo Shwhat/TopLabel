@@ -19,7 +19,12 @@ magnet sample. STL remains unchanged. Existing mesh degeneracies
 in other paths, overlaps, performance work and physical testing remain open
 in the [export tracker](IMPLEMENTATION_PROGRESS.md).
 Actual binary STL downloads confirm 224 exact zero-area faces in the sampled
-combined drawer and none in the sampled label. A safe STL repair remains open.
+combined drawer and none in the sampled label. The drawer export dialog warns
+when either STL format is selected; a safe STL repair remains open.
+Rectangular slabs with zero or one through-hole meet their tested triangle
+budgets. Three aligned holes produced zero-area faces and winding errors.
+A stricter triangulation repair broke existing editing and text cases and
+was withdrawn. See the benchmark and tracker before attempting another fix.
 
 The opt-in check is `FORGE_MESH_EXPERIMENT=1 npm test -- 32-zero-face-experiment`
 in a shell supporting that environment syntax; in PowerShell set

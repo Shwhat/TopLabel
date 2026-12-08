@@ -4,9 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-const check = `
-import sys, zipfile, json, struct, collections
-import xml.etree.ElementTree as ET
+const topologyCheck = `
 def topology(tris):
     edges = collections.defaultdict(list)
     links = collections.defaultdict(list)
@@ -40,6 +38,11 @@ def topology(tris):
     return {'open_edges': sum(len(e) != 2 for e in edges.values()),
         'winding': sum(len(e) == 2 and e[0] == e[1] for e in edges.values()),
         'invalid_links': invalid_links, 'components': components}
+`;
+const check = `
+import sys, zipfile, json, struct, collections
+import xml.etree.ElementTree as ET
+${topologyCheck}
 p = sys.argv[1]; out = {}
 if p.endswith('.stl'):
     b = open(p, 'rb').read(); n = struct.unpack('<I', b[80:84])[0]; out = {'tris': n, 'size_ok': len(b) == 84 + 50 * n}
@@ -91,7 +94,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-exp-'));
 fs.writeFileSync(path.join(tmp, 'check.py'), check);
 const inspect = (t, d) => { const f = path.join(tmp, d.name); fs.writeFileSync(f, d.bytes); return JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(tmp, 'check.py'), f]).toString()); };
 const otherCheck = `
-import json, sys, zipfile, xml.etree.ElementTree as ET
+import collections, json, sys, zipfile, xml.etree.ElementTree as ET
+${topologyCheck}
 p = sys.argv[1]
 meshes = []
 if p.endswith('.amf'):
@@ -126,11 +130,30 @@ for name, slot, vertices, faces in meshes:
         volume += (vertices[a][0]*(vertices[b][1]*vertices[c][2]-vertices[b][2]*vertices[c][1]) +
             vertices[a][1]*(vertices[b][2]*vertices[c][0]-vertices[b][0]*vertices[c][2]) +
             vertices[a][2]*(vertices[b][0]*vertices[c][1]-vertices[b][1]*vertices[c][0]))/6
-    out.append({'name':name, 'slot':slot, 'zero':zero, 'bounds':bounds, 'volume':volume})
+    out.append({'name':name, 'slot':slot, 'zero':zero, 'bounds':bounds, 'volume':volume, **topology(faces)})
 print(json.dumps(out))
 `;
 fs.writeFileSync(path.join(tmp, 'check-formats.py'), otherCheck);
 const inspectOther = (d) => { const f = path.join(tmp, d.name); fs.writeFileSync(f, d.bytes); return JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(tmp, 'check-formats.py'), f]).toString()); };
+const featureCheck = `
+import json, sys, zipfile, xml.etree.ElementTree as ET
+ns = {'c': 'http://schemas.microsoft.com/3dmanufacturing/core/2015/02'}
+with zipfile.ZipFile(sys.argv[1]) as z: root = ET.fromstring(z.read('3D/3dmodel.model'))
+out = []
+for obj in root.findall('.//c:object', ns):
+    mesh = obj.find('c:mesh', ns)
+    if mesh is None: continue
+    vertices = [tuple(float(v.get(a)) for a in ('x', 'y', 'z')) for v in mesh.findall('c:vertices/c:vertex', ns)]
+    top = max(v[2] for v in vertices)
+    faces = [tuple(vertices[int(t.get(a))] for a in ('v1', 'v2', 'v3')) for t in mesh.findall('c:triangles/c:triangle', ns)]
+    def covers(x, y, tri):
+        if any(v[2] != top for v in tri): return False
+        cross = [(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]) for a,b in zip(tri, tri[1:]+tri[:1])]
+        return all(c >= 0 for c in cross) or all(c <= 0 for c in cross)
+    out.append([any(covers(x, 0, face) for face in faces) for x in (-15, 0, 15)])
+print(json.dumps(out))
+`;
+fs.writeFileSync(path.join(tmp, 'check-features.py'), featureCheck);
 
 export const tests = {
   'Bambu 3MF: parts on their filament slots, closed meshes, placed on the bed': async t => {
@@ -176,6 +199,18 @@ export const tests = {
       await t.page.locator('#dlgbtns').getByText('Cancel').click();
     }
   },
+  'drawer STL formats show their mesh limitation before export': async t => {
+    await t.open(); await t.act('newDrawers');
+    await t.eval(() => { PREFS.exportFmt = 'stl'; });
+    await t.menu('export', 'exportDlg');
+    const warning = t.page.locator('#drawer-stl-warning');
+    t.ok(await warning.isVisible(), 'warning is visible for a remembered STL choice');
+    for (const [fmt, visible] of [['3mfasm', false], ['stl', true], ['stlcolors', true], ['obj', false]]) {
+      await t.page.selectOption('#dlg select[name=fmt]', fmt);
+      t.eq(await warning.isVisible(), visible, fmt + ' warning visibility');
+    }
+    t.ok((await warning.textContent()).includes('can contain zero-area triangles'), 'warning explains the limitation');
+  },
   'default grouped 3MF preserves label geometry and core material assignments': async t => {
     await t.open(); await t.pickSet('BLB'); await t.prop('symbol.slot', 5);
     t.eq(await t.eval(() => PREFS_DEFAULT.exportFmt), '3mfasm');
@@ -217,6 +252,34 @@ export const tests = {
     });
     t.eq(result.obj, result.expected, 'OBJ retains the Float32 coordinate');
     t.eq(result.amf, result.expected, 'AMF retains the Float32 coordinate');
+  },
+  'rectangular through-holes retain feature-scaled triangle budgets': async t => {
+    await t.open();
+    const file = await t.download(() => t.eval(async () => {
+      const groups = [0, 1].map(count => {
+        const holes = [-15, 0, 15].slice(0, count).flatMap(x => gRect(5, 5, 0, x, 0));
+        const paths = holes.length ? gDiff(gRect(60, 40), holes) : gRect(60, 40);
+        const builder = welder();
+        slabSolid(builder, { paths, z0:0, z1:2 });
+        const mesh = { name:'Holes ' + count, slot:1, pos:new Float32Array(builder.pos), idx:new Uint32Array(builder.idx) };
+        return { name:mesh.name, meshes:[mesh] };
+      });
+      download('feature-budgets.3mf', await standardAssembly3MF(groups, { bed:'h2d' }));
+    }));
+    const result = inspect(t, file);
+    t.eq(result.unit, 'millimeter');
+    const coverage = JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3',
+      [path.join(tmp, 'check-features.py'), path.join(tmp, file.name)]).toString());
+    t.eq(coverage, [[true, true, true], [false, true, true]],
+      'each through-hole remains open at its intended position');
+    [0, 1].forEach((holes, i) => {
+      const mesh = result.objects[i];
+      t.eq([mesh.zero, mesh.open_edges, mesh.winding, mesh.invalid_links, mesh.components], [0, 0, 0, 0, 1],
+        holes + ' through-holes retain one closed solid');
+      t.ok(mesh.tris <= 12 + 20 * holes, holes + ' through-holes stay within the planar-feature triangle budget');
+      t.near(mesh.volume, 4800 - 50 * holes, 0.00001, holes + ' through-holes preserve volume');
+      t.eq(mesh.bounds.map(([lo, hi]) => hi - lo), [60, 40, 2], holes + ' through-holes preserve dimensions');
+    });
   },
   'degenerate mesh repair rejects unsafe geometry instead of exporting it': async t => {
     await t.open();
@@ -299,6 +362,8 @@ export const tests = {
         t.eq(mesh.name, fmt === 'obj' ? part.name.replace(/\s+/g, '_') : part.name, fmt + ' part name');
         t.eq(mesh.slot, part.slot, fmt + ' filament slot');
         t.eq(mesh.zero, 0, fmt + ' has no exact zero-area faces');
+        t.eq([mesh.open_edges, mesh.winding, mesh.invalid_links, mesh.components], [0, 0, 0, part.components],
+          fmt + ' retains closed, consistently wound vertex-manifold components');
         for (let axis = 0; axis < 3; axis++)
           t.near(mesh.bounds[axis][1] - mesh.bounds[axis][0], part.extents[axis], 0.00005, fmt + ' extent');
         t.near(mesh.volume, part.volume, 0.1, fmt + ' volume');
@@ -332,7 +397,7 @@ export const tests = {
     const r = inspect(t, d);
     t.eq(r.objects.map(o => [o.pid, o.open_edges, o.zmin]), [['0', 0, 0], ['1', 0, 1.5], ['2', 0, 1.5]]);
   },
-  'standard 3MF preserves mesh dimensions, volume, materials and placement without project settings': async t => {
+  'label 3MF, OBJ and AMF preserve printable meshes and materials': async t => {
     await t.open(); await t.pickSet('NEO');
     const source = await t.eval(() => {
       const bounds = meshBounds(MESHES);
@@ -370,6 +435,19 @@ export const tests = {
       t.eq(r.materials[Number(o.pid)], [s.slotName, s.color], s.name + ' material');
       t.eq(r.items[i], [o.id, '1 0 0 0 1 0 0 0 1 175 160 0'], s.name + ' build transform');
     });
+    for (const fmt of ['obj', 'amf']) {
+      const exported = inspectOther(await t.download(() => t.eval(fmt => exportLabel(fmt), fmt)));
+      t.eq(exported.length, source.length, fmt + ' label part count');
+      source.forEach((s, i) => {
+        const o = exported[i];
+        t.eq([o.name, o.slot], [fmt === 'obj' ? s.name.replace(/\s+/g, '_') : s.name, String(s.slot)], fmt + ' part identity');
+        t.eq([o.zero, o.open_edges, o.winding, o.invalid_links, o.components], [0, 0, 0, 0, r.objects[i].components],
+          fmt + ' label mesh retains valid indexed components');
+        for (let axis = 0; axis < 3; axis++)
+          t.near(o.bounds[axis][1] - o.bounds[axis][0], s.bounds[axis][1] - s.bounds[axis][0], 0.00001, fmt + ' extent');
+        t.near(o.volume, s.volume, 0.01, fmt + ' volume');
+      });
+    }
   },
   'standard drawer 3MF preserves printable housing and magnet-cavity meshes': async t => {
     await t.open(); await t.act('newDrawers');
@@ -392,6 +470,7 @@ export const tests = {
       }));
     });
     const r = inspect(t, await t.download(() => t.eval(() => exportDrawers('3mf'))));
+    const grouped = inspect(t, await t.download(() => t.eval(() => exportDrawers('3mfasm'))));
     t.ok(source.some(m => m.role === 'housing') && source.some(m => m.role === 'tray'), 'housing and drawer are present');
     t.eq(r.files, ['3D/3dmodel.model', '[Content_Types].xml', '_rels/.rels'], 'no slicer project metadata');
     t.eq(r.unit, 'millimeter');
@@ -401,6 +480,8 @@ export const tests = {
       const o = r.objects[i];
       t.eq([o.name, o.open_edges], [s.name, 0], s.name);
       t.eq(o.zero, 0, s.name + ' has no exact zero-area faces');
+      t.eq([o.winding, o.invalid_links, o.components], [0, 0, grouped.objects[i].components],
+        s.name + ' retains consistently wound vertex-manifold components');
       for (let axis = 0; axis < 3; axis++)
         t.near(o.bounds[axis][1] - o.bounds[axis][0], s.extents[axis], 0.00005, s.name + ' extent');
       t.near(o.volume, s.volume, 0.1, s.name + ' volume');

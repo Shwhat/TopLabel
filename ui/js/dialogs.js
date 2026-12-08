@@ -251,16 +251,17 @@ function exportDlg() {
   dialog('Export', [['fmt', 'Format', PREFS.exportFmt, 'select', EXPORT_FORMATS], ...(drawer?[['scope','Parts','all','select',scopes]]:[]), ['bed', 'Printer bed (3MF placement)', PREFS.bed, 'select', BEDS.map(b => [b.id, b.name])], ['transparent', 'Transparent background', false, 'check'], ['colors', 'Include filament colors in the Bambu 3MF', PREFS.colors3mf !== false, 'check'], ['pattern', 'File name', PREFS.namePattern, 'text']], v => {
     PREFS.exportFmt = v.fmt; PREFS.bed = v.bed; PREFS.colors3mf = v.colors; PREFS.namePattern = v.pattern || '{code} - {name}'; savePrefs();
     (drawer?exportDrawers(v.fmt,v.scope,v.transparent):exportLabel(v.fmt,v.transparent)).catch(e=>{console.error(e);flash('Export failed: '+e.message);});
-  }, 'Export', `<div class="note">${drawer?'Drawer image and vector exports represent the current view; vector exports are projected wireframes. Printable exports use print orientations.':'The file name can use {code}, {name} and {rarity}.'} Standard 3MF does not include slicer profiles. Slicers may lose names or filament assignments, split assemblies or move raised parts onto the bed. Multiple beds are laid out in the model, not saved as slicer plates. With Bambu 3MF colors enabled, the project includes PLA filament types. Check printer, process, filament assignments and part alignment, including height, in the slicer before printing.</div>`);
+  }, 'Export', `<div class="note">${drawer?'Drawer image and vector exports represent the current view; vector exports are projected wireframes. Printable exports use print orientations.':'The file name can use {code}, {name} and {rarity}.'} Standard 3MF does not include slicer profiles. Slicers may lose names or filament assignments, split assemblies or move raised parts onto the bed. Multiple beds are laid out in the model, not saved as slicer plates. With Bambu 3MF colors enabled, the project includes PLA filament types. Check printer, process, filament assignments and part alignment, including height, in the slicer before printing.</div>${drawer?'<div id="drawer-stl-warning" class="note hidden">Drawer STL exports can contain zero-area triangles. Inspect and repair the mesh in the slicer, or choose 3MF, OBJ or AMF.</div>':''}`);
   $('#dlg').style.width = '560px';
-  const syncPngOption = () => {
+  const syncFormatOptions = () => {
     const input = $('#f_transparent');
     input.disabled = $('#f_fmt').value !== 'png' || PREFS.view === '2d' || !V3.renderer;
     input.closest('.prow').classList.toggle('hidden', input.disabled);
     if (input.disabled) input.checked = false;
+    if (drawer) $('#drawer-stl-warning').classList.toggle('hidden', !['stl', 'stlcolors'].includes($('#f_fmt').value));
   };
-  $('#f_fmt').addEventListener('change', syncPngOption);
-  syncPngOption();
+  $('#f_fmt').addEventListener('change', syncFormatOptions);
+  syncFormatOptions();
 }
 
 // ---------- saved labels ----------
