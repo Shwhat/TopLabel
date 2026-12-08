@@ -179,6 +179,20 @@ per-color files contained 222 in slot 1 (13,638 triangles) and two in slot 8
 the Float32 simulation. The files retain the existing placement and
 geometry; this count does not establish a safe repair or physical impact.
 
+An ASCII STL experiment converted every triangle of the captured cleaned
+drawer AMF using its full-precision text coordinates and computed normals.
+The 3,137,750-byte file had 13,570 triangles and no exact zero-area faces
+when checked using decimal arithmetic. For comparison, the actual uncleaned
+binary drawer STL above was 689,284 bytes with 13,784 triangles, so this is
+not a serializer-only size comparison. In isolated CLI `--info` imports,
+OrcaSlicer 2.5.3 reported 13,556 facets, three parts and manifold geometry.
+PrusaSlicer 2.9.7 reported 14 degenerate facets removed, four open edges and
+two parts, and reported the result as non-manifold. Bambu Studio 2.9.1.70
+exited zero but printed no mesh diagnostics. These imports indicate the
+downstream conversion can still damage geometry even when the ASCII file has
+no exact zero faces. ASCII STL is not shipped as a repair, and GUI and
+physical behavior remain unverified.
+
 Inspection of the serialized grouped files also found zero invalid indexed
 edges, winding errors or invalid vertex links in the sampled NEO label and
 no-magnet drawer. Their indexed component counts were 1, 2 and 22 for Base,

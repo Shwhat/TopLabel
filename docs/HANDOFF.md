@@ -21,6 +21,9 @@ in the [export tracker](IMPLEMENTATION_PROGRESS.md).
 Actual binary STL downloads confirm 224 exact zero-area faces in the sampled
 combined drawer and none in the sampled label. The drawer export dialog warns
 when either STL format is selected; a safe STL repair remains open.
+A test-only ASCII STL built from cleaned AMF coordinates contained no exact
+zero faces, but PrusaSlicer CLI removed 14 degenerate faces and reported open
+edges on import. Do not treat ASCII serialization alone as a verified repair.
 Rectangular slabs with zero, one or three through-holes meet their tested
 triangle budgets. Three aligned holes previously produced zero-area faces and
 winding errors. A validated rotated-copy retry preserves original outline

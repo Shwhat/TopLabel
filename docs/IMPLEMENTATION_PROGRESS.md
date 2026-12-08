@@ -38,6 +38,9 @@ cleanup is not a guarantee of valid geometry, and STL remains unchanged.
 An actual no-magnet combined drawer STL contains 224 exact zero-area faces;
 the per-color downloads contain 222 and two. The label STL sample contains
 none. The baseline capture records these files for further investigation.
+A test-only ASCII STL from cleaned AMF contained no exact zero faces, but
+PrusaSlicer CLI removed 14 degenerate facets and reported four open edges.
+ASCII serialization alone is not a validated STL repair.
 A handle-centered Float32 simulation avoided collapse in the no-magnet
 sample, but a separate compacted magnet fixture still had 12 zero faces.
 GUI profile verification requires interactive computer
