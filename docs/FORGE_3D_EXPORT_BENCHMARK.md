@@ -20,11 +20,13 @@ New-Item -ItemType Directory -Path $env:FORGE_EXPORT_CAPTURE
 npm test -- 32-export-baseline
 ```
 
-The opt-in suite refuses to overwrite the three captured 3MF files. It builds
+The opt-in suite refuses to overwrite the four captured 3MF files. It builds
 the fixture NEO label, one default drawer and one drawer with two magnets,
 prints individual mesh statistics, and also creates a test-only neutral
-assembly candidate. The candidate is not an application export option. The
-drawer measurements omit the production packing and thumbnail steps.
+assembly candidate. It also captures the actual Bambu export for a
+one-column drawer without a label. The candidate is not an application
+export option. The drawer timing measurements omit the production packing
+and thumbnail steps.
 
 One local run on Windows 10.0.26300, Intel Core i9-10900K, Node 24.18.0,
 Go 1.24.0 and headless Chromium/SwiftShader produced:
@@ -119,7 +121,8 @@ already rotates housing, divider and label meshes for printing, so its
 orientation is not simply the viewport orientation. Intersecting separate
 handle and body solids are an export and toolpath concern, not justification
 to remove structural material automatically. A representative assembled
-drawer slice and physical fit/strength tests are still required.
+drawer slice with the intended materials and physical fit/strength tests are
+still required.
 
 A second test-only experiment copied the fresh Bambu export, replaced its
 `Application` value `BambuStudio-02.09.01.70` with `ManaWorks Forge`,
@@ -134,6 +137,20 @@ this does not establish that the exported assignments will work for
 distinct materials, nor that GUI imports preserve selected profiles. A
 variant that also removed `model_settings.config` lost the part names and
 extruder metadata. These observations are not a portable export fix.
+
+The captured 0.38.3 one-column, no-label drawer project also crashed on
+`--info`; an experimental copy with the same marker changes and project
+settings removal returned zero. With the same explicit P2S profiles and
+`--arrange 1`, the modified copy sliced in 5.50 seconds elapsed, reporting
+3.765 seconds of slicing, 13,784 triangles, 31,410.71 seconds estimated total
+print time and 396.80 g filament. The result contains a housing and a drawer
+assembly, but reports only one filament even though two identical PLA
+profiles were supplied. The housing and body occupy separate arranged
+positions. The input is a modified project, not the original Forge export,
+and does not establish correct multi-material handling, physical print time,
+overlap behavior or fit. Its model and conditions also differ from the
+manual serializer sample above; do not compare their counts or timing as an
+optimization result.
 
 To repeat the CLI trial, use fresh isolated `APPDATA`, `LOCALAPPDATA`,
 `TEMP`, `TMP` and `--datadir` directories, supply the same three full profile

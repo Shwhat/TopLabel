@@ -78,5 +78,10 @@ export const tests = process.env.FORGE_EXPORT_CAPTURE ? {
     });
     console.log('        DRAWER_EXPORT_BASELINE ' + JSON.stringify(report));
     t.eq(report.length, 2);
+    await t.act('newDrawers');
+    await t.prop('drawers.columns', 1);
+    await t.prop('drawers.labelMode', 'none');
+    const file = await t.download(() => t.eval(() => exportDrawers('bambu')));
+    fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'drawer-bambu.3mf'), file.bytes, { flag:'wx' });
   },
 } : {};
