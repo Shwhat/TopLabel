@@ -403,9 +403,9 @@ export const tests = {
     await t.open();
     const results=await t.eval(async()=>{
       const engine=await drawerManifold(),out=[];
-      for (const square of [false,true]) for (const hole of [4,8]) {
+      for (const square of [false,true]) for (const hole of [4,8]) for (const flange of [true,false]) {
         const doc=drawerDefaults(),d=doc.drawers;
-        Object.assign(d,{stopEnabled:true,stopHoleDiameter:hole,stopPegFit:0.1,stopPegSquare:square,
+        Object.assign(d,{stopEnabled:true,stopHoleDiameter:hole,stopPegFit:0.1,stopPegSquare:square,stopPegFlange:flange,
           stopRetainedDepth:20,columns:1,pullOut:0,handle:'none',labelMode:'none'});
         const dims=drawerDimensions(d),s=drawerStopLayout(d,dims),model=await buildDrawerSystem(doc);
         const tray=model.meshes.find(m=>m.role==='tray'),tb=meshBounds([tray]);
@@ -431,7 +431,7 @@ export const tests = {
               contacts.push(cases);
             } finally {solid.delete();pg.dispose();}
           }
-          out.push({square,hole,bore,boreDiagonal,axis,diagonal,flush,projection,contacts,travel:s.maxOpening,
+          out.push({square,hole,flange,bore,boreDiagonal,axis,diagonal,flush,projection,contacts,travel:s.maxOpening,
             closed:model.meshes.every(drawerMeshIsClosed),warnings:model.warnings});
         } finally {housing.delete();tg.dispose();mat.dispose();}
       }
@@ -452,6 +452,52 @@ export const tests = {
       t.ok(!r.warnings.some(w=>w.includes('Flush peg retention') || w.includes('capture at the drawer stops is not assured') || w.includes('Drawer stops retain')),
         'requested advisory warnings are absent');
     }
+  },
+  'flange toggle changes round and square pegs, bores and fit coupons': async t => {
+    await t.open();await t.act('newDrawers');await t.prop('drawers.stopEnabled',true);
+    t.eq(await t.eval(()=>L.drawers.stopPegFlange),true,'flanges default on');
+    for (const square of [false,true]) {
+      await t.prop('drawers.stopPegSquare',square);
+      for (const flange of [true,false]) {
+        await t.prop('drawers.stopPegFlange',flange);
+        const result=await t.eval(()=>{
+          const d=L.drawers, s=drawerStopLayout(d),tray=MODEL.meshes.find(m=>m.role==='tray'),peg=MODEL.meshes.find(m=>m.role==='stop-peg');
+          const tb=meshBounds([tray]),pb=meshBounds([peg]),x=(pb.x0+pb.x1)/2,y=(pb.y0+pb.y1)/2;
+          const geom=mesh=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(mesh.pos,3));g.setIndex(new THREE.BufferAttribute(mesh.idx,1));return g;};
+          const tg=geom(tray),pg=geom(peg),mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+          const surface=new THREE.Mesh(tg,mat),pin=new THREE.Mesh(pg,mat),z=tb.z0+d.floor-0.3;
+          const ray=(mesh,origin,direction)=>new THREE.Raycaster(origin,direction).intersectObject(mesh)[0];
+          const bore=ray(surface,new THREE.Vector3(x,y,z),new THREE.Vector3(1,0,0)).distance;
+          const shaft=ray(pin,new THREE.Vector3(x,y,z),new THREE.Vector3(1,0,0)).distance;
+          const notch=ray(surface,new THREE.Vector3(x,y-s.headRadius-1,tb.z0+d.floor+1),new THREE.Vector3(0,0,-1)).point.z-tb.z0;
+          tg.dispose();pg.dispose();mat.dispose();
+          return {bore,shaft,notch,projection:tb.z0-pb.z0,flush:pb.z1-tb.z0-d.floor,closed:drawerMeshIsClosed(tray)&&drawerMeshIsClosed(peg)};
+        });
+        t.near(result.bore,flange?3.7:2,0.005,'top bore matches flange setting');
+        t.near(result.shaft,flange?3.5:2,0.005,'top peg matches flange setting');
+        t.near(result.notch,flange?1:2,0.005,'only flanged bores have a tool notch');
+        t.near(result.projection,2,0.001);t.near(result.flush,0,0.001);t.ok(result.closed);
+      }
+      const file=await t.download(()=>t.page.click('[data-stop-coupon]'));
+      const coupon=await t.eval(bytes=>{
+        const view=new DataView(Uint8Array.from(bytes).buffer),n=view.getUint32(80,true),pos=[];
+        for(let i=0;i<n;i++) for(let k=0;k<9;k++) pos.push(view.getFloat32(84+50*i+12+4*k,true));
+        const geo=new THREE.BufferGeometry(),mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+        geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+        const surface=new THREE.Mesh(geo,mat),bore=new THREE.Raycaster(new THREE.Vector3(18,6,1.7),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance;
+        const pin=new THREE.Raycaster(new THREE.Vector3(43,6,0.3),new THREE.Vector3(1,0,0)).intersectObject(surface)[0].distance;
+        geo.dispose();mat.dispose();return {bore,pin};
+      },Array.from(file.bytes));
+      t.near(coupon.bore,2,0.005,'straight coupon bore');t.near(coupon.pin,2,0.005,'straight coupon peg');
+    }
+    await t.act('undo');t.eq(await t.eval(()=>L.drawers.stopPegFlange),true);
+    await t.act('redo');t.eq(await t.eval(()=>L.drawers.stopPegFlange),false);
+    await t.menu('file','saveProject');
+    await t.page.selectOption('#dlg [name=location]','server');await t.confirm();
+    await t.page.waitForFunction(()=>SAVED.labels.some(item=>item.label.kind==='project'));
+    await t.eval(()=>{const saved=SAVED.labels.find(item=>item.label.kind==='project');openProject(saved.label,saved.id);});
+    await t.built();t.eq(await t.eval(()=>[L.drawers.stopPegSquare,L.drawers.stopPegFlange]),[true,false]);
+    t.eq(await t.eval(()=>{const doc=drawerDefaults();delete doc.drawers.stopPegFlange;return normalizeDrawerSystem(doc).drawers.stopPegFlange;}),true,'legacy projects keep their flange');
   },
   'square peg settings and fit survive undo and project reopen': async t => {
     await t.open();await t.act('newDrawers');
