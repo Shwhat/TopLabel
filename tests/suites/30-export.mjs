@@ -356,6 +356,9 @@ export const tests = {
     t.eq(r.unit, 'millimeter');
     t.eq(r.objects.length, source.length);
     t.eq(r.items.length, source.length);
+    t.eq(r.objects.map(o => [o.zero, o.open_edges, o.winding, o.invalid_links, o.components]),
+      [[0, 0, 0, 0, 1], [0, 0, 0, 0, 2], [0, 0, 0, 0, 22]],
+      'label meshes retain their distinct closed components');
     source.forEach((s, i) => {
       const o = r.objects[i];
       t.eq([o.name, o.vertices, o.tris, o.open_edges], [s.name, s.vertices, s.triangles, 0], s.name);
@@ -420,6 +423,7 @@ export const tests = {
     source.forEach((s, i) => {
       const o = r.objects[i];
       t.eq([o.name, o.vertices, o.tris, o.open_edges], [s.name, s.vertices, s.triangles, 0], s.name);
+      t.eq([o.zero, o.winding, o.invalid_links], [0, 0, 0], s.name + ' has valid serialized topology');
       for (let axis = 0; axis < 3; axis++)
         t.near(o.bounds[axis][1] - o.bounds[axis][0], s.extents[axis], 0.00001, s.name + ' extent');
       t.eq(r.materials[Number(o.pid)], [s.slotName, s.color], s.name + ' material');
