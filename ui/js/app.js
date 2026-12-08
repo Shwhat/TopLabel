@@ -151,7 +151,7 @@ function renderStatus() {
   if (!L) return;
   if (L.kind === 'drawers') {
     const d=L.drawers, dims=drawerDimensions(d);
-    $('#st-size').textContent=`Interior ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm; outside ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm`;
+    $('#st-size').textContent=`Interior ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm; outside ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.outsideH)} mm`;
   } else {
     $('#st-size').textContent = `${r2(num(L.size.w))} x ${r2(num(L.size.h))} mm, ${L.kind==='label' ? r2(num(L.size.t)) : MODEL ? r2(MODEL.height) : r2(num(L.size.t))} mm tall`;
   }

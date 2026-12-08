@@ -44,7 +44,7 @@ function drawerDefaults(source = null) {
       preset: 'toploader', width: 76.7, depth: 220, height: 75,
       objectWidth: 76, objectHeight: 100, objectClearance: 0.35, aboveCardClearance: 5, clearanceSizing: true, orientation: 'vertical', autoWallHeight: true, wallHeightRatio: 0.65, objectSizing: true,
       columns: 2, rows: 1, housing: 'single',
-      wall: 3.5, housingWall: 3, drawerRearWall: 3.5, housingRearWall: 3.5, drawerSlot: 1, housingSlot: palette().length >= 8 ? 8 : Math.min(2,palette().length), floor: 2, clearance: 0.35, connectorClearance: 0.3,
+      wall: 3.5, housingWall: 3, gridfinityTop: false, gridfinityBottom: false, drawerRearWall: 3.5, housingRearWall: 3.5, drawerSlot: 1, housingSlot: palette().length >= 8 ? 8 : Math.min(2,palette().length), floor: 2, clearance: 0.35, connectorClearance: 0.3,
       frontExtraWidth: 10, frontExtraHeight: 41.62, frontThickness: 4, frontOverlap: true, alignFront: true, frontGap: 0.2, recessFront: true, recessFrame: false, frameWidth: 1,
       perforation: { floor: 'hex', sides: 'solid', w: 8.28, h: 6.35, cx: 9.1, cy: 8.06, stagger: true, border: 2 },
       outsideCorner: 'round', outsideRadius: 1, insideCorner: 'round', insideRim: 'round', insideRadius: 1,
@@ -317,6 +317,14 @@ function validateDrawerSystem(d) {
   if (!['automatic', 'manual'].includes(d.dividerHeightMode)) throw new Error('Choose a divider height mode.');
   if (!Number.isFinite(Number(d.dividerExposedHeight)) || d.dividerExposedHeight<0 || d.dividerExposedHeight>300 || typeof d.dividerEdgeFit!=='boolean' || typeof d.handleAlignBottom!=='boolean') throw new Error('Choose a valid divider exposed height and handle alignment.');
   if (!Number.isFinite(Number(d.housingWall)) || d.housingWall < 0.8 || d.housingWall > 10) throw new Error('Housing wall thickness must be between 0.8 and 10 mm.');
+  if (typeof d.gridfinityTop !== 'boolean' || typeof d.gridfinityBottom !== 'boolean') throw new Error('Choose valid Gridfinity top and bottom settings.');
+  if (d.gridfinityTop || d.gridfinityBottom) {
+    const dims = drawerDimensions(d), width = d.housing === 'modular' ? dims.moduleW : dims.housingW;
+    if (width < 42 || dims.moduleD < 42) throw new Error('Gridfinity requires a housing at least 42 mm wide and 42 mm deep.');
+    if ((d.jointEnabled && (d.jointTop !== 'none' || d.jointBottom !== 'none')) ||
+        (d.dowelEnabled && (d.dowelTop !== 'none' || d.dowelBottom !== 'none')))
+      throw new Error('Gridfinity cannot be combined with top or bottom screw or dowel joints. Set those joint sides to None.');
+  }
   if (!['housing','assembly'].includes(d.depthDriver) || !Number.isFinite(Number(d.housingDepth)) || !Number.isFinite(Number(d.assemblyDepth)) || d.housingDepth<=0 || d.assemblyDepth<=0) throw new Error('Choose a valid housing or overall assembly depth.');
   if(d.width>500||d.depth>500||d.height>300)throw new Error('Interior dimensions are limited to 500 mm in width and depth and 300 mm in height.');
   for(const k of ['handleX','handleZ'])if(!Number.isFinite(Number(d[k])))throw new Error(`${k} must be a finite number.`);
@@ -500,7 +508,7 @@ function drawerProps() {
     <div class="note">The sleeved-card preset uses 67 × 93 mm. Toploader and Custom use a minimum of 76 × 100 mm. Housing determines front-to-back depth.${d.clearanceSizing?'':' This older design retains its original front sizing until above-card clearance is edited.'}</div>
     <div class="note">Tray outside: ${r2(dims.trayW)} x ${r2(dims.trayD-(d.frontOverlap||d.frontExtraWidth>0||d.frontExtraHeight>0?d.wall:0))} x ${r2(dims.trayH)} mm, excluding the front and handle. Usable interior: ${r2(d.width)} x ${r2(d.depth)} x ${r2(d.height)} mm.</div></div>
   <div class="pgrp"><h4>Layout</h4>${preset}${select('Orientation', 'orientation', [['vertical','Vertical'],['horizontal','Horizontal']])}${field('Columns', 'columns', 'int')}${field('Rows', 'rows', 'int')}${select('Construction', 'housing', DRAWER_HOUSINGS)}${select('Depth driver', 'depthDriver', [['housing','Outside housing'],['assembly','Overall closed assembly']])}${d.depthDriver==='housing'?field('Outside housing depth (mm)', 'housingDepth'):`<div class="prow"><label>Outside housing depth (mm)</label><output class="read-only-value">${r2(d.housingDepth)} <small>Read-only</small></output></div>`}${d.depthDriver==='assembly'?field('Overall closed depth (mm)', 'assemblyDepth'):`<div class="prow"><label>Overall closed depth (mm)</label><output class="read-only-value">${r2(d.assemblyDepth)} <small>Read-only</small></output></div>`}
-    <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.housingH)} mm.</div>
+    <div class="note">Housing outside: ${r2(dims.housingW)} x ${r2(dims.housingD)} x ${r2(dims.outsideH)} mm.</div>
     ${frontPosition}${position!=='custom'?field('Front edge gap (mm)', 'frontGap'):''}
     ${drawerHasFront(d)?select('Front edges', 'frontEdge', [['square','Square'], ['round','Rounded'], ['chamfer','Chamfered']])+(d.frontEdge!=='square'?field('Front edge size (mm)', 'frontEdgeSize'):'')+field('Front corner radius (mm)', 'frontCornerRadius'):''}
     ${field('Front plate thickness (mm)', 'frontThickness')}</div>
@@ -508,8 +516,8 @@ function drawerProps() {
     ${field('Projection (mm)', 'guideProjection')}${field('Rim gap (mm)', 'guideGap')}${field('Front setback (mm)', 'guideSetback')}${field('Lead-in length (mm)', 'guideLeadIn')}
     <div class="note">Guides and drawer stops are independent. Verify guide clearance and loaded anti-tip performance with a physical print.</div></div>
   <div class="pgrp"><h4>Drawer construction</h4>${slotSel('Drawer color', 'drawers.drawerSlot')}${field('Wall thickness (mm)', 'wall')}${field('Floor thickness (mm)', 'floor')}</div>
-  <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}
-    <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray.</div></div>
+  <div class="pgrp"><h4>Housing construction</h4>${field('Housing wall thickness (mm)', 'housingWall')}${slotSel('Housing color', 'drawers.housingSlot')}${field('Tray fit clearance (mm)', 'clearance')}${field('Gridfinity top sockets', 'gridfinityTop', 'bool')}${field('Gridfinity bottom feet', 'gridfinityBottom', 'bool')}
+    <div class="note">Wall thickness applies to the sides, top, bottom and shared walls. Tray fit clearance is the space on each side and underneath the tray. Gridfinity cells are centered on each housing; only complete 42 mm cells are added. Test fit before printing.</div></div>
   <div class="pgrp"><h4>Drawer stops</h4>${field('Removable retention pegs', 'stopEnabled', 'bool')}
     ${field('Retained drawer depth (mm)', 'stopRetainedDepth')}${field('Square pegs', 'stopPegSquare', 'bool')}${field('Peg flange', 'stopPegFlange', 'bool')}
     ${field('Peg hole size (mm)', 'stopHoleDiameter')}${field('Peg fit adjustment (mm)', 'stopPegFit')}
@@ -567,12 +575,14 @@ function drawerDimensions(d) {
   const oh = d.frontOverlap ? h+d.clearance-d.housingWall/2 : h+2*d.clearance;
   const od = d.magnetCount && d.frontOverlap ? trayD-frontShift+d.clearance+(d.alignFront&&d.recessFront?d.frontThickness:0) : dep + 2 * d.clearance;
   const housingWall = d.housingWall;
+  const top = d.gridfinityTop ? 5.45 : 0, bottom = d.gridfinityBottom ? 4.75 : 0;
   if (d.housing === 'modular') {
     const moduleW=ow+2*housingWall,moduleH=oh+2*housingWall,moduleD=od+d.housingRearWall,gap=0;
+    const moduleStep=moduleH+gap+(top && bottom ? top+0.1 : top+bottom);
     return { trayW,trayD,trayH,frontShift,drawerW:w,drawerD:dep,drawerH:h,frontExtension,openW:ow,openH:oh,housingWall,moduleW,moduleH,moduleD,
       housingW:d.columns*moduleW+(d.columns-1)*gap,
       housingD:moduleD,
-      housingH:d.rows*moduleH+(d.rows-1)*gap };
+      moduleStep, housingH:(d.rows-1)*moduleStep+moduleH, outsideH:(d.rows-1)*moduleStep+moduleH+top+bottom };
   }
   return {
     trayW, trayD, trayH, frontShift, drawerW: w, drawerD: dep, drawerH: h, frontExtension, openW:ow, openH:oh, housingWall,
@@ -580,6 +590,7 @@ function drawerDimensions(d) {
     housingW: d.columns * ow + (d.columns + 1) * housingWall,
     housingD: od + d.housingRearWall,
     housingH: d.rows * oh + (d.rows + 1) * housingWall,
+    outsideH: d.rows * oh + (d.rows + 1) * housingWall + top + bottom,
   };
 }
 function applyDrawerObjectSizing(d) {
@@ -856,7 +867,7 @@ async function drawerShapeEdgesLocal(model,d,dims,shapes) {
       const R=live[0].corner+d.frontGap, T=d.frontThickness, wall=dims.housingWall;
       for(const m of model.meshes.filter(m=>m.role==='housing')) {
         const single=m.key==='housing', index=single?0:Number(m.key.split('-')[1])-1, cols=single?d.columns:1, rows=single?d.rows:1;
-        const mx=single?0:(index%d.columns)*dims.moduleW, mz=single?0:Math.floor(index/d.columns)*dims.moduleH;
+        const mx=single?0:(index%d.columns)*dims.moduleW, mz=single?0:Math.floor(index/d.columns)*dims.moduleStep;
         const fillers=[];
         for(let c=0;c<cols;c++) for(let r=0;r<rows;r++) {
           const fb=drawerFrontBounds(single?dims.housingW:dims.moduleW,single?dims.housingH:dims.moduleH,wall,cols,rows,c,r,d);
@@ -1429,7 +1440,7 @@ function drawerPerforationWorkerHelpers() {
 // projectLabels: copies of the project labels by id; a drawer may also carry a saved copy of a label
 async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null, signal = null) {
   const d = doc.drawers; validateDrawerSystem(d);
-  const dims = drawerDimensions(d), model = { kind: 'drawers', drawerSlot:d.drawerSlot, housingSlot:d.housingSlot, handleSlot:d.handleSlot, parts: [], meshes: [], previewMeshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.housingH],
+  const dims = drawerDimensions(d), model = { kind: 'drawers', drawerSlot:d.drawerSlot, housingSlot:d.housingSlot, handleSlot:d.handleSlot, parts: [], meshes: [], previewMeshes: [], warnings: [], info: { interior: [d.width,d.depth,d.height], outside: [dims.housingW,dims.housingD,dims.outsideH],
     assembly:d.housing==='single'?'Print the housing with its closed back on the build plate, then slide the drawers into the openings.':
       'Print each module with its closed back on the build plate, then assemble adjacent modules.' } };
   const jointLayout=(d.jointEnabled || d.dowelEnabled) ? drawerJointLayout(d,dims) : null;
@@ -1507,7 +1518,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     const row=Math.floor(i/d.columns), col=i%d.columns;
     const moduleGap=0;
     const ox=(d.housing==='single' ? wall+col*(openW+wall)+d.clearance : col*(dims.moduleW+moduleGap)+wall+d.clearance)+(d.frontOverlap?0:d.frontExtraWidth/2);
-    const oz=d.housing==='single' ? wall+row*(openH+wall)+d.clearance : row*(dims.moduleH+moduleGap)+wall+d.clearance;
+    const oz=d.housing==='single' ? wall+row*(openH+wall)+d.clearance : row*dims.moduleStep+wall+d.clearance;
     const recessed=d.frontOverlap&&d.alignFront&&d.recessFront;
     const oy=d.frontOverlap ? (recessed?frontThickness:0)-d.pullOut : d.clearance-d.pullOut+frontThickness;
     const suffix=`${row+1}-${col+1}`, key=`drawer-${i+1}`;
@@ -1540,7 +1551,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       }
     }
     const frontY=oy-frontThickness+0.05;
-    const moduleX=col*(dims.moduleW+moduleGap), moduleZ=row*(dims.moduleH+moduleGap);
+    const moduleX=col*(dims.moduleW+moduleGap), moduleZ=row*dims.moduleStep;
     const aligned=d.frontOverlap&&d.alignFront;
     const fb=aligned?drawerFrontBounds(d.housing==='modular'?dims.moduleW:dims.housingW,d.housing==='modular'?dims.moduleH:dims.housingH,wall,d.housing==='modular'?1:d.columns,d.housing==='modular'?1:d.rows,d.housing==='modular'?0:col,d.housing==='modular'?0:row,d):null;
     const frontX0=aligned?(d.housing==='modular'?moduleX:0)+fb.x0:ox-dims.frontExtension/2;
@@ -1589,7 +1600,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
       }
     }
     if(d.housing==='modular'){
-      const mw=dims.moduleW,mh=dims.moduleH,md=dims.moduleD, x=col*(mw+moduleGap),z=row*(mh+moduleGap);
+      const mw=dims.moduleW,mh=dims.moduleH,md=dims.moduleD, x=col*(mw+moduleGap),z=row*dims.moduleStep;
       drawerAddPart(model,drawerHousing(`module-${i+1}`,`Module housing ${suffix}`,x,z,mw,md,mh,wall,1,1,d),1,'housing');
     }
     if(d.magnetCount) {
@@ -1718,6 +1729,7 @@ async function buildDrawerSystem(doc, projectLabels = {}, projectDivider = null,
     model.info.assembly+=' Print the stop pegs head-down and calibrate the bore with the fit coupon. Insert each empty drawer without pegs, then press both pegs down until their heads are flush with the inside floor. Use the small recess beside each head to lift it for removal. Confirm access in the printed housing.';
     if (!guidesBuilt) model.warnings.push('Drawer stops have no anti-tip guides: lifting the drawer may release the pegs from their tracks. Test the assembly before use.');
   }
+  if (d.gridfinityTop || d.gridfinityBottom) await addDrawerGridfinity(model, d);
   if(d.magnetCount) {
     const drawerPause=d.floor+d.height/2+(d.magnetDiameter+2*d.magnetTolerance)/2;
     const housingPause=d.housingRearWall-d.magnetSkin;
@@ -1906,6 +1918,55 @@ async function addDrawerAntiTipGuides(model, d, dims, dividerMeshes) {
   }
   return true;
 }
+async function addDrawerGridfinity(model, d) {
+  const engine = await drawerManifold(), M = engine.Manifold;
+  for (const housing of model.meshes.filter(mesh => mesh.role === 'housing')) {
+    const b = meshBounds([housing]), resources = [];
+    const keep = solid => { resources.push(solid); return solid; };
+    const ring = (cx, cy, width, radius, z) => {
+      const points = [];
+      for (const [sx, sy, start] of [[1,1,0],[-1,1,90],[-1,-1,180],[1,-1,270]]) {
+        const x = cx + sx*(width/2-radius), y = cy + sy*(width/2-radius);
+        for (let i=0; i<=8; i++) {
+          const angle = (start+i*90/8)*Math.PI/180;
+          points.push([x+radius*Math.cos(angle), y+radius*Math.sin(angle), z]);
+        }
+      }
+      return points;
+    };
+    const profile = (cx, cy, layers) => {
+      const rings = layers.map(([z,width,radius]) => ring(cx,cy,width,radius,z));
+      const segments = rings.slice(1).map((points,i) => keep(M.hull(rings[i].concat(points))));
+      return keep(M.union(segments));
+    };
+    try {
+      let solid = keep(drawerMeshToSolid(engine, housing));
+      const cols = Math.floor((b.x1-b.x0+1e-5)/42), rows = Math.floor((b.y1-b.y0+1e-5)/42);
+      const x0 = (b.x0+b.x1-42*(cols-1))/2, y0 = (b.y0+b.y1-42*(rows-1))/2;
+      const feet = [], sockets = [];
+      for (let col=0; col<cols; col++) for (let row=0; row<rows; row++) {
+        const x=x0+42*col, y=y0+42*row;
+        if (d.gridfinityBottom) feet.push(profile(x,y,[
+          [b.z0-4.75,35.6,0.8], [b.z0-3.95,37.2,1.6],
+          [b.z0-2.15,37.2,1.6], [b.z0,41.5,3.75], [b.z0+0.05,41.5,3.75]
+        ]));
+        if (d.gridfinityTop) sockets.push(profile(x,y,[
+          [b.z1+0.8,36.3,1.15], [b.z1+1.5,37.7,1.85],
+          [b.z1+3.3,37.7,1.85], [b.z1+5.45,42,4], [b.z1+5.5,42,4]
+        ]));
+      }
+      if (feet.length) solid = keep(M.union([solid,...feet]));
+      if (sockets.length) {
+        const plate = keep(keep(M.cube([b.x1-b.x0,b.y1-b.y0,5.5])).translate([b.x0,b.y0,b.z1-0.05]));
+        solid = keep(keep(solid.add(plate)).subtract(keep(M.union(sockets))));
+      }
+      if (solid.status() !== 'NoError' || solid.isEmpty()) throw new Error('Could not build Gridfinity features for ' + housing.name + '.');
+      drawerSolidToMesh(housing, solid);
+    } finally {
+      resources.reverse().forEach(solid => solid.delete());
+    }
+  }
+}
 function addDrawerLabelHolder(model,index,suffix,x0,z0,w,h,frontY,slotDepth,lipDepth,gap,overlap,lipWidth,front) {
   const lip=Number(lipWidth)||Math.min(1.2,w/4,h/4), key=`holder-${index}`, x1=x0+w, z1=z0+h;
   const backY=front?front.backY:frontY, faceY=front?frontY-0.05:backY-slotDepth-lipDepth-2*gap;
@@ -1952,6 +2013,7 @@ function validateDrawerPrintability(model,d) {
       const target=candidates[0], housing=target.role==='housing';
       if(d.stopEnabled && ['tray','housing'].includes(target.role)) throw new Error(`${target.name} contains drawer stop features and cannot be safely split. Use a larger build volume or disable drawer stops.`);
       if (housing && (d.jointEnabled || d.dowelEnabled)) throw new Error(`${target.name} contains ${d.jointEnabled?'screw joints':'dowel joints'} and cannot be safely split. Use a larger build volume or disable the joints.`);
+      if (housing && (d.gridfinityTop || d.gridfinityBottom)) throw new Error(`${target.name} has Gridfinity features and cannot be safely split. Use a larger build volume or warning-only mode.`);
       if(d.magnetCount && ['tray','housing'].includes(target.role)) throw new Error(`${target.name} contains enclosed magnet pockets and cannot be safely split. Use a larger build volume or remove the magnets.`);
       const axis=housing?[0,2,1][printAxis]:printAxis, targetLimits=housing?[maxX,maxZ,maxY]:limits;
       if (target.role==='tray' && (d.perforation.floor!=='solid'||d.perforation.sides!=='solid')) throw new Error(`${target.name} is perforated and cannot be safely split. Use a larger build volume or solid patterns.`);

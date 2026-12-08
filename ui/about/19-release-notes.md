@@ -8,6 +8,7 @@
 
 ## 0.38.0 (2026-12-07): Housing dowels and pocket blends
 
+- Add independent Gridfinity top sockets and bottom feet to drawer housings.
 - Add optional press-fit and slip-fit dowel holes for side-by-side or stacked
   housings, with independent pin dimensions, fits and offsets. Dowels align but
   do not positively retain housings.
