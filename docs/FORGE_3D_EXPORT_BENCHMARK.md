@@ -141,6 +141,16 @@ conversion. Their largest extent difference from the text coordinates was
 drawer, and does not establish a general solution or slicer behavior. It
 was not applied to production exports.
 
+Repeating that handle-centered Float32 simulation on the separate compacted
+magnet and bar 3MF experiment fixtures gave a counterexample: the magnet
+fixture's curved handle still had 12 zero-area faces and six coincident
+positions, although its housing and body had none. The bar fixture had no
+zero faces or coincident positions in its three parts. In 500 seeded shifts
+within 0.05 mm of the magnet handle's center, that handle still had two to
+12 zero faces. These were simulated
+conversions of saved experiment meshes and their build transforms, not STL
+downloads. Handle centering is not a generally validated fix.
+
 The opt-in capture also downloads the actual binary STL and STL-per-color
 files for the label and no-magnet drawer. Parsing their serialized Float32
 triangles found no exact zero-area faces in the 21,496-triangle label.

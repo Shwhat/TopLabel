@@ -36,6 +36,8 @@ cleanup is not a guarantee of valid geometry, and STL remains unchanged.
 An actual no-magnet combined drawer STL contains 224 exact zero-area faces;
 the per-color downloads contain 222 and two. The label STL sample contains
 none. The baseline capture records these files for further investigation.
+A handle-centered Float32 simulation avoided collapse in the no-magnet
+sample, but a separate compacted magnet fixture still had 12 zero faces.
 GUI profile verification requires interactive computer
 access; `/computer on` can enable it in an interactive session. Portable
 OrcaSlicer and PrusaSlicer CLI tests exposed the limitations above.
