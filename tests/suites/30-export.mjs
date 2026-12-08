@@ -17,13 +17,24 @@ else:
     for n in z.namelist():
         if n.endswith('.model'):
             r = ET.fromstring(z.read(n))
+            if n == '3D/3dmodel.model':
+                out['unit'] = r.get('unit')
+                out['materials'] = [[b.get('name'), b.get('displaycolor')] for b in r.iter(NS + 'base')]
+                out['items'] = [[i.get('objectid'), i.get('transform')] for i in r.iter(NS + 'item')]
             for o in r.iter(NS + 'object'):
                 m = o.find(NS + 'mesh')
                 if m is None: continue
                 tris = [(int(t.get('v1')), int(t.get('v2')), int(t.get('v3'))) for t in m.find(NS + 'triangles')]
                 e = collections.Counter(tuple(sorted(x)) for a, b, c in tris for x in ((a, b), (b, c), (c, a)))
-                zs = [float(v.get('z')) for v in m.find(NS + 'vertices')]
-                objs.append({'id': o.get('id'), 'tris': len(tris), 'open_edges': sum(1 for v in e.values() if v != 2), 'zmin': round(min(zs), 3), 'zmax': round(max(zs), 3), 'pid': o.get('pindex')})
+                verts = [tuple(float(v.get(axis)) for axis in ('x', 'y', 'z')) for v in m.find(NS + 'vertices')]
+                zs = [v[2] for v in verts]
+                volume = sum((verts[a][0] * (verts[b][1] * verts[c][2] - verts[b][2] * verts[c][1]) +
+                    verts[a][1] * (verts[b][2] * verts[c][0] - verts[b][0] * verts[c][2]) +
+                    verts[a][2] * (verts[b][0] * verts[c][1] - verts[b][1] * verts[c][0])) / 6 for a, b, c in tris)
+                bounds = [[min(v[i] for v in verts), max(v[i] for v in verts)] for i in range(3)]
+                objs.append({'id': o.get('id'), 'name': o.get('name'), 'tris': len(tris), 'vertices': len(verts),
+                    'open_edges': sum(1 for v in e.values() if v != 2), 'zmin': round(min(zs), 3),
+                    'zmax': round(max(zs), 3), 'bounds': bounds, 'volume': volume, 'pid': o.get('pindex')})
         elif n.endswith('.stl'):
             b = z.read(n); out.setdefault('stl', []).append([n, struct.unpack('<I', b[80:84])[0]])
         elif n.endswith('.config') or n.endswith('.rels') or n.endswith('.xml'):
@@ -72,6 +83,42 @@ export const tests = {
     const d = await t.download(() => t.eval(() => exportLabel('3mf')));
     const r = inspect(t, d);
     t.eq(r.objects.map(o => [o.pid, o.open_edges, o.zmin]), [['0', 0, 0], ['1', 0, 1.5], ['2', 0, 1.5]]);
+  },
+  'standard 3MF preserves mesh dimensions, volume, materials and placement without project settings': async t => {
+    await t.open(); await t.pickSet('NEO');
+    const source = await t.eval(() => {
+      const bounds = meshBounds(MESHES);
+      return MESHES.map(m => {
+        let volume = 0;
+        const p = m.pos, I = m.idx;
+        for (let i = 0; i < I.length; i += 3) {
+          const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+          volume += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) +
+            p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) +
+            p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6;
+        }
+        const box = meshBounds([m]);
+        return { name:m.name, vertices:p.length / 3, triangles:I.length / 3, volume,
+          bounds:[[box.x0, box.x1], [box.y0, box.y1], [box.z0 - bounds.z0, box.z1 - bounds.z0]],
+          slot:m.slot, color:slotColor(m.slot).toUpperCase() + 'FF', slotName:slotName(m.slot) };
+      });
+    });
+    const r = inspect(t, await t.download(() => t.eval(() => exportLabel('3mf'))));
+    t.eq(r.files, ['3D/3dmodel.model', '[Content_Types].xml', '_rels/.rels'], 'no slicer project metadata');
+    t.eq(r.unit, 'millimeter');
+    t.eq(r.objects.length, source.length);
+    t.eq(r.items.length, source.length);
+    source.forEach((s, i) => {
+      const o = r.objects[i];
+      t.eq([o.name, o.vertices, o.tris, o.open_edges], [s.name, s.vertices, s.triangles, 0], s.name);
+      for (let axis = 0; axis < 3; axis++) {
+        t.near(o.bounds[axis][1] - o.bounds[axis][0], s.bounds[axis][1] - s.bounds[axis][0], 0.00001, s.name + ' extent');
+      }
+      t.near(o.bounds[2][0], s.bounds[2][0], 0.00001, s.name + ' height placement');
+      t.near(o.volume, s.volume, 0.01, s.name + ' volume');
+      t.eq(r.materials[Number(o.pid)], [s.slotName, s.color], s.name + ' material');
+      t.eq(r.items[i], [o.id, '1 0 0 0 1 0 0 0 1 175 160 0'], s.name + ' build transform');
+    });
   },
   'STL combined and STL per color': async t => {
     await t.open(); await t.pickSet('FDN'); await t.page.selectOption('#rows .lrow2:nth-child(3) [data-if="slot"]', '3'); await t.built();

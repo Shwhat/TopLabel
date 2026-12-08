@@ -1,5 +1,38 @@
 # ManaWorks Forge implementation progress
 
+## 3D export investigation (2026-12-08)
+
+Assigned specification: [Forge 3D export](https://github.com/Shwhat/Agents/blob/088e0cb283c28dfa384bb54f7b61b3f7da7606cc/specifications/ManaWorks/FORGE-3D-EXPORT-SPEC.md), specification commit `088e0cb283c28dfa384bb54f7b61b3f7da7606cc`, blob `9e28b1a5660109345701af834ea9e10381167754`. The separately resolved guidance revision at task start, baseline phase and validation implementation phase is `12dd19a006cfe3f9404c905671bc6d27b217260b`; loaded skills are autonomous-development, software-audit and technical-documentation. Guidance and the specification blob were unchanged at those checkpoints. Related work is documented in [GEOMETRY_PERFORMANCE.md](GEOMETRY_PERFORMANCE.md) and [FORGE_3D_EXPORT_BENCHMARK.md](FORGE_3D_EXPORT_BENCHMARK.md).
+
+Base: `f30ae63edc255156571ef8ae02458e6e6e6a0882`, branch `fix/forge-3d-export-20261208`. The original checkout contains unrelated uncommitted changes and is untouched.
+
+| ID | Requirement and acceptance criteria | Dependencies | Status | Implementation / evidence / blocker |
+| --- | --- | --- | --- | --- |
+| EX-01 | Trace exports and reproduce native-profile behavior with fresh exports, isolating Forge output from subsequent slicer saves. | None | IN PROGRESS | `ui/js/export.js` writes a standard core 3MF or a Bambu project containing PLA filament types. Bambu CLI crashes on a fresh project but imports a native control and a fresh standard file. This does not establish GUI profile behavior; the original owner saves are unavailable. |
+| EX-02 | Default 3MF has neutral interoperable geometry, units, relationships and material assignments; slicer-specific project metadata is explicitly selected without silently overriding manufacturing settings. | EX-01 | NOT STARTED | Confirm actual slicer import and filament mapping before changing default behavior. |
+| EX-03 | Representative printable solids are manifold, free of invalid overlaps and degeneracies, with dimensions, tolerances and functional features preserved. | EX-01 | IN PROGRESS | Two current 1 x 1 drawer samples have 214 exact zero-area printable triangles despite passing indexed edge checks. Prior work found overlapping handle and drawer solids. An exact-coordinate cleanup experiment passes indexed edge checks for these samples only; no production cleanup is justified yet. |
+| EX-04 | Measure and safely reduce unnecessary mesh complexity with feature-aware budgets and verified tessellation accuracy. | EX-03 | NOT STARTED | Compare before and after without destructive simplification. |
+| EX-05 | Evaluate material, supports, retractions, walls, orientation and extrusion alignment separately from export fixes; obtain approval for substantive functional design changes. | EX-01 | NOT STARTED | No functional geometry changes are authorized automatically. |
+| EX-06 | Verify Bambu Studio, OrcaSlicer and PrusaSlicer imports and profiles, 3MF interoperability and existing export formats. Record versions and limitations. | EX-01, EX-02 | IN PROGRESS | Bambu Studio 2.9.1.70 CLI sliced the fresh standard export only after arranging its components separately; without arranging it reported G-code conflicts. The test-only assembled candidate sliced with one filament but did not retain original part names or demonstrate color mapping. GUI access is unavailable in this unattended session; OrcaSlicer and PrusaSlicer were not found in the checked install locations. |
+| EX-07 | Regression-test validity, dimensions, triangle budgets, volume, component count, units, materials, transforms, settings absence and reimport for labels, dividers, magnet cavities, drawers, housings and assemblies; distinguish intentional disconnected solids. | EX-01 through EX-04 | IN PROGRESS | `30-export` now checks standard label component counts, geometry dimensions, signed volumes, materials, transforms and archive contents; six tests pass. Other required examples and actual slicer reimports remain. |
+| EX-08 | Record comparable generation and export times, sizes, mesh counts and validity, slicer time, estimated print time and filament where measurable; document environment and limitations. | EX-01 | IN PROGRESS | [Baseline report](FORGE_3D_EXPORT_BENCHMARK.md) and opt-in `32-export-baseline` cover a label and two drawers. No production change or valid before/after print comparison exists. |
+| EX-09 | Complete original-specification audit, documentation, tests, commit, push and PR; merge only with authorization and all required checks and approvals. | EX-01 through EX-08 | IN PROGRESS | Current audit: zero of nine requirements verified. Do not merge this partial checkpoint as a complete solution. |
+
+### Current state / next action
+
+The user checkout is untouched. Six focused export tests pass; the opt-in
+baseline passed twice after capture setup. No production geometry or export
+behavior has changed. GUI profile verification requires interactive computer
+access; `/computer on` can enable it in an interactive session. OrcaSlicer
+and PrusaSlicer were not found at the checked standard installation paths.
+Next, reproduce fresh GUI imports with selected native profiles, investigate
+the Bambu project crash and preserve named multi-color component relationships
+in a neutral format. Extend zero-area cleanup experiments to vertex topology,
+connected components, volume, dimensions, diverse designs and slicers before
+proposing a production change. Complete the other requirements and rerun the
+full original-specification audit; do not treat this partial checkpoint as
+completion.
+
 ## Adjustable round and square pegs (2026-12-07)
 
 Source: user-reported warning, peg-hole and square-peg requests recorded in the
