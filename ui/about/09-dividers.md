@@ -164,6 +164,8 @@ The default hardware is an M3 screw and a 5.6 mm outside-diameter, 3.75 mm-long 
 
 The rear wall thickens automatically while the selected depth driver stays fixed; usable drawer depth may decrease. Offsets can increase automatically to avoid magnets and other joints; the preview reports adjusted positions or an error if no arrangement fits. Test-print a small section first: hole size depends on the insert, material and printer, and driver access and joint strength have not been physically validated.
 
+Screw bores are centered on the pocket seat, and the matching insert pilots follow the same axis. Centering can require a thicker rear wall. Screw or dowel holes in a newly generated jointed housing may not align with housings printed before version 0.38.1; verify fit or reprint matching housings.
+
 **Pocket edge blend** is off by default. Rounded and chamfered options flare the two long edges of the rear opening and taper the far end to a point, while retaining the straight screw bore and flat head seat. One common size is chosen using conservative projected clearance envelopes for the housing edges, other joints and magnets. If no common size fits, all pockets remain square and a warning is shown. Check driver access in a test print.
 
 ### Housing dowels

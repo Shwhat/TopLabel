@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.38.1 (2026-12-07): Center screw-pocket holes
+
+- Fixed: center screw bores on pocket seats and align the matching insert pilots.
+  The thicker rear wall can shift screw or dowel holes; verify fit with housings
+  printed before this version or reprint matching housings.
+
 ## 0.38.0 (2026-12-07): Housing dowels and pocket blends
 
 - Add optional press-fit and slip-fit dowel holes for side-by-side or stacked
