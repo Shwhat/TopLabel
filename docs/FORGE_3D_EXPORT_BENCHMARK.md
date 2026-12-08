@@ -55,8 +55,8 @@ cleanup below is broader, but does not resolve every format or design.
 The existing geometry report also describes overlapping handle/body solids.
 
 The feature-budget regression exports 60 by 40 by 2 mm slabs with zero or
-one 5 by 5 mm rectangular through-hole. It checks bounds, volume, indexed
-topology, hole position and budgets of 12 and 32 triangles. A separate
+one or three 5 by 5 mm rectangular through-holes. It checks bounds, volume,
+indexed topology, hole position and budgets of 12, 32 and 72 triangles. A
 three-aligned-hole prototype exposed a defect: the resulting 72-triangle
 mesh had two exact zero-area faces and six winding errors. To reproduce it,
 adapt the fixture in `tests/suites/30-export.mjs` for three holes centered
@@ -64,14 +64,14 @@ at `(-15, 0)`, `(0, 0)` and `(15, 0)` mm and inspect the serialized mesh.
 A collinear-edge
 repair passed that fixture and the patterned-divider tests, but a stricter
 triangulation guard broke ordinary editing and three text experiments. The
-prototype was withdrawn; the three-hole defect remains unresolved. The
-current regression does not establish a general multi-hole budget.
-In a test-only search, choosing triangles from a 15-degree rotated copy and
-using the original coordinates produced 20 planar triangles with area
-2,325 square mm. The resulting 72-triangle slab had no exact zero faces or
-indexed edge or winding errors and volume 4,650 cubic mm. This is one fixture,
-not a validated general retry strategy: other outlines, vertex links, hole
-coverage and failure behavior still need verification before production use.
+prototype was withdrawn.
+The replacement retries affected faces on rotated copies, validates boundary
+and interior edge incidence, winding, area and exact nondegeneracy, and uses
+the original coordinates. The three-hole slab retains all three hole centers,
+has no exact zero faces or indexed edge, winding or vertex-link errors, and
+has volume 4,650 cubic mm. A failed retry leaves the preview visible with a
+warning and blocks printable export. These samples do not establish a
+general multi-hole budget or guarantee every geometric defect is detected.
 
 On the same baseline, the existing
 `npm test -- 32-edge-collapse-experiment` passed its six handle styles.

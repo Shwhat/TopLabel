@@ -150,7 +150,13 @@ for obj in root.findall('.//c:object', ns):
         if any(v[2] != top for v in tri): return False
         cross = [(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]) for a,b in zip(tri, tri[1:]+tri[:1])]
         return all(c >= 0 for c in cross) or all(c <= 0 for c in cross)
-    out.append([any(covers(x, 0, face) for face in faces) for x in (-15, 0, 15)])
+    count = int(obj.get('name').split()[-1])
+    corners = {(-30, -20), (-30, 20), (30, -20), (30, 20)}
+    for x in (-15, 0, 15)[:count]:
+        corners.update((x + dx, dy) for dx in (-2.5, 2.5) for dy in (-2.5, 2.5))
+    expected = {(x, y, z) for x, y in corners for z in (0, 2)}
+    out.append({'coverage':[any(covers(x, 0, face) for face in faces) for x in (-15, 0, 15)],
+        'coordinates_preserved':set(vertices) == expected})
 print(json.dumps(out))
 `;
 fs.writeFileSync(path.join(tmp, 'check-features.py'), featureCheck);
@@ -256,7 +262,7 @@ export const tests = {
   'rectangular through-holes retain feature-scaled triangle budgets': async t => {
     await t.open();
     const file = await t.download(() => t.eval(async () => {
-      const groups = [0, 1].map(count => {
+      const groups = [0, 1, 3].map(count => {
         const holes = [-15, 0, 15].slice(0, count).flatMap(x => gRect(5, 5, 0, x, 0));
         const paths = holes.length ? gDiff(gRect(60, 40), holes) : gRect(60, 40);
         const builder = welder();
@@ -270,9 +276,10 @@ export const tests = {
     t.eq(result.unit, 'millimeter');
     const coverage = JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3',
       [path.join(tmp, 'check-features.py'), path.join(tmp, file.name)]).toString());
-    t.eq(coverage, [[true, true, true], [false, true, true]],
+    t.eq(coverage.map(item => item.coverage), [[true, true, true], [false, true, true], [false, false, false]],
       'each through-hole remains open at its intended position');
-    [0, 1].forEach((holes, i) => {
+    t.ok(coverage.every(item => item.coordinates_preserved), 'all original slab and hole vertices are preserved');
+    [0, 1, 3].forEach((holes, i) => {
       const mesh = result.objects[i];
       t.eq([mesh.zero, mesh.open_edges, mesh.winding, mesh.invalid_links, mesh.components], [0, 0, 0, 0, 1],
         holes + ' through-holes retain one closed solid');
@@ -290,6 +297,29 @@ export const tests = {
       catch (error) { return error.message; }
     });
     t.eq(result, 'Unsafe has degenerate geometry that cannot be safely repaired for export.');
+  },
+  'failed triangulation remains visible but cannot be exported': async t => {
+    await t.open();
+    const result = await t.eval(() => {
+      const shape = THREE.ShapeUtils.triangulateShape;
+      const part = { key:'unsafe', name:'Unsafe', slot:1, slabs:[{paths:gRect(10, 10), z0:0, z1:2}] };
+      const builder = welder(); slabSolid(builder, part.slabs[0]);
+      const closed = { name:'Unsafe', pos:new Float32Array(builder.pos), idx:new Uint32Array(builder.idx), triangulationInvalid:true };
+      try {
+        THREE.ShapeUtils.triangulateShape = () => [[0, 0, 1]];
+        const first = {parts:[part], warnings:[]}, cached = {parts:[part], warnings:[]};
+        const preview = partMeshes(first, true), again = partMeshes(cached, true);
+        let error = '';
+        try { validatePrintableMeshes([closed]); } catch (e) { error = e.message; }
+        return { count:preview.length, flags:[preview[0].triangulationInvalid, again[0].triangulationInvalid],
+          warnings:[first.warnings, cached.warnings], error };
+      } finally { THREE.ShapeUtils.triangulateShape = shape; clearPreviewPartMeshCache(); }
+    });
+    t.eq(result.count, 1, 'unsafe preview remains visible');
+    t.eq(result.flags, [true, true], 'failure survives the preview cache');
+    t.ok(result.warnings.every(w => w.includes('Unsafe has invalid mesh topology and needs repair before printing.')),
+      'both builds warn about the unsafe preview');
+    t.eq(result.error, 'Unsafe has invalid mesh topology or winding and cannot be exported for printing. Change the design or symbol.');
   },
   'grouped drawer 3MF retains assemblies, printable shapes and material slots': async t => {
     await t.open(); await t.act('newDrawers');

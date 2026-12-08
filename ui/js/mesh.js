@@ -8,7 +8,7 @@
 // points, so the face keeps the original coordinates.
 const TRI_TURN = [Math.cos(0.0137), Math.sin(0.0137)];
 function triangulate(ex) {
-  const V = THREE.Vector2, rings = [ex.outer, ...ex.holes];
+  const V = THREE.Vector2, rings = [ex.outer, ...ex.holes], points = rings.flat();
   const run = f => THREE.ShapeUtils.triangulateShape(ex.outer.map(f), ex.holes.map(h => h.map(f)));
   const keepsEdges = tris => {
     const used = new Set();
@@ -25,7 +25,45 @@ function triangulate(ex) {
     const [c, s] = TRI_TURN, turned = run(([x, y]) => new V(x * c - y * s, x * s + y * c));
     if (keepsEdges(turned)) tris = turned;
   }
-  return { pts: ex.outer.concat(...ex.holes), tris };
+  const area = (a, b, c) => (points[b][0] - points[a][0]) * (points[c][1] - points[a][1]) -
+    (points[b][1] - points[a][1]) * (points[c][0] - points[a][0]);
+  if (tris.some(([a, b, c]) => area(a, b, c) === 0)) {
+    const valid = candidate => {
+      const edges = new Map(), boundary = new Set();
+      let total = 0, expected = 0, start = 0;
+      for (const [a, b, c] of candidate) {
+        const cross = area(a, b, c);
+        if (cross === 0) return false;
+        total += Math.abs(cross);
+        const tri = cross > 0 ? [a, b, c] : [a, c, b];
+        for (let i = 0; i < 3; i++) {
+          const p = tri[i], q = tri[(i + 1) % 3], key = p < q ? p + ':' + q : q + ':' + p;
+          if (!edges.has(key)) edges.set(key, []);
+          edges.get(key).push(p < q ? 1 : -1);
+        }
+      }
+      for (const [index, ring] of rings.entries()) {
+        let ringArea = 0;
+        for (let i = 0; i < ring.length; i++) {
+          const p = start + i, q = start + (i + 1) % ring.length;
+          boundary.add(p < q ? p + ':' + q : q + ':' + p);
+          ringArea += ring[i][0] * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * ring[i][1];
+        }
+        expected += (index ? -1 : 1) * Math.abs(ringArea);
+        start += ring.length;
+      }
+      if (Math.abs(total - expected) > Math.max(1, Math.abs(expected)) * 1e-10) return false;
+      for (const key of boundary) if (!edges.has(key) || edges.get(key).length !== 1) return false;
+      return [...edges].every(([key, directions]) => boundary.has(key) ? directions.length === 1 :
+        directions.length === 2 && directions[0] !== directions[1]);
+    };
+    for (const [c, s] of [[Math.cos(Math.PI / 12), Math.sin(Math.PI / 12)], [0, 1]]) {
+      const candidate = run(([x, y]) => new V(x * c - y * s, x * s + y * c));
+      if (valid(candidate)) return { pts:points, tris:candidate, invalid:false };
+    }
+    return { pts:points, tris, invalid:true };
+  }
+  return { pts:points, tris, invalid:false };
 }
 // A mesh builder that joins vertices at the same position, so faces built separately share their edges.
 function welder() {
@@ -36,7 +74,8 @@ function welder() {
 }
 // flat face at height z; up = facing +z
 function faceAt(W, ex, z, up) {
-  const { pts, tris } = triangulate(ex);
+  const { pts, tris, invalid } = triangulate(ex);
+  if (invalid) W.triangulationInvalid = true;
   for (const [a, b, c] of tris) {
     const [ax, ay] = pts[a], [bx, by] = pts[b], [cx, cy] = pts[c];
     const cr = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
@@ -191,7 +230,7 @@ function meshTopology(mesh,repair=false) {
   return {invalid,winding};
 }
 function validatePrintableMeshes(meshes) {
-  for(const mesh of meshes){const issue=meshTopology(mesh);if(issue.invalid||issue.winding)throw new Error(`${mesh.name||mesh.key} has invalid mesh topology or winding and cannot be exported for printing. Change the design or symbol.`);}
+  for(const mesh of meshes){const issue=meshTopology(mesh);if(mesh.triangulationInvalid||issue.invalid||issue.winding)throw new Error(`${mesh.name||mesh.key} has invalid mesh topology or winding and cannot be exported for printing. Change the design or symbol.`);}
 }
 function repairExactDegeneracies(mesh) {
   const p=mesh.pos, positions=new Map(), remap=[];
@@ -291,18 +330,19 @@ function partMeshes(model, previewCache = false) {
     if (entry) {
       previewPartMeshCache.delete(key);
       previewPartMeshCache.set(key, entry);
-      mesh = { key:p.key, name:p.name, slot:p.slot, pos:entry.pos, idx:entry.idx };
+      mesh = { key:p.key, name:p.name, slot:p.slot, pos:entry.pos, idx:entry.idx, triangulationInvalid:entry.triangulationInvalid };
       invalid = entry.invalid;
     } else {
       let W = p.solid ? baseSolid(p.solid, ringCache) : null;
       if (!W) { W = welder(); for (const s of p.slabs) slabSolid(W, s, ringCache); }
-      mesh = { key:p.key, name:p.name, slot:p.slot, pos:new Float32Array(W.pos), idx:new Uint32Array(W.idx) };
+      mesh = { key:p.key, name:p.name, slot:p.slot, pos:new Float32Array(W.pos), idx:new Uint32Array(W.idx),
+        triangulationInvalid:!!W.triangulationInvalid };
       if (!mesh.idx.length) continue;
       const issue = meshTopology(mesh, true);
-      invalid = !!(issue.invalid || issue.winding);
+      invalid = !!(mesh.triangulationInvalid || issue.invalid || issue.winding);
       if (key !== null) {
         const bytes = key.length * 2 + mesh.pos.byteLength + mesh.idx.byteLength;
-        if (bytes <= PREVIEW_PART_CACHE_LIMIT) additions.push({ key, entry:{ pos:mesh.pos, idx:mesh.idx, invalid, bytes } });
+        if (bytes <= PREVIEW_PART_CACHE_LIMIT) additions.push({ key, entry:{ pos:mesh.pos, idx:mesh.idx, triangulationInvalid:mesh.triangulationInvalid, invalid, bytes } });
       }
     }
     if (invalid) {

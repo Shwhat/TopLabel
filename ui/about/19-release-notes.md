@@ -8,6 +8,8 @@
 - Remove exact zero-area faces from drawer 3MF, OBJ and AMF meshes when repair
   checks pass; report unsafe repairs instead of exporting them. STL is unchanged.
 - Warn that drawer STL exports can contain zero-area triangles.
+- Fixed: some aligned holes created zero-area faces and inconsistent winding;
+  unsafe face retries now warn in previews and block printable exports.
 - Identify Bambu-compatible exports as Forge files instead of native Bambu
   files; fresh sample projects imported in Bambu and Orca CLI tests.
 - Check batch project mesh topology and report export failures.

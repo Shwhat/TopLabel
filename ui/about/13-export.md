@@ -91,6 +91,6 @@ The export uses the label as currently built, including parts hidden in the view
 
 ## Engineering drawing exports
 
-Use the Drawings tree export controls for PDF, SVG, DXF or PNG engineering sheets, independently of this model export dialog. Choose the current page or all pages. See [Engineering drawings](/about/engineering-drawings). Printable mesh exports check indexed edge topology and winding; these checks do not detect every geometric defect. Designs that fail those checks are blocked. Vector outlines and preview pictures remain available.
+Use the Drawings tree export controls for PDF, SVG, DXF or PNG engineering sheets, independently of this model export dialog. Choose the current page or all pages. See [Engineering drawings](/about/engineering-drawings). Label and divider faces with exact zero-area triangles are retried without moving their outlines. If the retry cannot be validated, the preview remains available with a warning and printable export is blocked. Printable mesh exports also check indexed edge topology and winding; these checks do not detect every geometric defect. Vector outlines and preview pictures remain available.
 
 For a PNG of the current 3D preview, choose **Transparent background** in the export dialog to include alpha. It retains the current camera, part visibility, colors, and opacity.

@@ -21,13 +21,11 @@ in the [export tracker](IMPLEMENTATION_PROGRESS.md).
 Actual binary STL downloads confirm 224 exact zero-area faces in the sampled
 combined drawer and none in the sampled label. The drawer export dialog warns
 when either STL format is selected; a safe STL repair remains open.
-Rectangular slabs with zero or one through-hole meet their tested triangle
-budgets. Three aligned holes produced zero-area faces and winding errors.
-A stricter triangulation repair broke existing editing and text cases and
-was withdrawn. See the benchmark and tracker before attempting another fix.
-A test-only 15-degree triangulation retry repaired the sampled three-hole
-slab without moving its vertices, but needs broader validation and safe
-failure behavior before production use.
+Rectangular slabs with zero, one or three through-holes meet their tested
+triangle budgets. Three aligned holes previously produced zero-area faces and
+winding errors. A validated rotated-copy retry preserves original outline
+coordinates; a failed retry warns in the preview and blocks printable export.
+See the benchmark and tracker for remaining geometry limitations.
 
 The opt-in check is `FORGE_MESH_EXPERIMENT=1 npm test -- 32-zero-face-experiment`
 in a shell supporting that environment syntax; in PowerShell set
