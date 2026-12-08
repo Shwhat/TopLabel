@@ -29,8 +29,10 @@ Two 2 by 2 magnet handles still have one zero-area face each, and a
 one-column loop handle has changed nonzero triangle sets. Two test-only STL
 candidates imported as manifold in PrusaSlicer CLI, but this does not prove
 feature preservation or repair the production STL. A second guarded cleanup
-removed the two remaining zero faces in the experiment; feature preservation
-and reimports after this second cleanup remain unverified. Reproduce with
+removed the two remaining zero faces and had zero Boolean difference from
+the corresponding round-trip solids. A test-only 2 by 2 STL then imported
+as manifold in PrusaSlicer CLI. Feature preservation remains unverified.
+Reproduce with
 `$env:FORGE_STL_EXPERIMENT = '1'; npm test -- 32-quantized-stl-experiment`.
 See the benchmark for capture instructions and limitations.
 Rectangular slabs with zero, one or three through-holes meet their tested

@@ -32,7 +32,6 @@ export const tests = process.env.FORGE_STL_EXPERIMENT ? {
           const solid = new engine.Manifold(original);
           try {
             const produced = solid.getMesh(), candidate={pos:produced.vertProperties,idx:produced.triVerts};
-            output.push(candidate);
             const zeroCount = mesh => {
               let zero=0; const p=mesh.pos;
               for(let i=0;i<mesh.idx.length;i+=3) {
@@ -73,15 +72,23 @@ export const tests = process.env.FORGE_STL_EXPERIMENT ? {
             };
             const oldFaces=faces({pos,idx:m.idx}), newFaces=faces(candidate);
             const diffFaces = (a,b) => [...a].filter(([key])=>!b.has(key)).reduce((acc,[,area])=>({count:acc.count+1,area:acc.area+area}),{count:0,area:0});
-            let postRepair = 'not needed';
+            let postRepair = 'not needed', exportCandidate = candidate;
             if (zeroCount(candidate)) {
               try {
                 const repaired = repairExactDegeneracies(candidate);
-                postRepair = {zero:zeroCount(repaired), topology:meshTopology(repaired)};
+                const repairedSolid = drawerMeshToSolid(engine, repaired);
+                const missing = solid.subtract(repairedSolid), added = repairedSolid.subtract(solid);
+                try {
+                  postRepair = {zero:zeroCount(repaired), topology:meshTopology(repaired),
+                    status:[repairedSolid.status(),missing.status(),added.status()],
+                    difference:[missing.volume(),added.volume()]};
+                } finally { missing.delete(); added.delete(); repairedSolid.delete(); }
+                exportCandidate = repaired;
               } catch (error) {
                 postRepair = {error:error.message};
               }
             }
+            output.push(exportCandidate);
             const reference=drawerMeshToSolid(engine,m), placed=reference.translate([dx,dy,dz]);
             const missing=placed.subtract(solid), added=solid.subtract(placed);
             try {
@@ -98,6 +105,7 @@ export const tests = process.env.FORGE_STL_EXPERIMENT ? {
         }
       }
       if(style==='loop' && columns===1 && rows===1 && !stops && labelMode==='none') window.STL_SOLID_CANDIDATES[magnets] = output;
+      if(style==='loop' && columns===2 && rows===2 && magnets===2) window.STL_SOLID_CANDIDATES['2x2'] = output;
       }
       return results;
     });
@@ -112,12 +120,13 @@ export const tests = process.env.FORGE_STL_EXPERIMENT ? {
         t.eq(item.postRepair.error, undefined, item.name + ': second cleanup succeeds');
         t.eq([item.postRepair.zero, item.postRepair.topology.invalid, item.postRepair.topology.winding],
           [0,0,0], item.name + ': second cleanup removes remaining exact zero faces');
+        t.eq(item.postRepair.status, ['NoError','NoError','NoError'], item.name + ': second cleanup solid comparisons succeed');
       }
     }
-    if (process.env.FORGE_STL_CAPTURE) for (const magnets of [0,2]) {
-      const file=await t.download(() => t.eval(magnets => {
-        download(`solid-${magnets}.stl`, new Blob([stlBinary(window.STL_SOLID_CANDIDATES[magnets])], {type:'model/stl'}));
-      }, magnets));
+    if (process.env.FORGE_STL_CAPTURE) for (const key of [0,2,'2x2']) {
+      const file=await t.download(() => t.eval(key => {
+        download(`solid-${key}.stl`, new Blob([stlBinary(window.STL_SOLID_CANDIDATES[key])], {type:'model/stl'}));
+      }, key));
       fs.writeFileSync(path.join(process.env.FORGE_STL_CAPTURE, file.name), file.bytes, {flag:'wx'});
     }
   }

@@ -23,8 +23,10 @@ one exact zero-area face in each of two 2 by 2 handles, despite successful
 status and indexed topology checks. It also changed nonzero triangle sets in
 sampled handles; feature preservation is unproven. A second guarded cleanup
 removed the remaining zero faces in those two samples, but its results have
-not been checked for feature preservation or slicer reimport. Two separate test-only
-STL candidates imported as manifold in PrusaSlicer CLI. See the benchmark
+not been checked for feature preservation. Boolean differences against those
+round-trip solids were zero. Three test-only STL candidates, including the
+2 by 2 assembly after the second cleanup, imported as manifold in PrusaSlicer
+CLI. See the benchmark
 for results and the opt-in reproduction. No production STL change was made.
 Guidance refresh for this investigation: authenticated Agents main
 `12dd19a006cfe3f9404c905671bc6d27b217260b`, with the same applicable skills

@@ -89,7 +89,7 @@ Float32, then constructs a Manifold solid and obtains its mesh. It reports
 indexed topology, vertex links, exact zero faces, component counts, coordinate
 sets, unique unoriented nonzero triangle differences, bounds and Boolean
 comparisons to the translated source. Set `FORGE_STL_CAPTURE` to a new empty
-directory to save two test-only combined binary STL candidates; existing
+directory to save three test-only combined binary STL candidates; existing
 files are not overwritten.
 
 On the environment above, 43 sampled meshes cover six handle styles and
@@ -102,7 +102,9 @@ conversion and indexed topology do not guarantee valid STL. Running the
 existing guarded exact-degeneracy cleanup a second time on those two
 candidate meshes removed their remaining zero faces and passed its topology,
 vertex-link and component checks. This second cleanup has not been checked
-for feature preservation or reimported into slicers. The sample
+for feature preservation. Boolean comparisons of each of those two
+round-trip solids against its cleaned candidate returned zero in both
+directions. The sample
 loop handle in the one-column fixture changed from 7,366 triangles and 24
 quantized zero faces to 7,340 and zero. Its unique nonzero triangle sets
 differed by 187 original and 185 candidate faces, with respective summed
@@ -118,10 +120,18 @@ Two experimental binary files, not production exports, contained 13,480
 and 13,528 triangles and no exact zero faces on an independent binary scan.
 PrusaSlicer 2.9.7 CLI `--info` reported manifold meshes with three and seven
 parts respectively and did not report removing facets. These two imports
-do not establish behavior for the 2 by 2 counterexample, other slicers,
+do not establish behavior for other configurations or slicers,
 material assignments, physical fit or actual production STL. Do not deploy
-this round trip as a repair without resolving the remaining degenerate faces
-and proving feature preservation.
+this round trip as a repair without validating the combined approach across
+configurations and proving feature preservation.
+
+The 2 by 2 experiment exported a third test-only combined binary STL after
+the second guarded cleanup. An independent binary scan found 53,394 facets
+and no exact zero faces in 2,669,784 bytes. PrusaSlicer 2.9.7 CLI `--info`
+reported 53,394 facets, manifold and 25 parts without reporting removed
+facets. The file spans 676 mm across packed model coordinates, not one
+printer plate. This is only an import diagnostic and does not establish
+alignment, profile preservation, functional equivalence or printability.
 
 An additional opt-in experiment runs with
 `$env:FORGE_MESH_EXPERIMENT = '1'; npm test -- 32-zero-face-experiment`.
