@@ -45,6 +45,9 @@ Rectangular slabs with zero, one or three through-holes meet their tested
 triangle budgets. Three aligned holes previously produced zero-area faces and
 winding errors. A validated rotated-copy retry preserves original outline
 coordinates; a failed retry warns in the preview and blocks printable export.
+Four rounded-slab samples also meet a 0.02 mm radial deviation target and
+segment-derived triangle budgets in serialized 3MF. This is not a general
+curve-tolerance guarantee.
 See the benchmark and tracker for remaining geometry limitations.
 
 The opt-in check is `FORGE_MESH_EXPERIMENT=1 npm test -- 32-zero-face-experiment`

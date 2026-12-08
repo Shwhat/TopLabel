@@ -73,6 +73,20 @@ has volume 4,650 cubic mm. A failed retry leaves the preview visible with a
 warning and blocks printable export. These samples do not establish a
 general multi-hole budget or guarantee every geometric defect is detected.
 
+The export regression also tests rounded rectangular slabs with corner
+radii of 0.5, 2, 10 and 50 mm. The target for these samples is at most
+0.02 mm radial deviation, matching the existing offset arc-tolerance value,
+not a global promise for every curve. It measures each top boundary arc
+edge from the serialized 3MF independently, including Float32 vertices.
+Maximum deviations were approximately 0.004345, 0.017281, 0.003938 and
+0.002321 mm, respectively. All four samples retained their overall
+dimensions, a single closed component, zero exact zero-area faces and
+valid indexed edges, winding and vertex links. Their triangle budgets are
+derived from the generated corner segment counts; observed triangle counts
+were 108, 108, 492 and 2,380, respectively. This does not establish
+accuracy for SVG and font curves, arbitrary transforms, other radii or
+functional drawer features.
+
 On the same baseline, the existing
 `npm test -- 32-edge-collapse-experiment` passed its six handle styles.
 It compared original and candidate Manifold solids and their Boolean

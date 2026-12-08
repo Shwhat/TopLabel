@@ -160,6 +160,39 @@ for obj in root.findall('.//c:object', ns):
 print(json.dumps(out))
 `;
 fs.writeFileSync(path.join(tmp, 'check-features.py'), featureCheck);
+const curveCheck = `
+import collections, json, math, sys, zipfile, xml.etree.ElementTree as ET
+ns = {'c': 'http://schemas.microsoft.com/3dmanufacturing/core/2015/02'}
+with zipfile.ZipFile(sys.argv[1]) as z: root = ET.fromstring(z.read('3D/3dmodel.model'))
+out = []
+for obj in root.findall('.//c:object', ns):
+    mesh = obj.find('c:mesh', ns)
+    if mesh is None: continue
+    r = float(obj.get('name').split()[-1])
+    vertices = [tuple(float(v.get(a)) for a in ('x', 'y', 'z')) for v in mesh.findall('c:vertices/c:vertex', ns)]
+    top = max(p[2] for p in vertices)
+    edges = collections.Counter()
+    for tri in mesh.findall('c:triangles/c:triangle', ns):
+        ids = tuple(int(tri.get(a)) for a in ('v1', 'v2', 'v3'))
+        if all(vertices[i][2] == top for i in ids):
+            for a,b in zip(ids,ids[1:]+ids[:1]): edges[tuple(sorted((a,b)))] += 1
+    deviation, arc_edges = 0, 0
+    for (ia,ib),count in edges.items():
+        if count != 1: continue
+        a,b = vertices[ia],vertices[ib]
+        sx,sy = 1 if a[0]>0 else -1, 1 if a[1]>0 else -1
+        if b[0]*sx<=0 or b[1]*sy<=0 or min(abs(a[0]),abs(a[1]),abs(b[0]),abs(b[1]))<5: continue
+        u = [a[0]-sx*5,a[1]-sy*5]
+        v = [b[0]-a[0],b[1]-a[1]]
+        t = max(0,min(1,-sum(x*y for x,y in zip(u,v))/sum(x*x for x in v)))
+        minimum = math.hypot(*(x+t*y for x,y in zip(u,v)))
+        maximum = max(math.hypot(*u),math.hypot(b[0]-sx*5,b[1]-sy*5))
+        deviation = max(deviation,abs(r-minimum),abs(r-maximum))
+        arc_edges += 1
+    out.append({'radius':r,'deviation':deviation,'arcEdges':arc_edges})
+print(json.dumps(out))
+`;
+fs.writeFileSync(path.join(tmp, 'check-curves.py'), curveCheck);
 
 export const tests = {
   'Bambu 3MF: parts on their filament slots, closed meshes, placed on the bed': async t => {
@@ -287,6 +320,52 @@ export const tests = {
       t.near(mesh.volume, 4800 - 50 * holes, 0.00001, holes + ' through-holes preserve volume');
       t.eq(mesh.bounds.map(([lo, hi]) => hi - lo), [60, 40, 2], holes + ' through-holes preserve dimensions');
     });
+  },
+  'rounded slabs retain sampled curve accuracy and feature-scaled budgets': async t => {
+    await t.open();
+    const report = await t.eval(() => {
+      const results=[];
+      window.CURVE_BUDGET_GROUPS=[0.5,2,10,50].map(radius=>{
+        const side=2*radius+10, paths=gRect(side,side,radius);
+        const outer=ringTree(paths)[0].ring;
+        let deviation=0, arcEdges=0;
+        for(let i=0;i<outer.length;i++) {
+          const a=outer[i],b=outer[(i+1)%outer.length];
+          const sx=Math.sign(a[0]),sy=Math.sign(a[1]);
+          if(!sx || !sy || Math.sign(b[0])!==sx || Math.sign(b[1])!==sy ||
+             Math.abs(a[0])<5 || Math.abs(a[1])<5 || Math.abs(b[0])<5 || Math.abs(b[1])<5) continue;
+          const c=[sx*5,sy*5], u=[a[0]-c[0],a[1]-c[1]], v=[b[0]-a[0],b[1]-a[1]];
+          const t=Math.max(0,Math.min(1,-(u[0]*v[0]+u[1]*v[1])/(v[0]*v[0]+v[1]*v[1])));
+          const minimum=Math.hypot(u[0]+t*v[0],u[1]+t*v[1]);
+          const maximum=Math.max(Math.hypot(...u),Math.hypot(b[0]-c[0],b[1]-c[1]));
+          deviation=Math.max(deviation,Math.abs(radius-minimum),Math.abs(radius-maximum));
+          arcEdges++;
+        }
+        const builder=welder(); slabSolid(builder,{paths,z0:0,z1:2});
+        const mesh={name:'Radius '+radius,slot:1,pos:new Float32Array(builder.pos),idx:new Uint32Array(builder.idx)};
+        results.push({radius,side,deviation,arcEdges,sourceSegments:Math.max(6,Math.ceil(radius*3))});
+        return {name:mesh.name,meshes:[mesh]};
+      });
+      return results;
+    });
+    const file=await t.download(()=>t.eval(async()=>{
+      download('rounded-budgets.3mf',await standardAssembly3MF(window.CURVE_BUDGET_GROUPS,{bed:'h2d'}));
+    }));
+    const result=inspect(t,file);
+    const serialized=JSON.parse(execFileSync(process.platform==='win32'?'python':'python3',
+      [path.join(tmp,'check-curves.py'),path.join(tmp,file.name)]).toString());
+    for (let i=0;i<report.length;i++) {
+      const sample=report[i], mesh=result.objects[i];
+      t.ok(sample.arcEdges>0, sample.radius+' mm radius retains arc edges');
+      t.ok(sample.deviation<=0.02, sample.radius+' mm radius stays within 0.02 mm radial deviation');
+      t.eq(serialized[i].arcEdges,sample.arcEdges,sample.radius+' mm radius keeps each arc edge in the export');
+      t.ok(serialized[i].deviation<=0.02,sample.radius+' mm radius stays within 0.02 mm after export');
+      t.eq([mesh.zero,mesh.open_edges,mesh.winding,mesh.invalid_links,mesh.components],[0,0,0,0,1],
+        sample.radius+' mm radius exports as one closed solid');
+      t.ok(mesh.tris<=16*sample.sourceSegments+12, sample.radius+' mm radius meets its segment-derived triangle budget');
+      t.eq(mesh.bounds.map(([lo,hi])=>hi-lo),[sample.side,sample.side,2], sample.radius+' mm radius preserves bounds');
+    }
+    console.log('        ROUNDED_BUDGETS '+JSON.stringify({source:report,serialized,triangles:result.objects.map(m=>m.tris)}));
   },
   'degenerate mesh repair rejects unsafe geometry instead of exporting it': async t => {
     await t.open();
