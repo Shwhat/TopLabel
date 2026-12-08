@@ -47,6 +47,14 @@ separately arranged objects.
 
 For a drawer system, choose **Entire system**, **Separate files for all pieces**, or one named assembly in the Export dialog. Printable exports include trays, housings, handles, labels and one project divider per drawer when grooves are enabled. Each drawer's label is a separate object, laid face up for printing. Grouped standard 3MF retains the parts and their core colors; check how the slicer imports and assigns them. Bambu 3MF uses project plate and slot metadata. Standard 3MF lays out additional beds in model coordinates rather than creating slicer plates. Both use the configured width, depth and plate margin. Build height is used for printability checks, not plate placement.
 
+Drawer 3MF exports remove exact zero-area faces when the resulting indexed
+topology, winding, vertex links and component count pass the repair checks.
+Coordinates are not moved by this repair. If they cannot be repaired safely,
+export stops with "[part] has degenerate geometry that cannot be safely repaired
+for export." Change the design or export another part. STL, OBJ and AMF use
+their existing mesh paths, which can still contain zero-area faces. These
+checks do not guarantee slicer behavior or physical fit.
+
 Drawer SVG and DXF are wireframe projections of the current view, not dimensioned cutting outlines; a 3D perspective projection is not to scale. PNG captures the current 2D or 3D view. Hide parts in the preview to exclude them from these view exports; printable exports always include the selected assemblies.
 
 Warning-only mode still exports oversized parts but lists each object and its measured dimensions in Properties; it does not claim that they fit. Automatic splitting caps supported oversized tray and housing pieces with flat faces and checks every exported object against width, depth and height. Housings with screw joints or enclosed magnets cannot be split automatically. Tray cuts run across width or depth only; if height is the limiting axis, splitting stops rather than blocking the usable cavity. Glue the matching faces. There is no designed gap for adhesive, and physical joint strength has not been tested. If a label, handle or holder cannot fit without cutting a functional feature, export stops with an error.

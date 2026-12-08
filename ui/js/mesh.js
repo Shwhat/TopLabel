@@ -193,6 +193,78 @@ function meshTopology(mesh,repair=false) {
 function validatePrintableMeshes(meshes) {
   for(const mesh of meshes){const issue=meshTopology(mesh);if(issue.invalid||issue.winding)throw new Error(`${mesh.name||mesh.key} has invalid mesh topology or winding and cannot be exported for printing. Change the design or symbol.`);}
 }
+function repairExactDegeneracies(mesh) {
+  const p=mesh.pos, positions=new Map(), remap=[];
+  for(let i=0;i<p.length;i+=3) {
+    const key=`${p[i]},${p[i+1]},${p[i+2]}`;
+    if(!positions.has(key)) positions.set(key,i/3);
+    remap.push(positions.get(key));
+  }
+  const zeroFace=(a,b,c)=>{
+    const u=[0,1,2].map(j=>p[3*b+j]-p[3*a+j]),v=[0,1,2].map(j=>p[3*c+j]-p[3*a+j]);
+    return u[1]*v[2]-u[2]*v[1]===0 && u[2]*v[0]-u[0]*v[2]===0 && u[0]*v[1]-u[1]*v[0]===0;
+  };
+  const faces=[], middlePoints=new Set();
+  let removed=0;
+  for(let i=0;i<mesh.idx.length;i+=3) {
+    const a=remap[mesh.idx[i]],b=remap[mesh.idx[i+1]],c=remap[mesh.idx[i+2]];
+    if(zeroFace(a,b,c)) {
+      removed++;
+      if(a!==b && b!==c && c!==a) {
+        const distance=(x,y)=>[0,1,2].reduce((sum,j)=>sum+(p[3*x+j]-p[3*y+j])**2,0);
+        const pairs=[[a,b,c],[b,c,a],[c,a,b]].sort((x,y)=>distance(y[0],y[1])-distance(x[0],x[1]));
+        middlePoints.add(pairs[0][2]);
+      }
+    } else faces.push(a,b,c);
+  }
+  if(!removed) return mesh;
+  for(const middle of middlePoints) {
+    for(let i=0;i<faces.length;i+=3) for(let k=0;k<3;k++) {
+      const a=faces[i+k],b=faces[i+(k+1)%3],c=faces[i+(k+2)%3];
+      if(middle===a || middle===b) continue;
+      const edge=[0,1,2].map(j=>p[3*b+j]-p[3*a+j]),offset=[0,1,2].map(j=>p[3*middle+j]-p[3*a+j]);
+      const cross=[edge[1]*offset[2]-edge[2]*offset[1],edge[2]*offset[0]-edge[0]*offset[2],edge[0]*offset[1]-edge[1]*offset[0]];
+      const dot=edge.reduce((sum,value,j)=>sum+value*offset[j],0),length=edge.reduce((sum,value)=>sum+value*value,0);
+      if(cross.some(value=>value!==0) || dot<=0 || dot>=length) continue;
+      faces.splice(i,3,a,middle,c,middle,b,c);i+=3;break;
+    }
+  }
+  let remainingZero=false;
+  for(let i=0;i<faces.length;i+=3) if(zeroFace(faces[i],faces[i+1],faces[i+2]))remainingZero=true;
+  const compact=new Map(),pos=[],idx=[];
+  for(const vertex of faces) {
+    if(!compact.has(vertex)) { compact.set(vertex,pos.length/3);pos.push(p[3*vertex],p[3*vertex+1],p[3*vertex+2]); }
+    idx.push(compact.get(vertex));
+  }
+  const candidate=Object.assign({},mesh,{pos:new Float32Array(pos),idx:new Uint32Array(idx)});
+  const components=indices=>{
+    const parent=new Map();
+    const root=v=>{if(!parent.has(v))parent.set(v,v);let r=v;while(parent.get(r)!==r)r=parent.get(r);while(parent.get(v)!==v){const next=parent.get(v);parent.set(v,r);v=next;}return r;};
+    for(let i=0;i<indices.length;i+=3) {const a=root(indices[i]);for(const v of [indices[i+1],indices[i+2]]){const b=root(v);if(a!==b)parent.set(b,a);}}
+    return new Set([...parent.keys()].map(root)).size;
+  };
+  const links=new Map();
+  for(let i=0;i<idx.length;i+=3) {
+    const [a,b,c]=idx.slice(i,i+3);
+    for(const [vertex,x,y] of [[a,b,c],[b,c,a],[c,a,b]]) {if(!links.has(vertex))links.set(vertex,[]);links.get(vertex).push([x,y]);}
+  }
+  let invalidLinks=0;
+  for(const edges of links.values()) {
+    const adjacent=new Map();
+    for(const [a,b] of edges) {
+      if(!adjacent.has(a))adjacent.set(a,[]);
+      if(!adjacent.has(b))adjacent.set(b,[]);
+      adjacent.get(a).push(b);adjacent.get(b).push(a);
+    }
+    const seen=new Set(),stack=[adjacent.keys().next().value];
+    while(stack.length){const vertex=stack.pop();if(seen.has(vertex))continue;seen.add(vertex);stack.push(...adjacent.get(vertex));}
+    if(seen.size!==adjacent.size || [...adjacent.values()].some(list=>list.length!==2))invalidLinks++;
+  }
+  const topology=meshTopology(candidate);
+  if(!idx.length || remainingZero || topology.invalid || topology.winding || invalidLinks || components(mesh.idx)!==components(candidate.idx))
+    throw new Error(`${mesh.name||mesh.key} has degenerate geometry that cannot be safely repaired for export.`);
+  return candidate;
+}
 const PREVIEW_PART_CACHE_LIMIT = 8 * 1024 * 1024;
 const previewPartMeshCache = new Map();
 let previewPartMeshCacheBytes = 0;

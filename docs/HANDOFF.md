@@ -11,10 +11,21 @@ CLI split the assembly and, by default, moved raised parts to the bed. Verify
 all imported part alignment, including height. Additional beds are model
 coordinates, not slicer plates. Fresh project exports now identify Forge as
 their creator and imported in Bambu and Orca CLI samples that previously
-failed. GUI behavior is not verified. A test-only exact-coordinate cleanup
-breaks bar-handle topology, so it is not used in production. Existing mesh
-degeneracies and overlaps, performance work and physical testing remain open
+failed. GUI behavior is not verified. Drawer 3MF exports now use a guarded
+exact-degeneracy repair. A 43-mesh experiment preserved sampled components
+and solids; unsafe repairs raise an error. Standard 3MF uses higher-precision
+placement after Float32 placement reintroduced degenerate triangles in a
+magnet sample. STL, OBJ and AMF are unchanged. Existing mesh degeneracies
+in other paths, overlaps, performance work and physical testing remain open
 in the [export tracker](IMPLEMENTATION_PROGRESS.md).
+
+The opt-in check is `FORGE_MESH_EXPERIMENT=1 npm test -- 32-zero-face-experiment`
+in a shell supporting that environment syntax; in PowerShell set
+`$env:FORGE_MESH_EXPERIMENT = '1'` before running the npm command. Next,
+validate further configurations and post-serialization meshes, investigate
+the remaining formats and handle/body overlap without changing fit, and
+reproduce native-profile preservation in slicer GUIs. Keep PR #59 draft while
+these requirements remain open.
 
 ## Export warning in 0.38.3
 

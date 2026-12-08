@@ -35,9 +35,14 @@ else:
                     verts[a][1] * (verts[b][2] * verts[c][0] - verts[b][0] * verts[c][2]) +
                     verts[a][2] * (verts[b][0] * verts[c][1] - verts[b][1] * verts[c][0])) / 6 for a, b, c in tris)
                 bounds = [[min(v[i] for v in verts), max(v[i] for v in verts)] for i in range(3)]
+                zero = 0
+                for a, b, c in tris:
+                    u = [verts[b][i] - verts[a][i] for i in range(3)]
+                    v = [verts[c][i] - verts[a][i] for i in range(3)]
+                    if (u[1]*v[2] == u[2]*v[1] and u[2]*v[0] == u[0]*v[2] and u[0]*v[1] == u[1]*v[0]): zero += 1
                 objs.append({'id': o.get('id'), 'name': o.get('name'), 'tris': len(tris), 'vertices': len(verts),
                     'open_edges': sum(1 for v in e.values() if v != 2), 'zmin': round(min(zs), 3),
-                    'zmax': round(max(zs), 3), 'bounds': bounds, 'volume': volume, 'pid': o.get('pindex')})
+                    'zmax': round(max(zs), 3), 'bounds': bounds, 'volume': volume, 'pid': o.get('pindex'), 'zero': zero})
         elif n.endswith('.stl'):
             b = z.read(n); out.setdefault('stl', []).append([n, struct.unpack('<I', b[80:84])[0]])
         elif n.endswith('.config') or n.endswith('.rels') or n.endswith('.xml'):
@@ -127,6 +132,16 @@ export const tests = {
       t.ok(Math.abs(mesh.volume) > 0, fmt + ' preserves a nonzero solid');
     }
   },
+  'degenerate mesh repair rejects unsafe geometry instead of exporting it': async t => {
+    await t.open();
+    const result = await t.eval(() => {
+      const mesh = { name:'Unsafe', pos:new Float32Array([0,0,0, 1,0,0, 2,0,0]),
+        idx:new Uint32Array([0,1,2]) };
+      try { repairExactDegeneracies(mesh); return 'unexpected success'; }
+      catch (error) { return error.message; }
+    });
+    t.eq(result, 'Unsafe has degenerate geometry that cannot be safely repaired for export.');
+  },
   'grouped drawer 3MF retains assemblies, printable shapes and material slots': async t => {
     await t.open(); await t.act('newDrawers');
     await t.prop('drawers.slotCount', 1); await t.prop('drawers.magnetCount', 2);
@@ -156,12 +171,15 @@ export const tests = {
       g.parts.forEach((p, j) => {
         const o = r.objects.find(x => x.id === a[2][j]);
         t.ok(!!o, 'component references a mesh');
-        t.eq([o.name, o.tris, r.materials[Number(o.pid)]], [p.name, p.triangles, p.material]);
+        t.eq([o.name, r.materials[Number(o.pid)]], [p.name, p.material]);
+        t.eq(o.zero, 0, p.name + ' has no exact zero-area faces');
         for (let axis = 0; axis < 3; axis++)
           t.near(o.bounds[axis][1] - o.bounds[axis][0], p.extents[axis], 0.00005, p.name + ' extent');
         t.near(o.volume, p.volume, 0.1, p.name + ' volume');
       });
     });
+    const bambu = inspect(t, await t.download(() => t.eval(() => exportDrawers('bambu'))));
+    t.eq(bambu.objects.map(o => o.zero), bambu.objects.map(() => 0), 'Bambu project has no exact zero-area faces');
   },
   'batch defaults to core assemblies without slicer project settings': async t => {
     await t.open(); await t.pickSet('NEO');
@@ -254,7 +272,8 @@ export const tests = {
     t.eq(r.items.length, source.length);
     source.forEach((s, i) => {
       const o = r.objects[i];
-      t.eq([o.name, o.vertices, o.tris, o.open_edges], [s.name, s.vertices, s.triangles, 0], s.name);
+      t.eq([o.name, o.open_edges], [s.name, 0], s.name);
+      t.eq(o.zero, 0, s.name + ' has no exact zero-area faces');
       for (let axis = 0; axis < 3; axis++)
         t.near(o.bounds[axis][1] - o.bounds[axis][0], s.extents[axis], 0.00005, s.name + ' extent');
       t.near(o.volume, s.volume, 0.1, s.name + ' volume');

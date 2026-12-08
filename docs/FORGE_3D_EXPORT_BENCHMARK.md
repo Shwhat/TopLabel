@@ -49,9 +49,9 @@ edge checks alone therefore do not establish geometric validity. An
 experiment welding equal coordinates and dropping zero-area triangles
 retained the indexed edge and winding checks in these two samples, but that
 does not establish vertex-manifoldness, connected-component preservation,
-other configurations or slicer and physical behavior. It is not used in
-production. The existing geometry report also describes overlapping
-handle/body solids; neither issue has been resolved.
+other configurations or slicer and physical behavior. The later guarded
+3MF cleanup below is broader, but does not resolve every format or design.
+The existing geometry report also describes overlapping handle/body solids.
 
 On the same baseline, the existing
 `npm test -- 32-edge-collapse-experiment` passed its six handle styles.
@@ -64,19 +64,63 @@ an experiment, not a production cleanup or a print-time benchmark.
 
 An additional opt-in experiment runs with
 `$env:FORGE_MESH_EXPERIMENT = '1'; npm test -- 32-zero-face-experiment`.
-It builds one-column drawers with automatic edge settings for six handle
-styles, welds exactly equal Float32 coordinates and removes exact zero-area
-faces in test-only copies. It checks indexed edges, winding and vertex links,
-then compares valid candidates using Manifold solid conversion, volume and
-Boolean differences. The loop, square, angled, knob and three recessed-handle
-meshes passed those checks in this sample. The bar handle did not: removing
-three zero-area faces yielded three invalid indexed edges and three invalid
-vertex links, so the solid comparison was not run for it. Each sampled
-housing passed after removing two faces. This fixture's loop handle has
-7,602 triangles and 236 zero-area faces; it differs from the actual UI
-capture below. Component preservation, more configurations, slicer behavior
-and physical fit remain unverified. A blanket weld-and-drop change would
-therefore be unsafe and is not used in production.
+It builds drawers with automatic edge settings for six handle styles, plus
+magnet, 2 by 2, retention-stop and label-holder fixtures. A plain
+weld-and-drop candidate for the bar handle had three invalid
+edges; two removed faces had coincident vertices and one had three distinct
+collinear vertices. The guarded cleanup welds exactly equal Float32
+coordinates, removes exact zero-area faces and splits surviving edges at
+interior collinear vertices. Forty-three sampled meshes passed indexed-edge,
+winding, vertex-link and component counts, plus Manifold solid conversion,
+volume and Boolean differences below `1e-8` cubic mm.
+The magnet fixture retained three indexed components each for housing and
+body, including the two cavity shells. This loop handle has 7,602 triangles
+and 236 zero-area faces; it differs from the actual UI capture below.
+In one instrumented run, cleanup took 0.2 to 29.4 ms per mesh, including
+checks; this is not an end-to-end export timing or a stable benchmark.
+
+Set `FORGE_MESH_CAPTURE` to a new empty directory to save original and
+candidate grouped 3MF for the bar and magnet fixtures. In one compacted
+comparison, the magnet pair had 13,792/13,554 triangles, 6,540/6,421 vertices
+and 171,727/165,056 bytes. With identical P2S profiles and `--arrange 1`,
+Bambu Studio 2.9.1.70 CLI reported 3,685/3,612 ms slicing,
+31,596.65/31,602.92 seconds estimated total and 397.00757 g in both, as
+one filament. The bar pair had 7,122/7,118 triangles, 3,197/3,195 vertices,
+69,734/69,731 bytes, 3,499/3,646 ms slicing, 31,462.26/31,451.49 seconds
+estimated total and 398.44818 g in both.
+
+Both compacted pairs imported in OrcaSlicer 2.5.3 CLI and PrusaSlicer 2.9.7
+CLI; all four model XML documents passed the modified Core XSD check below.
+Prusa's displayed volumes varied slightly despite identical source geometry,
+so its `--info` results alone do not prove equivalence. The production 3MF
+path now uses the guarded cleanup before placement. Standard per-part 3MF
+uses Float64 placement because Float32 placement reintroduced ten exact
+zero-area handle faces in a magnet fixture and a second repair could not
+safely close that mesh. STL, OBJ and AMF keep their previous paths and are
+not covered by the cleanup. Grouped and Bambu format serialization, slicer
+Float32 conversions, other configurations, GUI behavior and physical fit
+still need further validation. Single-filament estimates are not verified
+multicolor prints or physical print-time improvements.
+
+An actual no-magnet drawer download after the guarded cleanup contained
+74/144 housing vertices/triangles, 2,630/5,996 body and 3,717/7,430 handle,
+with zero exact zero-area faces and zero invalid indexed edges in grouped
+and Bambu 3MF. The grouped file was 165,486 bytes; the Bambu file, including
+its thumbnail, was 218,309 bytes. Fresh files imported in the Bambu Studio
+2.9.1.70 and OrcaSlicer 2.5.3 CLIs, and the grouped file passed PrusaSlicer
+2.9.7 `--info`; the grouped model XML also passed the modified Core XSD.
+The Bambu-compatible round trips retained the body and handle names and
+slot 1 in both CLIs, while grouped-core part slot metadata was absent.
+These are not tests of GUI profile retention, placement or physical fit.
+
+For the same actual drawer before and after repair, grouped export changed
+from 13,784 to 13,570 triangles, 6,528 to 6,421 vertices and 172,389 to
+165,486 bytes. A single Bambu CLI comparison using the same P2S profiles and
+`--arrange 1` reported 4,067/4,108 ms slicing, 31,437.30/31,435.73 seconds
+estimated total and 396.79868 g in each. The model was arranged for the
+smaller bed, used one filament, and the browser regression suite was running
+concurrently. These observations do not establish an intended-multicolor
+result, reliable slicing-speed change or physical print-time saving.
 
 ## Slicer observations
 
@@ -263,6 +307,16 @@ handle and body solids are an export and toolpath concern, not justification
 to remove structural material automatically. A representative assembled
 drawer slice with the intended materials and physical fit/strength tests are
 still required.
+
+The matched repaired-drawer CLI slice above used a 0.4 mm nozzle, 0.42 mm
+outer and 0.45 mm inner line widths, two wall loops, 15% sparse infill and
+supports disabled. Its reported feature times include 8,288.84 seconds for
+outer walls, 6,140.30 for inner walls, 10,179.21 for sparse infill and
+2,555.84 for travel. The G-code contains 22,097 negative-E movement commands,
+including partial wipes, so this is not a count of complete retraction events.
+This identifies candidates for toolpath review, not excessive settings or a
+proven opportunity to remove material. The single-filament, arranged CLI
+slice does not demonstrate intended multicolor behavior or strength.
 
 A second test-only experiment copied the fresh Bambu export, replaced its
 `Application` value `BambuStudio-02.09.01.70` with `ManaWorks Forge`,

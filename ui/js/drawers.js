@@ -2255,14 +2255,19 @@ async function exportDrawers(fmt='3mfasm',scope='all',transparent=false) {
   const create=async (chosen,name)=>{
     const fused=await Promise.all(chosen.map(drawerFuseGroup));
     for(const group of fused) validatePrintableMeshes(group.meshes);
-    const objects=fused.map(o=>Object.assign({},o,{meshes:o.meshes.map(drawerPrintMesh)}));
+    const objects=fused.map(o=>Object.assign({},o,{meshes:o.meshes.map(m=>{
+      const printable=drawerPrintMesh(m);
+      return ['bambu','3mfasm','3mf'].includes(fmt)?repairExactDegeneracies(printable):printable;
+    })}));
     const placements=packPlates(objects.map(o=>{const b=meshBounds(o.meshes);return{w:b.x1-b.x0,h:b.y1-b.y0};}),bed,2,L.drawers.printer.margin);
     objects.forEach((o,i)=>Object.assign(o,placements[i]));
-    if(fmt==='bambu') return {name:name+'.3mf',blob:await bambuProject(objects,{bedSize:bed,name,colors:PREFS.colors3mf!==false,thumb:scope==='all'?await snapshotPNG():null})};
-    if(fmt==='3mfasm') return {name:name+'.3mf',blob:await standardAssembly3MF(objects,{bedSize:bed,name})};
+    if(fmt==='bambu' || fmt==='3mfasm') {
+      if(fmt==='bambu') return {name:name+'.3mf',blob:await bambuProject(objects,{bedSize:bed,name,colors:PREFS.colors3mf!==false,thumb:scope==='all'?await snapshotPNG():null})};
+      return {name:name+'.3mf',blob:await standardAssembly3MF(objects,{bedSize:bed,name})};
+    }
     const meshes=objects.flatMap(o=>{
       const b=meshBounds(o.meshes),dx=o.x-(b.x0+b.x1)/2+o.plate*bed.w*1.2,dy=o.y-(b.y0+b.y1)/2,dz=-b.z0;
-      return o.meshes.map(m=>{const pos=new Float32Array(m.pos);for(let i=0;i<pos.length;i+=3){pos[i]+=dx;pos[i+1]+=dy;pos[i+2]+=dz;}return Object.assign({},m,{pos});});
+      return o.meshes.map(m=>{const pos=fmt==='3mf'?new Float64Array(m.pos):new Float32Array(m.pos);for(let i=0;i<pos.length;i+=3){pos[i]+=dx;pos[i+1]+=dy;pos[i+2]+=dz;}return Object.assign({},m,{pos});});
     });
     if(fmt==='3mf') return {name:name+'.3mf',blob:await standard3MF(meshes,{bed:PREFS.bed,name})};
     if(fmt==='stl') return {name:name+'.stl',blob:new Blob([stlBinary(meshes,name)],{type:'model/stl'})};
