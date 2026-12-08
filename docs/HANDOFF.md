@@ -25,6 +25,9 @@ Rectangular slabs with zero or one through-hole meet their tested triangle
 budgets. Three aligned holes produced zero-area faces and winding errors.
 A stricter triangulation repair broke existing editing and text cases and
 was withdrawn. See the benchmark and tracker before attempting another fix.
+A test-only 15-degree triangulation retry repaired the sampled three-hole
+slab without moving its vertices, but needs broader validation and safe
+failure behavior before production use.
 
 The opt-in check is `FORGE_MESH_EXPERIMENT=1 npm test -- 32-zero-face-experiment`
 in a shell supporting that environment syntax; in PowerShell set

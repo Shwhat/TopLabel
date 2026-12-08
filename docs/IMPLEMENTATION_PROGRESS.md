@@ -48,7 +48,9 @@ named multi-color component relationships
 in a neutral format. Validate current cleanup across additional designs,
 exported files and slicers, and investigate safe handling of STL without
 changing intended geometry. Investigate the three-aligned-hole failure without
-breaking existing preview and text builds. Complete the other requirements and rerun the
+breaking existing preview and text builds. A test-only 15-degree retry repaired
+the sampled slab; verify other outlines, hole coverage and safe handling when
+all candidates fail before considering production use. Complete the other requirements and rerun the
 full original-specification audit; do not treat this partial checkpoint as
 completion.
 

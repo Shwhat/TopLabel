@@ -66,6 +66,12 @@ repair passed that fixture and the patterned-divider tests, but a stricter
 triangulation guard broke ordinary editing and three text experiments. The
 prototype was withdrawn; the three-hole defect remains unresolved. The
 current regression does not establish a general multi-hole budget.
+In a test-only search, choosing triangles from a 15-degree rotated copy and
+using the original coordinates produced 20 planar triangles with area
+2,325 square mm. The resulting 72-triangle slab had no exact zero faces or
+indexed edge or winding errors and volume 4,650 cubic mm. This is one fixture,
+not a validated general retry strategy: other outlines, vertex links, hole
+coverage and failure behavior still need verification before production use.
 
 On the same baseline, the existing
 `npm test -- 32-edge-collapse-experiment` passed its six handle styles.
