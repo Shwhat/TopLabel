@@ -6,7 +6,7 @@ Live backlog for the [GitHub front page](../README.md).
 
 **37 screenshots outstanding / 0 covered.**
 
-Latest release in the notes: **v0.38.2**.
+Latest release in the notes: **v0.39.0**.
 
 A screenshot disappears from this list when its registered image exists in the repository and is embedded in the README. A file upload or a text link alone does not count. If an image or its embed is removed, the item returns.
 
@@ -75,7 +75,8 @@ A screenshot disappears from this list when its registered image exists in the r
 
 ## New release notes awaiting screenshot review
 
-No unreviewed releases.
+- [ ] **v0.39.0 - Grouped standard 3MF** (2026-12-08): check the [release notes](../ui/about/19-release-notes.md) and register any new or refreshed screenshot requirements.
+- [ ] **v0.38.3 - Clarify export checks** (2026-12-08): check the [release notes](../ui/about/19-release-notes.md) and register any new or refreshed screenshot requirements.
 
 ## Updating the list
 
