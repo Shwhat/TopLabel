@@ -71,8 +71,9 @@ in a shell supporting that environment syntax; in PowerShell set
 `$env:FORGE_MESH_EXPERIMENT = '1'` before running the npm command. Next,
 validate further configurations and post-serialization meshes, investigate
 the remaining formats and handle/body overlap without changing fit, and
-reproduce native-profile preservation in slicer GUIs. Keep PR #59 draft while
-these requirements remain open.
+reproduce native-profile preservation in slicer GUIs. PR #59 is a partial
+delivery, not completion of the export specification; continue the open work
+after integration.
 
 ## Export warning in 0.38.3
 
