@@ -16,8 +16,8 @@ The library feeds the Sets panel. Picking a set fills the open label with that s
 
 1. **Choose a set, get a label.** Every label is built automatically from the set and its layout rows; nothing has to be drawn by hand.
 2. **Everything scales to fit.** Symbols, text and mana symbols are sized to the space their row gives them, on any label size.
-3. **One part per color.** Each part of a label (base, symbol, text) is a separate solid on its own filament slot, so multi-color printing needs no painting in the slicer.
-4. **Printable meshes.** Every exported part is a closed solid.
+3. **One part per color.** Each part of a label (base, symbol, text) has a filament slot. Check the assignments and placement in the slicer before printing.
+4. **Printable meshes.** Export checks indexed edges and winding. Inspect the result in the slicer; these checks do not detect every geometric defect.
 5. **Up-to-date symbols.** The library refreshes from its sources with one button and keeps working if a refresh fails.
 6. **Self-contained.** Fonts, scripts and styles are bundled with the program. The library is downloaded once and kept on the server.
 

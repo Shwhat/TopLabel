@@ -29,6 +29,7 @@ export const tests = {
   'export many takes sets, basic lands and watermarks together from three tabs': async t => {
     await t.open(); await t.pickSet('NEO');
     await t.act('batchDlg');
+    await t.page.selectOption('#dlg select[name=mode]', 'project');
     t.ok(await t.page.isVisible('#bxlist [data-bxg="sets"]') && await t.page.isHidden('#bxlist [data-bxg="lands"]'), 'the Sets tab is shown first');
     await t.page.check('#bxlist input[value="set:BLB"]');
     await tab(t, 'lands');
@@ -88,5 +89,20 @@ export const tests = {
     await t.page.click('#dlgbtns .primary'); await t.page.waitForTimeout(100);
     t.eq(msg, 'Choose at least one set, land or watermark.');
     t.ok(await t.eval(() => $('#dlg').open), 'the dialog stays open');
+  },
+  'batch project reports invalid mesh topology instead of exporting it': async t => {
+    await t.open(); await t.pickSet('NEO');
+    await t.eval(() => {
+      window.savedPartMeshes = window.partMeshes;
+      window.partMeshes = () => [{ name:'Broken part', slot:1, pos:new Float32Array([0,0,0, 1,0,0, 0,1,0]), idx:new Uint32Array([0,1,2]) }];
+    });
+    try {
+      await t.act('batchDlg');
+      await t.page.selectOption('#dlg select[name=mode]', 'standard');
+      await t.page.click('#dlgbtns .primary');
+      await t.page.waitForFunction(() => $('#st-msg').textContent.includes('Export failed: Broken part has invalid mesh topology'));
+    } finally {
+      await t.eval(() => { window.partMeshes = window.savedPartMeshes; delete window.savedPartMeshes; });
+    }
   },
 };

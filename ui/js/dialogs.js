@@ -251,16 +251,17 @@ function exportDlg() {
   dialog('Export', [['fmt', 'Format', PREFS.exportFmt, 'select', EXPORT_FORMATS], ...(drawer?[['scope','Parts','all','select',scopes]]:[]), ['bed', 'Printer bed (3MF placement)', PREFS.bed, 'select', BEDS.map(b => [b.id, b.name])], ['transparent', 'Transparent background', false, 'check'], ['colors', 'Include filament colors in the Bambu 3MF', PREFS.colors3mf !== false, 'check'], ['pattern', 'File name', PREFS.namePattern, 'text']], v => {
     PREFS.exportFmt = v.fmt; PREFS.bed = v.bed; PREFS.colors3mf = v.colors; PREFS.namePattern = v.pattern || '{code} - {name}'; savePrefs();
     (drawer?exportDrawers(v.fmt,v.scope,v.transparent):exportLabel(v.fmt,v.transparent)).catch(e=>{console.error(e);flash('Export failed: '+e.message);});
-  }, 'Export', `<div class="note">${drawer?'Drawer image and vector exports represent the current view; vector exports are projected wireframes. Printable exports use print orientations.':'The file name can use {code}, {name} and {rarity}.'} The Bambu 3MF opens in Bambu Studio and OrcaSlicer with each part on its filament slot.</div>`);
+  }, 'Export', `<div class="note">${drawer?'Drawer image and vector exports represent the current view; vector exports are projected wireframes. Printable exports use print orientations.':'The file name can use {code}, {name} and {rarity}.'} Standard 3MF does not include slicer profiles. Slicers may lose names or filament assignments, split assemblies or move raised parts onto the bed. Multiple beds are laid out in the model, not saved as slicer plates. With Bambu 3MF colors enabled, the project includes PLA filament types. Check printer, process, filament assignments and part alignment, including height, in the slicer before printing.</div>${drawer?'<div id="drawer-stl-warning" class="note hidden">Drawer STL exports can contain zero-area triangles. Inspect and repair the mesh in the slicer, or choose 3MF, OBJ or AMF.</div>':''}`);
   $('#dlg').style.width = '560px';
-  const syncPngOption = () => {
+  const syncFormatOptions = () => {
     const input = $('#f_transparent');
     input.disabled = $('#f_fmt').value !== 'png' || PREFS.view === '2d' || !V3.renderer;
     input.closest('.prow').classList.toggle('hidden', input.disabled);
     if (input.disabled) input.checked = false;
+    if (drawer) $('#drawer-stl-warning').classList.toggle('hidden', !['stl', 'stlcolors'].includes($('#f_fmt').value));
   };
-  $('#f_fmt').addEventListener('change', syncPngOption);
-  syncPngOption();
+  $('#f_fmt').addEventListener('change', syncFormatOptions);
+  syncFormatOptions();
 }
 
 // ---------- saved labels ----------
@@ -455,19 +456,19 @@ function batchDlg() {
     wm: wms.map(n => { const nm = n.replace(/^./, c => c.toUpperCase()); return row('wm:' + n, nm, img(n) + esc(nm)); }).join(''),
   };
   const empty = { sets: 'No sets match the Sets panel filter.', lands: 'The library has no basic land symbols.', wm: 'The library has no watermarks.' };
-  dialog('Export many', [['build', 'Build', build, 'select', builds], ['mode', 'Output', PREFS.batchMode || 'project', 'select', [['project', 'One Bambu Studio project (.3mf)'], ['files', 'One file per item (.zip)']]],
+  dialog('Export many', [['build', 'Build', build, 'select', builds], ['mode', 'Output', PREFS.batchMode || 'standard', 'select', [['standard', 'One standard 3MF with assemblies (.3mf)'], ['project', 'One Bambu Studio project (.3mf)'], ['files', 'One file per item (.zip)']]],
     ['plates', 'Plates in the project', PREFS.batchPlates || 'packed', 'select', [['packed', 'Packed onto the printer bed'], ['plates', 'One plate per item']]],
     ['fmt', 'Format of the files', PREFS.batchFmt || 'stl', 'select', fmts], ['bed', 'Printer bed', PREFS.bed, 'select', BEDS.map(b => [b.id, b.name])]], v => {
     const keys = [...$$('#bxlist input:checked')].map(x => x.value);
     if (!keys.length) { alert('Choose at least one set, land or watermark.'); return false; }
     PREFS.batchBuild = v.build; PREFS.batchMode = v.mode; PREFS.batchPlates = v.plates; PREFS.batchFmt = v.fmt; PREFS.bed = v.bed; PREFS.batchTab = $('#bxtabs .on').dataset.bxtab; savePrefs();
     const st = $('#st-msg');
-    batchExport(keys, { build: v.build, mode: v.mode, plates: v.plates, fmt: v.fmt }, (i, n, s) => { if (st) st.textContent = s ? `Building ${i + 1} of ${n}: ${s}` : ''; });
+    batchExport(keys, { build: v.build, mode: v.mode, plates: v.plates, fmt: v.fmt }, (i, n, s) => { if (st) st.textContent = s ? `Building ${i + 1} of ${n}: ${s}` : ''; }).catch(e => { console.error(e); flash('Export failed: ' + e.message); });
   }, 'Export', `<div class="prow"><label>Choose</label><div class="seg" id="bxtabs">${[['sets', 'Sets'], ['lands', 'Basic lands'], ['wm', 'Watermarks']].map(([k, n]) => `<button type="button" data-bxtab="${k}" class="${k === tab ? 'on' : ''}">${n} <span data-bxn="${k}"></span></button>`).join('')}</div></div>
     <div class="prow"><label for="bxq">Filter</label><input id="bxq" placeholder="Filter by name or code"></div>
     <div class="btnrow"><button type="button" class="btn small" data-bx="all">Choose all shown</button><button type="button" class="btn small" data-bx="none">Choose none</button><span class="note" id="bxcount" style="margin:0"></span></div>
     <div class="bxlist" id="bxlist">${Object.entries(groups).map(([k, h]) => `<div data-bxg="${k}" class="${k === tab ? '' : 'hidden'}">${h || `<div class="note" style="margin:4px 6px">${empty[k]}</div>`}</div>`).join('')}</div>
-    <div class="note">Each item gets a copy of what Build names, with that set's symbol and text, or the land's or watermark's symbol and name; size, layout, depth and colors stay the same. A divider shape used with an open label gets the Divider band layout with the label's colors, depth and text settings. The Sets tab shows the sets of the Sets panel filter.</div>`);
+    <div class="note">Each item gets a copy of what Build names, with that set's symbol and text, or the land's or watermark's symbol and name; size, layout, depth and colors stay the same. A divider shape used with an open label gets the Divider band layout with the label's colors, depth and text settings. The Sets tab shows the sets of the Sets panel filter. Standard 3MF does not include slicer profiles. Slicers may lose names or filament assignments, split assemblies or move raised parts onto the bed; check alignment, including height. Multiple beds are laid out in the model, not saved as slicer plates. Bambu projects with colors include PLA filament types.</div>`);
   $('#dlg').style.width = '620px';
   const cur = () => $('#bxlist [data-bxg]:not(.hidden)');
   const count = () => {

@@ -1,5 +1,89 @@
 # ManaWorks Forge handoff
 
+## Grouped standard 3MF in 0.39.0
+
+The new default for fresh preferences and batch projects writes core assemblies,
+colors and model placement without slicer project profiles. Existing saved
+format choices remain. The 3MF serializer now preserves available vertex
+precision. Bambu Studio 2.9.1.70 and OrcaSlicer 2.5.3 CLI imported a tested
+grouped label as one filament and lost names or assignments. PrusaSlicer 2.9.7
+CLI split the assembly and, by default, moved raised parts to the bed. Verify
+all imported part alignment, including height. Additional beds are model
+coordinates, not slicer plates. Fresh project exports now identify Forge as
+their creator and imported in Bambu and Orca CLI samples that previously
+failed. GUI behavior is not verified. Drawer 3MF, OBJ and AMF exports use a guarded
+exact-degeneracy repair. A 43-mesh experiment preserved sampled components
+and solids; unsafe repairs raise an error. Standard 3MF, OBJ and AMF use higher-precision
+placement after Float32 placement reintroduced degenerate triangles in a
+magnet sample. STL remains unchanged. Existing mesh degeneracies
+in other paths, overlaps, performance work and physical testing remain open
+in the [export tracker](IMPLEMENTATION_PROGRESS.md).
+An actual Bambu-compatible label export with project colors disabled kept
+part slot metadata and no project settings file. Bambu CLI sliced it using
+two explicitly supplied profiles and colors, but used one filament without
+the explicit colors. CLI settings take priority; GUI profile preservation
+and the source of the owner's reported override remain unverified.
+The no-project-colors drawer failed to slice without arrangement on the P2S
+plate; with arrangement and explicit synthetic two-color profiles it sliced
+with slots 1 and 8 and reported 535 changes. This is not a validated intended
+material or physical-print comparison.
+OrcaSlicer CLI likewise sliced both fresh color-disabled files with explicitly
+supplied profiles and colors, using the expected tool slots; the drawer
+required arrangement. Neither CLI experiment establishes GUI behavior.
+Separating that same drawer's unchanged meshes onto two test-only plates
+eliminated the synthetic scenario's estimated filament changes, at the cost
+of a second print cycle. This is not a physical-print result or an automatic
+change to the exporter.
+Actual binary STL downloads confirm 224 exact zero-area faces in the sampled
+combined drawer and none in the sampled label. The drawer export dialog warns
+when either STL format is selected; a safe STL repair remains open.
+A test-only ASCII STL built from cleaned AMF coordinates contained no exact
+zero faces, but PrusaSlicer CLI removed 14 degenerate faces and reported open
+edges on import. Do not treat ASCII serialization alone as a verified repair.
+An opt-in post-Float32 Manifold round-trip experiment covers 43 meshes.
+Two 2 by 2 magnet handles still have one zero-area face each, and a
+one-column loop handle has changed nonzero triangle sets. Two test-only STL
+candidates imported as manifold in PrusaSlicer CLI, but this does not prove
+feature preservation or repair the production STL. A second guarded cleanup
+removed the two remaining zero faces and had zero Boolean difference from
+the corresponding round-trip solids. A test-only 2 by 2 STL then imported
+as manifold in PrusaSlicer CLI. Exact signed planar-area comparisons show
+the candidate loop-handle surface differs from the quantized input, so
+feature preservation remains unverified and this approach is not shipped.
+Direct cleanup after quantization passed 43 synthetic meshes but rejected
+the actual default pull-out handle, with one four-face edge and two invalid
+vertex links after attempted cleanup. A zero pull-out sample passed, but
+do not change pull-out automatically as a workaround. See the benchmark.
+Reproduce with
+`$env:FORGE_STL_EXPERIMENT = '1'; npm test -- 32-quantized-stl-experiment`.
+See the benchmark for capture instructions and limitations.
+Rectangular slabs with zero, one or three through-holes meet their tested
+triangle budgets. Three aligned holes previously produced zero-area faces and
+winding errors. A validated rotated-copy retry preserves original outline
+coordinates; a failed retry warns in the preview and blocks printable export.
+Four rounded-slab samples also meet a 0.02 mm radial deviation target and
+segment-derived triangle budgets in serialized 3MF. This is not a general
+curve-tolerance guarantee.
+See the benchmark and tracker for remaining geometry limitations.
+
+The opt-in check is `FORGE_MESH_EXPERIMENT=1 npm test -- 32-zero-face-experiment`
+in a shell supporting that environment syntax; in PowerShell set
+`$env:FORGE_MESH_EXPERIMENT = '1'` before running the npm command. Next,
+validate further configurations and post-serialization meshes, investigate
+the remaining formats and handle/body overlap without changing fit, and
+reproduce native-profile preservation in slicer GUIs. PR #59 is a partial
+delivery, not completion of the export specification; continue the open work
+after integration.
+
+## Export warning in 0.38.3
+
+The Export dialog and About guide now disclose that project colors include
+PLA filament types and require slicer profile, assignment and placement checks.
+This does not fix the Bambu project import crash, neutralize the default
+export, repair zero-area faces or verify physical prints. The current
+[export tracker](IMPLEMENTATION_PROGRESS.md) and
+[benchmark report](FORGE_3D_EXPORT_BENCHMARK.md) record the incomplete work.
+
 ## Centered dowels and adjustable rear walls in 0.38.2
 
 Press and slip dowel axes now use the midpoint of the actual rear wall. The

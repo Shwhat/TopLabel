@@ -171,6 +171,7 @@ for o in m.iter(NS+'object'):
   bad+=sum(1 for v in e.values() if v!=2)
 print(json.dumps([[len(p.findall('model_instance')) for p in r.iter('plate')],[o.find("metadata[@key='name']").get('value') for o in r.iter('object')],bad]))`;
     await t.act('batchDlg');
+    await t.page.selectOption('#dlg select[name=mode]', 'project');
     for (const c of ['BLB', 'LTR']) await t.page.check(`#bxlist input[value="set:${c}"]`);
     t.eq(await t.page.textContent('#bxcount'), '3 chosen');
     await t.page.fill('#bxq', 'lord'); t.eq(await t.eval(() => $$('#bxlist label:not(.hidden)').length), 1, 'filter');

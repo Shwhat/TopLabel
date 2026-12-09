@@ -1137,7 +1137,7 @@ export const tests = {
     await t.open();
     await t.act('newDrawers');
     const expected=await t.eval(()=>{const b=meshBounds([MODEL.meshes.find(m=>m.role==='housing')]);return [b.x1-b.x0,b.z1-b.z0,b.y1-b.y0];});
-    const file=await t.download(()=>t.page.evaluate(()=>exportDrawers()));
+    const file=await t.download(()=>t.page.evaluate(()=>exportDrawers('bambu')));
     t.ok(file.name.endsWith('.3mf'),'drawer export has a 3MF filename');
     const entries=readZip(file.bytes),model=entries.get('3D/3dmodel.model')?.toString()||'',settings=entries.get('Metadata/model_settings.config')?.toString()||'';
     t.ok(model.includes('<item objectid=')&&settings.includes('<plate>'),'3MF contains plate instances and settings');

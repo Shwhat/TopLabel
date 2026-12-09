@@ -1,5 +1,88 @@
 # ManaWorks Forge implementation progress
 
+## 3D export investigation (2026-12-08)
+
+Assigned specification: [Forge 3D export](https://github.com/Shwhat/Agents/blob/088e0cb283c28dfa384bb54f7b61b3f7da7606cc/specifications/ManaWorks/FORGE-3D-EXPORT-SPEC.md), specification commit `088e0cb283c28dfa384bb54f7b61b3f7da7606cc`, blob `9e28b1a5660109345701af834ea9e10381167754`. The separately resolved guidance revision at task start, baseline, validation, PR, warning, grouped-export, precision, project-identity and latest resumed repair checkpoints was `12dd19a006cfe3f9404c905671bc6d27b217260b`. Loaded skills: autonomous-development, software-audit, technical-documentation, release-management, program-about-guide, github-readme-maintenance and program-build-workflow. Guidance and the specification blob were unchanged at those checkpoints. Related work is documented in [GEOMETRY_PERFORMANCE.md](GEOMETRY_PERFORMANCE.md) and [FORGE_3D_EXPORT_BENCHMARK.md](FORGE_3D_EXPORT_BENCHMARK.md).
+
+Base: `f30ae63edc255156571ef8ae02458e6e6e6a0882`, branch `fix/forge-3d-export-20261208`. The original checkout contains unrelated uncommitted changes and is untouched.
+
+| ID | Requirement and acceptance criteria | Dependencies | Status | Implementation / evidence / blocker |
+| --- | --- | --- | --- | --- |
+| EX-01 | Trace exports and reproduce native-profile behavior with fresh exports, isolating Forge output from subsequent slicer saves. | None | IN PROGRESS | `ui/js/export.js` writes a standard core 3MF or a Bambu-compatible project containing PLA filament types when enabled. Bambu CLI crashed on an older fresh project; removing the false Bambu application/version identifiers allowed fresh sample projects to import. This does not establish GUI profile behavior; the original owner saves are unavailable. |
+| EX-02 | Default 3MF has neutral interoperable geometry, units, relationships and material assignments; slicer-specific project metadata is explicitly selected without silently overriding manufacturing settings. | EX-01 | IN PROGRESS | Version 0.39.0 defaults new preferences and batch projects to core assemblies with names, core colors and no slicer project profiles; saved previous choices remain. Bambu CLI imports the grouped label as one filament even with two explicit colors and profiles, so manual assignments and names are necessary. Additional beds are coordinates, not slicer plates. GUI profile behavior and portable interoperability remain unverified. |
+| EX-03 | Representative printable solids are manifold, free of invalid overlaps and degeneracies, with dimensions, tolerances and functional features preserved. | EX-01 | IN PROGRESS | Guarded exact-coordinate cleanup for drawer 3MF, OBJ and AMF passed 43 sampled source meshes, component and vertex-link checks and solid comparisons; grouped, standard, Bambu, OBJ and AMF magnet exports have no exact zero-area faces in the focused test. Float32 placement reintroduced degeneracies and could not be safely repaired in a standard-format sample, so text formats now use Float64 placement; an actual unchanged drawer STL has 224 exact zero-area faces. The export dialog warns for drawer STL formats; this does not repair them. More configurations, final serialization and physical fit need validation. Prior work found overlapping handle and drawer solids. |
+| EX-04 | Measure and safely reduce unnecessary mesh complexity with feature-aware budgets and verified tessellation accuracy. | EX-03 | IN PROGRESS | Export regressions check 12, 32 and 72 triangle budgets for rectangular slabs with zero, one and three through-holes. Three aligned holes formerly had two zero faces and six winding errors; a guarded rotated-copy retry preserves original coordinates and resolves that fixture. Four rounded slab samples meet a 0.02 mm radial target and segment-derived budgets after 3MF serialization. Guarded repair removes exact degenerate faces in tested drawer formats. General multi-hole budgets and curve-tolerance guarantees remain open. |
+| EX-05 | Evaluate material, supports, retractions, walls, orientation and extrusion alignment separately from export fixes; obtain approval for substantive functional design changes. | EX-01 | IN PROGRESS | The benchmark report identifies default wall, floor, perforation, handle and print-orientation considerations and the needed toolpath and strength comparisons. A synthetic two-color CLI drawer scenario required arrangement and showed 535 filament changes, with 49,929.89 seconds estimated flushing. Separating its unchanged meshes onto two test-only plates eliminated estimated filament changes but requires two print cycles; it is not a same-layout comparison or physical measurement. Intended-material validation and physical testing remain. No functional geometry changes have been made. |
+| EX-06 | Verify Bambu Studio, OrcaSlicer and PrusaSlicer imports and profiles, 3MF interoperability and existing export formats. Record versions and limitations. | EX-01, EX-02 | IN PROGRESS | Bambu Studio 2.9.1.70 and OrcaSlicer 2.5.3 CLI lost grouped-core names or assignments; PrusaSlicer 2.9.7 CLI split assemblies and by default moved raised parts onto the bed. Fresh Bambu-compatible label and drawer projects without project colors sliced in both Bambu and Orca CLI using explicitly supplied profiles and colors; drawer slicing required arrangement. Omitting explicit colors caused a one-filament label slice in Bambu CLI. CLI settings take priority and do not establish GUI profile preservation. GUI access is unavailable in this unattended session. |
+| EX-07 | Regression-test validity, dimensions, triangle budgets, volume, component count, units, materials, transforms, settings absence and reimport for labels, dividers, magnet cavities, drawers, housings and assemblies; distinguish intentional disconnected solids. | EX-01 through EX-04 | IN PROGRESS | Nineteen `30-export` tests pass, including grouped, Bambu, standard, OBJ and AMF magnet-drawer exact zero-face checks, dimensions and volume, unsafe-repair failure, planar and sampled rounded feature budgets and the STL warning. A Bambu drawer with colors disabled retains part slots and matching model geometry and transforms without project settings; the comparison ignores date metadata. All five serialized magnet-drawer formats pass indexed edge, winding and vertex-link checks and retain source component counts. Sampled standard, OBJ and AMF label parts and standard divider parts also pass topology checks. The opt-in 43-mesh cleanup experiment checks vertex links, components and solid differences. Actual GUI reimports, broader exported mesh validity and other required examples remain. |
+| EX-08 | Record comparable generation and export times, sizes, mesh counts and validity, slicer time, estimated print time and filament where measurable; document environment and limitations. | EX-01 | IN PROGRESS | [Baseline report](FORGE_3D_EXPORT_BENCHMARK.md) and opt-in `32-export-baseline` cover a label and two drawers. Matched before/after precision files were sliced using identical profiles; both used only one filament and the drawer required arrangement. Two matched actual label exports with and without project colors sliced with explicitly supplied two-color profiles. No intended-multicolor or physical-print comparison exists. |
+| EX-09 | Complete original-specification audit, documentation, tests, commit, push and PR; merge only with authorization and all required checks and approvals. | EX-01 through EX-08 | IN PROGRESS | [PR #59](https://github.com/Shwhat/TopLabel/pull/59) is an authorized partial delivery. Current audit: zero of nine requirements verified. Integration does not complete the specification; continue the remaining work. |
+
+Post-placement STL investigation: a 43-mesh Manifold round trip retained
+one exact zero-area face in each of two 2 by 2 handles, despite successful
+status and indexed topology checks. It also changed nonzero triangle sets in
+sampled handles; feature preservation is unproven. A second guarded cleanup
+removed the remaining zero faces in those two samples, but its results have
+not been checked for feature preservation. Boolean differences against those
+round-trip solids were zero. Three test-only STL candidates, including the
+2 by 2 assembly after the second cleanup, imported as manifold in PrusaSlicer
+CLI. See the benchmark
+for results and the opt-in reproduction. No production STL change was made.
+Exact integer planar-area signatures differ on 298 planes for the sampled
+one-column loop handle, demonstrating that its oriented surface changes
+relative to the quantized input. The experiment is not a safe general repair.
+Direct post-quantization cleanup passed 43 synthetic meshes but rejected
+the actual default-pull-out handle, including in offset-placement probes;
+the failed candidate had a four-face edge and two invalid vertex links.
+Do not silently change pull-out to avoid the failure.
+Guidance refresh for this investigation: authenticated Agents main
+`12dd19a006cfe3f9404c905671bc6d27b217260b`, with the same applicable skills
+and no changed guidance; approved specification commit
+`088e0cb283c28dfa384bb54f7b61b3f7da7606cc`, current blob
+`9e28b1a5660109345701af834ea9e10381167754` unchanged.
+Profile-neutral CLI checkpoint: freshly resolved guidance main remained
+`12dd19a006cfe3f9404c905671bc6d27b217260b`; the selected skills and guidance
+were reloaded without changes. The separately approved specification commit
+remains `088e0cb283c28dfa384bb54f7b61b3f7da7606cc`, and its current blob
+remains `9e28b1a5660109345701af834ea9e10381167754`.
+
+### Current state / next action
+
+The user checkout is untouched. Version 0.39.0 adds grouped standard exports
+and preserves 3MF vertex precision without changing generated design geometry.
+It also identifies Bambu-compatible projects as Forge files rather than native
+Bambu files; two fresh samples now import in Bambu and Orca CLI.
+Nineteen focused export tests pass, including a rejected unsafe triangulation,
+feature budgets and OBJ/AMF precision and shape checks. The full suite passed
+368 tests, including all 72 drawer tests. An earlier experimental guard failed
+four full-suite cases and was withdrawn. The replacement passed the focused
+design, divider and text suites. Go vet/tests, standalone HTML
+assembly and four screenshot-tool tests also passed after that extension.
+The opt-in 43-mesh experiment exercises the production
+cleanup across six handle styles, magnets, stops and holder grooves. Exact
+coordinate welding, zero-face removal and collinear edge splits retain
+component counts and match Manifold solids in these samples. Guarded 3MF
+cleanup is not a guarantee of valid geometry, and STL remains unchanged.
+An actual no-magnet combined drawer STL contains 224 exact zero-area faces;
+the per-color downloads contain 222 and two. The label STL sample contains
+none. The baseline capture records these files for further investigation.
+A test-only ASCII STL from cleaned AMF contained no exact zero faces, but
+PrusaSlicer CLI removed 14 degenerate facets and reported four open edges.
+ASCII serialization alone is not a validated STL repair.
+A handle-centered Float32 simulation avoided collapse in the no-magnet
+sample, but a separate compacted magnet fixture still had 12 zero faces.
+GUI profile verification requires interactive computer
+access; `/computer on` can enable it in an interactive session. Portable
+OrcaSlicer and PrusaSlicer CLI tests exposed the limitations above.
+Next, reproduce fresh GUI imports with selected native profiles and preserve
+named multi-color component relationships
+in a neutral format. Validate current cleanup across additional designs,
+exported files and slicers, and investigate safe handling of STL without
+changing intended geometry. Validate the triangulation retry across additional
+outlines and exported formats. Complete the other requirements and rerun the
+full original-specification audit; do not treat this partial checkpoint as
+completion.
+
 ## Adjustable round and square pegs (2026-12-07)
 
 Source: user-reported warning, peg-hole and square-peg requests recorded in the

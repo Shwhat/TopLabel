@@ -138,7 +138,7 @@ The NEO winding and Mountain topology examples now pass printable mesh validatio
 | Format | Best use |
 | --- | --- |
 | **Bambu Studio / OrcaSlicer 3MF** | Multi-part filament assignments, plate placement and multi-plate batch exports. |
-| **Standard 3MF** | Color-capable exchange with other slicers. |
+| **Standard 3MF** | Grouped assemblies or separate colored parts without slicer profiles; check imported names, assignments and alignment, including height. Slicers may split or move parts. |
 | **STL / per-color STL ZIP** | Single combined mesh or aligned meshes by filament slot. |
 | **OBJ / AMF** | Geometry with color/material information. |
 | **SVG / DXF** | Label top views and outlines; drawer view exports are wireframe projections and perspective views are not to scale. |
