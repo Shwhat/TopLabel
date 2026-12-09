@@ -40,7 +40,7 @@ def topology(tris):
         'invalid_links': invalid_links, 'components': components}
 `;
 const check = `
-import sys, zipfile, json, struct, collections
+import sys, zipfile, json, struct, collections, hashlib
 import xml.etree.ElementTree as ET
 ${topologyCheck}
 p = sys.argv[1]; out = {}
@@ -53,6 +53,7 @@ else:
     for n in z.namelist():
         if n.endswith('.model'):
             r = ET.fromstring(z.read(n))
+            out.setdefault('modelHashes', {})[n] = hashlib.sha256(z.read(n)).hexdigest()
             out.setdefault('modelMetadata', {})[n] = [[m.get('name'), m.text] for m in r.findall(NS + 'metadata')]
             if n == '3D/3dmodel.model':
                 out['unit'] = r.get('unit')
@@ -463,6 +464,14 @@ export const tests = {
     t.eq(bambu.objects.map(o => o.zero), bambu.objects.map(() => 0), 'Bambu project has no exact zero-area faces');
     t.eq(bambu.objects.map(o => [o.open_edges, o.winding, o.invalid_links, o.components]),
       expected.flatMap(group => group.parts.map(p => [0, 0, 0, p.components])), 'Bambu drawer parts retain valid indexed topology');
+    const withoutColors = inspect(t, await t.download(() => t.eval(async () => {
+      const previous = PREFS.colors3mf;
+      try { PREFS.colors3mf = false; await exportDrawers('bambu'); }
+      finally { PREFS.colors3mf = previous; }
+    })));
+    t.ok(!withoutColors.files.includes('Metadata/project_settings.config'), 'drawer omits project settings when colors are disabled');
+    t.eq(withoutColors.parts, bambu.parts, 'drawer part names and slots remain when project colors are disabled');
+    t.eq(withoutColors.modelHashes, bambu.modelHashes, 'drawer geometry and transforms remain unchanged when project colors are disabled');
     for (const fmt of ['obj', 'amf']) {
       const exported = inspectOther(await t.download(() => t.eval(fmt => exportDrawers(fmt), fmt)));
       const parts = expected.flatMap(group => group.parts);
