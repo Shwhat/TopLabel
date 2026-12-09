@@ -22,6 +22,12 @@ export const tests = process.env.FORGE_EXPORT_CAPTURE ? {
       const file = await t.download(() => t.eval(fmt => exportLabel(fmt), fmt));
       fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, fmt + '.3mf'), file.bytes, { flag:'wx' });
     }
+    const withoutColors = await t.download(() => t.eval(async () => {
+      const previous=PREFS.colors3mf;
+      try { PREFS.colors3mf=false; await exportLabel('bambu'); }
+      finally { PREFS.colors3mf=previous; }
+    }));
+    fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'bambu-no-project-colors.3mf'), withoutColors.bytes, { flag:'wx' });
     for (const fmt of ['obj', 'amf']) {
       const file = await t.download(() => t.eval(fmt => exportLabel(fmt), fmt));
       fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'label-' + fmt + (fmt === 'obj' ? '.zip' : '.amf')), file.bytes, { flag:'wx' });
@@ -120,6 +126,12 @@ export const tests = process.env.FORGE_EXPORT_CAPTURE ? {
       const file = await t.download(() => t.eval(fmt => exportDrawers(fmt), fmt));
       fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'drawer-' + fmt + '.3mf'), file.bytes, { flag:'wx' });
     }
+    const withoutColors = await t.download(() => t.eval(async () => {
+      const previous=PREFS.colors3mf;
+      try { PREFS.colors3mf=false; await exportDrawers('bambu'); }
+      finally { PREFS.colors3mf=previous; }
+    }));
+    fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'drawer-bambu-no-project-colors.3mf'), withoutColors.bytes, { flag:'wx' });
     for (const fmt of ['obj', 'amf']) {
       const file = await t.download(() => t.eval(fmt => exportDrawers(fmt), fmt));
       fs.writeFileSync(path.join(process.env.FORGE_EXPORT_CAPTURE, 'drawer-' + fmt + (fmt === 'obj' ? '.zip' : '.amf')), file.bytes, { flag:'wx' });

@@ -25,8 +25,9 @@ the fixture NEO label, one default drawer and one drawer with two magnets,
 prints individual mesh statistics, and also creates a test-only neutral
 assembly candidate. It also captures actual grouped standard and Bambu exports
 and OBJ, AMF and both STL variants for a one-column drawer without a label
-and for the label. The drawer timing measurements omit the production packing
-and thumbnail steps.
+and for the label. It additionally captures actual Bambu-compatible label
+and drawer files with project colors disabled. The drawer timing measurements
+omit the production packing and thumbnail steps.
 
 One local run on Windows 10.0.26300, Intel Core i9-10900K, Node 24.18.0,
 Go 1.24.0 and headless Chromium/SwiftShader produced:
@@ -421,6 +422,67 @@ With two distinct full PLA profiles, the same test-only Bambu-metadata
 candidate retained the official example at 220 C and a synthetic profile
 named `Test PLA 235 @BBL P2S` with 235 C nozzle settings through the CLI
 round trip. This controlled result is not a GUI profile-preservation test.
+
+The fresh actual Bambu-compatible NEO label export with project colors
+disabled contains no `Metadata/project_settings.config`; its part metadata
+still identifies Base, Symbol and Text on slots 1, 2 and 2. A matching
+export with colors enabled contains that settings file. The two files were
+262,758 and 263,010 bytes; their root model, mesh model and part/plate
+settings files were byte-identical. With Bambu Studio 2.9.1.70 CLI, isolated
+data, `--arrange 0`, the same explicit P2S machine and process profiles,
+distinct 220 C and 235 C PLA profiles, and explicit `#161616;#FFFFFF`
+filament colors, both sliced using slots 1 and 2 with three filament changes.
+Both round trips retained the two profile names, temperatures and part
+slots. The color-disabled and enabled samples reported 649 and 653 ms
+slicing, 2,295.69 and 2,295.45 seconds estimated print time, and 17.0514 g
+plus 2.6295 g for the two filaments in each. These are single CLI runs;
+they do not establish a timing improvement.
+
+Without explicit filament colors, the color-disabled file sliced using
+only filament 1 even though both profile names and part slot metadata
+survived. CLI-loaded settings have higher priority than project settings,
+so neither comparison proves what a GUI import does to active native
+profiles or attributes the owner's reported override to Forge.
+
+The actual no-project-colors drawer file retained Housing on slot 8 and
+drawer body and handle on slot 1. With the same P2S machine/process profiles,
+seven copies of the 220 C profile followed by the synthetic 235 C profile,
+and eight explicit colors, `--arrange 0` failed with Bambu error `-50`: no
+object fully inside the plate. Retrying with `--arrange 1` succeeded and
+used slots 1 and 8, retaining names, profile IDs and temperatures. The
+arranged result reported 535 changes, 4,104 ms slicing, 88,857.46 seconds
+estimated print time and 236.99/495.10 g total filament. This is a deliberately
+supplied two-color CLI scenario, not evidence of the owner's intended
+materials, a physical print, or unchanged placement. The result included
+49,929.89 seconds of estimated flush time. No matched baseline establishes
+whether any export change improved this time.
+
+The relevant CLI parameters for the label are:
+
+```text
+--load-settings "<machine.json>;<process.json>" --load-filaments "<220C.json>;<235C.json>" --filament-colour "#161616;#FFFFFF" --arrange 0 --slice 0 --outputdir <new-output> --export-3mf sliced.3mf <captured-3mf>
+```
+
+For the arranged drawer, supply the 220 C profile seven times and the 235 C
+profile once, in slot order, supply the eight colors
+`#161616;#FFFFFF;#FF0000;#00FF00;#0000FF;#FFFF00;#FF00FF;#00FFFF`,
+and use `--arrange 1`. The P2S and synthetic profile setup and CLI context
+are described below. Isolate application data and outputs when reproducing.
+The synthetic profile differs from the official 220 C profile only in its
+name, `nozzle_temperature` and `nozzle_temperature_initial_layer` fields,
+each temperature array being `["235", "235"]`. Its SHA-256 was
+`1f40a1b3fdf3e03fc13a3ff011375cb6fdbb1a5363b7daef517b8df240e8c99a`.
+
+OrcaSlicer 2.5.3 CLI also sliced the actual color-disabled label with
+`--arrange 0` and the actual drawer with `--arrange 1`, explicitly supplying
+the same profile and color assignments using the isolated profile adaptations
+described below. Both returned zero and retained names, slots and the supplied
+profile IDs and temperatures. The generated G-code selected T0 and T1 for the
+label and T0 and T7 for the drawer. It reported 40 minutes 5 seconds and
+16.95/1.48 g for the label, and 21 hours 12 minutes 59 seconds and
+196.36/334.80 g for the drawer. These single, synthetic CLI runs do not
+establish GUI profile preservation, intended materials or comparable
+before/after print performance.
 
 Portable OrcaSlicer 2.5.3 CLI imported and round-tripped the grouped label
 and drawer; with `--arrange 0`, label build placement was retained but part

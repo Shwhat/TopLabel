@@ -18,6 +18,18 @@ placement after Float32 placement reintroduced degenerate triangles in a
 magnet sample. STL remains unchanged. Existing mesh degeneracies
 in other paths, overlaps, performance work and physical testing remain open
 in the [export tracker](IMPLEMENTATION_PROGRESS.md).
+An actual Bambu-compatible label export with project colors disabled kept
+part slot metadata and no project settings file. Bambu CLI sliced it using
+two explicitly supplied profiles and colors, but used one filament without
+the explicit colors. CLI settings take priority; GUI profile preservation
+and the source of the owner's reported override remain unverified.
+The no-project-colors drawer failed to slice without arrangement on the P2S
+plate; with arrangement and explicit synthetic two-color profiles it sliced
+with slots 1 and 8 and reported 535 changes. This is not a validated intended
+material or physical-print comparison.
+OrcaSlicer CLI likewise sliced both fresh color-disabled files with explicitly
+supplied profiles and colors, using the expected tool slots; the drawer
+required arrangement. Neither CLI experiment establishes GUI behavior.
 Actual binary STL downloads confirm 224 exact zero-area faces in the sampled
 combined drawer and none in the sampled label. The drawer export dialog warns
 when either STL format is selected; a safe STL repair remains open.

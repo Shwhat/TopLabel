@@ -223,6 +223,7 @@ export const tests = {
     t.eq(d.name, 'Kamigawa Neon Dynasty Common.3mf');
     const r = inspect(t, d);
     t.ok(!r.files.includes('Metadata/project_settings.config'), 'no filament colors');
+    t.eq(r.parts, [['Base', '1'], ['Symbol', '2'], ['Text', '2']], 'part slots remain when project colors are disabled');
     t.ok(r.item.includes(' 90 90 '), 'centred on the A1 mini bed');
     t.eq(await t.eval(() => [PREFS.exportFmt, PREFS.bed, PREFS.colors3mf, PREFS.namePattern]), ['bambu', 'a1mini', false, '{name} {rarity}']);
   },
