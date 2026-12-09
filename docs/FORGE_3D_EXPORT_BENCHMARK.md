@@ -457,6 +457,29 @@ materials, a physical print, or unchanged placement. The result included
 49,929.89 seconds of estimated flush time. No matched baseline establishes
 whether any export change improved this time.
 
+For a separate manufacturing scenario, test-only copies of that same drawer
+project retained either the housing or the drawer assembly in the root build,
+object settings, plate instances and assembly list. The shared mesh model was
+byte-identical to the original, including the body and handle as separate
+parts; its SHA-256 was
+`b03480e5f9ef105577dd1e6008ddf74af717e4b1fabe0af322b58ed20051e739`.
+To reproduce the test-only copies, retain object `4` for housing or object
+`5` for the drawer in the root resources and build, and remove the other
+object, its plate `model_instance`, and its `assemble_item` from
+`Metadata/model_settings.config`. Keep the referenced object mesh file
+unchanged. No dimensions or mesh coordinates were edited. Using the same eight
+explicit profiles, colors and `--arrange 1`, Bambu CLI sliced each copy on
+a separate plate. The housing used slot 8 and reported 18,975.31 seconds and
+258.20 g; the drawer used slot 1 and reported 12,793.04 seconds and 138.60 g.
+Both reported zero filament changes. Together these estimates are 31,768.35
+seconds and 396.80 g, versus 88,857.46 seconds and 732.09 g for the
+two-color, one-plate scenario above. Both scenarios retain the same part
+orientations but use different arrangements; the separate plates require
+two print cycles and operator intervention. This is a slicer estimate for
+synthetic materials, not a measured physical saving, an export optimization,
+or a same-layout before/after benchmark. Slicing ran while the browser suite
+was active, so its processing timings are not compared.
+
 The relevant CLI parameters for the label are:
 
 ```text

@@ -30,6 +30,10 @@ material or physical-print comparison.
 OrcaSlicer CLI likewise sliced both fresh color-disabled files with explicitly
 supplied profiles and colors, using the expected tool slots; the drawer
 required arrangement. Neither CLI experiment establishes GUI behavior.
+Separating that same drawer's unchanged meshes onto two test-only plates
+eliminated the synthetic scenario's estimated filament changes, at the cost
+of a second print cycle. This is not a physical-print result or an automatic
+change to the exporter.
 Actual binary STL downloads confirm 224 exact zero-area faces in the sampled
 combined drawer and none in the sampled label. The drawer export dialog warns
 when either STL format is selected; a safe STL repair remains open.
