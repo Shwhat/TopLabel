@@ -53,8 +53,10 @@ else:
     for n in z.namelist():
         if n.endswith('.model'):
             r = ET.fromstring(z.read(n))
-            out.setdefault('modelHashes', {})[n] = hashlib.sha256(z.read(n)).hexdigest()
             out.setdefault('modelMetadata', {})[n] = [[m.get('name'), m.text] for m in r.findall(NS + 'metadata')]
+            for m in r.findall(NS + 'metadata'):
+                if m.get('name') in ('CreationDate', 'ModificationDate'): r.remove(m)
+            out.setdefault('modelHashes', {})[n] = hashlib.sha256(ET.tostring(r)).hexdigest()
             if n == '3D/3dmodel.model':
                 out['unit'] = r.get('unit')
                 out['materials'] = [[b.get('name'), b.get('displaycolor')] for b in r.iter(NS + 'base')]
